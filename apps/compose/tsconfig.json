@@ -3,6 +3,11 @@
   "compilerOptions": {
     "composite": true,
     "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo",
+    "lib": [
+      "ES2024",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "rootDir": ".",
     "declaration": true,
     "declarationMap": true,
@@ -10,9 +15,18 @@
     "outDir": "dist"
   },
   "references": [
-    { "path": "../../packages/svg" },
-    { "path": "../../packages/iconify" },
-    { "path": "../../packages/weave" }
+    {
+      "path": "../../packages/svg"
+    },
+    {
+      "path": "../../packages/iconify"
+    },
+    {
+      "path": "../../packages/weave"
+    }
   ],
-  "include": ["src", "test"]
+  "include": [
+    "src",
+    "test"
+  ]
 }

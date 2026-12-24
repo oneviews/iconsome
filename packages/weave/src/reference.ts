@@ -1,5 +1,6 @@
-import type { IconifyAlias, IconifyIcon, IconifyJSON } from '@iconsome/iconify'
-import { normalizedIconToSvg, validateIconName, validatePrefixName } from '@iconsome/iconify'
+import type { IconifyAlias, IconifyIcon, IconifyJSON } from '@iconsome/iconify/schema'
+import { normalizedIconToSvg } from '@iconsome/iconify/normalize'
+import { validateIconName, validatePrefixName } from '@iconsome/iconify/schema'
 
 export const DEFAULT_ICON_WIDTH = 16
 export const DEFAULT_ICON_HEIGHT = 16

@@ -1,4 +1,4 @@
-import { ICONIFY_PACKAGE_NAME } from '@iconsome/iconify'
+import { ICONIFY_PACKAGE_NAME } from '@iconsome/iconify/meta'
 import { SVG_PACKAGE_NAME } from '@iconsome/svg'
 
 export const WEAVE_PACKAGE_NAME = '@iconsome/weave' as const
