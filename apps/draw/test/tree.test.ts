@@ -9,6 +9,7 @@ import {
   pruneSelection,
   resolveDocumentViewBox,
   toggleElementSelection,
+  updateElementsAttributes,
 } from '../src/index.ts'
 
 function assertClose(actual: number, expected: number, epsilon = 1e-9): void {
@@ -114,4 +115,49 @@ test('resolveDocumentViewBox falls back to width/height then 24x24', () => {
     width: 24,
     height: 24,
   })
+})
+
+test('updateElementsAttributes updates, adds and removes attributes across multiple elements', () => {
+  const doc = parseSvg('<svg><g fill="red"><path fill="red" d="M0 0"/><circle stroke="blue" fill="red"/></g><rect fill="red"/></svg>')
+  const updated = updateElementsAttributes(doc, [
+    [0, 0],
+    [0, 1],
+    [1],
+  ], {
+    fill: '#ffffff',
+    stroke: null,
+    opacity: '0.5',
+  })
+  const root = getRootElement(updated)
+  const group = root.children[0]
+  assert.ok(group && group.type === 'element')
+  assert.equal(group.attributes[0]?.value, 'red')
+  const path = group.children[0]
+  const circle = group.children[1]
+  const rect = root.children[1]
+  assert.ok(path && path.type === 'element')
+  assert.ok(circle && circle.type === 'element')
+  assert.ok(rect && rect.type === 'element')
+
+  assert.deepEqual(path.attributes.map(attr => [attr.name, attr.value]), [
+    ['fill', '#ffffff'],
+    ['d', 'M0 0'],
+    ['opacity', '0.5'],
+  ])
+  assert.deepEqual(circle.attributes.map(attr => [attr.name, attr.value]), [
+    ['fill', '#ffffff'],
+    ['opacity', '0.5'],
+  ])
+  assert.deepEqual(rect.attributes.map(attr => [attr.name, attr.value]), [
+    ['fill', '#ffffff'],
+    ['opacity', '0.5'],
+  ])
+
+  const originalRoot = getRootElement(doc)
+  const originalPath = originalRoot.children[0]?.type === 'element'
+    ? originalRoot.children[0].children[0]
+    : null
+  assert.ok(originalPath && originalPath.type === 'element')
+  assert.equal(originalPath.attributes[0]?.value, 'red')
+  assert.equal(originalPath.attributes.length, 2)
 })
