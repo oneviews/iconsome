@@ -1,0 +1,152 @@
+import type { SvgDocument, SvgElement, SvgNode } from '@iconsome/svg'
+import { getAttribute, getRootElement, parseSvg, serializeSvg } from '@iconsome/svg'
+
+export const DEFAULT_FILE_NAME = 'untitled.svg'
+export const BLANK_VIEW_BOX = '0 0 24 24'
+export const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
+
+export interface DrawWorkspaceState {
+  readonly document: SvgDocument
+  readonly fileName: string
+  readonly dirty: boolean
+}
+
+export interface ViewBox {
+  minX: number
+  minY: number
+  width: number
+  height: number
+}
+
+export interface DocumentSummary {
+  readonly viewBox: string | null
+  readonly width: number | null
+  readonly height: number | null
+  /** Number of descendant elements below the root `<svg>` element. */
+  readonly elementCount: number
+}
+
+export function createBlankIconDocument(): SvgDocument {
+  return {
+    type: 'document',
+    children: [
+      {
+        type: 'element',
+        name: 'svg',
+        selfClosing: false,
+        attributes: [
+          { name: 'xmlns', value: SVG_NAMESPACE, quote: '"' },
+          { name: 'viewBox', value: BLANK_VIEW_BOX, quote: '"' },
+          { name: 'width', value: '24', quote: '"' },
+          { name: 'height', value: '24', quote: '"' },
+          { name: 'fill', value: 'none', quote: '"' },
+        ],
+        children: [],
+      },
+    ],
+  }
+}
+
+export function createBlankIconSvg(): string {
+  return serializeSvg(createBlankIconDocument())
+}
+
+export function createNewWorkspaceState(): DrawWorkspaceState {
+  return {
+    document: createBlankIconDocument(),
+    fileName: DEFAULT_FILE_NAME,
+    dirty: false,
+  }
+}
+
+export function loadWorkspaceSvg(source: string, fileName: string): DrawWorkspaceState {
+  const document = parseSvg(source)
+  const root = getRootElement(document)
+  if (root.name !== 'svg')
+    throw new Error(`根元素必须是 <svg>，实际为 <${root.name}>`)
+  return {
+    document,
+    fileName: normalizeFileName(fileName),
+    dirty: false,
+  }
+}
+
+export function updateWorkspaceDocument(state: DrawWorkspaceState, document: SvgDocument): DrawWorkspaceState {
+  return { ...state, document, dirty: true }
+}
+
+export function markWorkspaceSaved(state: DrawWorkspaceState, fileName: string = state.fileName): DrawWorkspaceState {
+  return {
+    ...state,
+    fileName: normalizeFileName(fileName),
+    dirty: false,
+  }
+}
+
+export function serializeWorkspace(state: DrawWorkspaceState): string {
+  return serializeSvg(state.document)
+}
+
+export function serializeRootElement(document: SvgDocument): string {
+  const root = getRootElement(document)
+  return serializeSvg({
+    type: 'document',
+    children: [root],
+  })
+}
+
+export function normalizeFileName(name: string): string {
+  const base = name.trim().split(/[\\/]/).pop()?.trim() ?? ''
+  if (!base)
+    return DEFAULT_FILE_NAME
+  return base.toLowerCase().endsWith('.svg')
+    ? base
+    : `${base}.svg`
+}
+
+export function parseViewBox(value: string | undefined): ViewBox | null {
+  if (!value)
+    return null
+  const parts = value.trim().split(/[\s,]+/).map(Number)
+  if (parts.length !== 4 || parts.some(part => !Number.isFinite(part)))
+    return null
+  const [minX, minY, width, height] = parts as [number, number, number, number]
+  if (width <= 0 || height <= 0)
+    return null
+  return { minX, minY, width, height }
+}
+
+export function summarizeDocument(document: SvgDocument): DocumentSummary {
+  const root = getRootElement(document)
+  const viewBoxAttr = getAttribute(root, 'viewBox')
+  const viewBox = parseViewBox(viewBoxAttr)
+  return {
+    viewBox: viewBoxAttr ?? null,
+    width: parseDimension(getAttribute(root, 'width')) ?? viewBox?.width ?? null,
+    height: parseDimension(getAttribute(root, 'height')) ?? viewBox?.height ?? null,
+    elementCount: countDescendantElements(root),
+  }
+}
+
+function parseDimension(value: string | undefined): number | null {
+  if (!value)
+    return null
+  const parsed = Number.parseFloat(value)
+  return Number.isFinite(parsed) && parsed > 0
+    ? parsed
+    : null
+}
+
+function countDescendantElements(root: SvgElement): number {
+  let count = 0
+  const visit = (nodes: SvgNode[]): void => {
+    for (const node of nodes) {
+      if (node.type !== 'element')
+        continue
+      count++
+      visit(node.children)
+    }
+  }
+  visit(root.children)
+  return count
+}
