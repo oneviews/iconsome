@@ -9,11 +9,14 @@ on:
 permissions:
   contents: read
 
-# 路径过滤在 job 内完成而不是用 on.*.paths-ignore：
-# 这样 docs-only 改动也会产出 `check` 结果，required check 不会一直 pending。
+# 路径过滤在 changes job 内完成而不是用 on.*.paths-ignore：
+# 这样 docs-only 改动也会产出 `check` 结果（required check 不会一直 pending）。
 jobs:
-  check:
+  changes:
     runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+      sets: ${{ steps.changes.outputs.sets }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,6 +59,14 @@ jobs:
           echo "code checks: $code"
           echo "sets checks: $sets"
 
+  check:
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Check PR conventions
         if: github.event_name == 'pull_request'
         env:
@@ -83,22 +94,37 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        if: steps.changes.outputs.code == 'true' || steps.changes.outputs.sets == 'true'
+        if: needs.changes.outputs.code == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Lint
-        if: steps.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code == 'true'
         run: pnpm lint
 
       - name: Typecheck
-        if: steps.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code == 'true'
         run: pnpm typecheck
 
       - name: Test
-        if: steps.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code == 'true'
         run: pnpm test
 
-      # 后续 iconify validate 落地后（#17），脚本出现即自动生效
+  iconify:
+    needs: changes
+    if: needs.changes.outputs.sets == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
       - name: Validate icon sets
-        if: steps.changes.outputs.sets == 'true'
         run: pnpm validate:sets
