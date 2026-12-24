@@ -1,0 +1,14 @@
+node_modules
+dist
+.output
+.nuxt
+.nitro
+.cache
+.turbo
+.vite
+coverage
+*.tsbuildinfo
+*.log*
+.env
+.env.*
+.DS_Store

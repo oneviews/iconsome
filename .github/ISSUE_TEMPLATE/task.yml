@@ -1,0 +1,40 @@
+name: Task
+description: 可独立交付的工作项
+title: "[Task] "
+labels:
+  - "type: task"
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 任务说明
+      description: 要做什么
+    validations:
+      required: true
+  - type: textarea
+    id: accept
+    attributes:
+      label: 验收标准
+      description: 可检查的完成条件（列表）
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 所属 Area
+      options:
+        - svg
+        - iconify
+        - weave
+        - draw
+        - compose
+        - infra
+        - docs
+    validations:
+      required: true
+  - type: textarea
+    id: deps
+    attributes:
+      label: 依赖 / 关联
+      description: 依赖的 issue 或前置条件（可留空）
+      render: text

@@ -1,0 +1,59 @@
+# iconsome
+
+面向 Iconify 生态的图标工作台：编辑**单个图标**、构建可提交的 **Iconify 命名空间**，并基于命名空间把**多个图标矢量组合**成新的图形。
+
+## 三个核心能力
+
+| # | 能力 | 位置 | 说明 |
+|---|---|---|---|
+| 1 | 单图标编辑器 | `apps/draw` | 编辑**单个** SVG 图标：画布、节点/路径、属性、导出 |
+| 2 | Iconify 命名空间构建与提交 | `packages/iconify` + `sets/` | 以 Iconify 集合（`prefix`）为单位，校验、构建、导出并提交可发布的图标命名空间 |
+| 3 | 基于命名空间的组合编辑器 | `apps/compose` + `packages/weave` | 引用命名空间中**任意 ≥2 个图标**做矢量组合（不是功能 1 的“模式”） |
+
+三个能力共用底层 `packages/svg`（SVG 解析 / 规范化 / 序列化 / 几何）。
+
+## 仓库结构
+
+```text
+iconsome/
+├── apps/
+│   ├── draw/            # ① 单图标编辑器
+│   └── compose/         # ③ 命名空间组合编辑器
+├── packages/
+│   ├── svg/             # 共用：SVG 解析/规范化/序列化/几何
+│   ├── iconify/         # ② Iconify 命名空间（icon set）schema / 校验 / 构建 / 导出 / 提交
+│   └── weave/           # ③ 组合内核：命名空间引用解析、组合树、矢量合成
+├── sets/                # ② 的产物：sets/<prefix>/iconify.json + icons/*.svg
+├── docs/                # 架构、路线图
+├── .github/             # CI、Issue / PR 模板
+└── CONTRIBUTING.md
+```
+
+## 依赖方向
+
+```text
+draw     ──▶ svg
+iconify  ──▶ svg
+weave    ──▶ svg, iconify
+compose  ──▶ svg, iconify, weave
+```
+
+规则：依赖只能自上而下；`apps/*` 之间互不引用；`svg` 不包含业务概念。
+
+## 文档
+
+- [架构说明](docs/ARCHITECTURE.md)
+- [路线图](docs/ROADMAP.md)
+- [贡献指南](CONTRIBUTING.md)
+
+## 开发
+
+当前是 pnpm workspace 工程骨架，各包实现按 [路线图](docs/ROADMAP.md) 推进：
+
+```sh
+pnpm install
+```
+
+## 许可
+
+[MIT](LICENSE)

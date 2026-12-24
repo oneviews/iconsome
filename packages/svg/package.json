@@ -1,0 +1,7 @@
+{
+  "name": "@iconsome/svg",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared SVG parsing, normalization, serialization and geometry primitives."
+}

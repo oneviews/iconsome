@@ -1,0 +1,19 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .: {}
+
+  apps/compose: {}
+
+  apps/draw: {}
+
+  packages/iconify: {}
+
+  packages/svg: {}
+
+  packages/weave: {}

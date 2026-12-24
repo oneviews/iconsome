@@ -1,0 +1,24 @@
+name: Bug
+description: 缺陷报告
+title: "[Bug] "
+labels:
+  - "type: bug"
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 现象
+      description: 实际发生了什么
+    validations:
+      required: true
+  - type: textarea
+    id: expect
+    attributes:
+      label: 期望行为
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤 / 环境
+      description: 步骤、输入文件、OS/浏览器/Node 版本等

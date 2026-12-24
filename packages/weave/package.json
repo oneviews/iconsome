@@ -1,0 +1,7 @@
+{
+  "name": "@iconsome/weave",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Composition kernel: namespace reference resolution, composition tree and vector synthesis."
+}

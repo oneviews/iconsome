@@ -1,0 +1,34 @@
+name: Epic
+description: 里程碑级主题（对应路线图中的一个阶段/能力）
+title: "[Epic] "
+labels:
+  - "type: epic"
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 目标
+      description: 这个 Epic 完成时，用户/项目能做到什么？
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 范围与验收标准
+      description: 包含什么、不包含什么、如何判断完成
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 所属 Area
+      options:
+        - infra
+        - svg
+        - iconify
+        - weave
+        - draw
+        - compose
+        - docs
+    validations:
+      required: true
