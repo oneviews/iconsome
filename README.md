@@ -56,6 +56,7 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm validate:sets
+pnpm build:sets
 ```
 
 编辑器推荐扩展见 `.vscode/extensions.json`；保存时由 ESLint 自动修复，格式约定由 `.editorconfig` 统一。

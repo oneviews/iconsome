@@ -102,5 +102,5 @@ sets/example/
 ## 校验与构建
 
 - 校验：`pnpm validate:sets`（`iconify validate`）检查目录结构、命名、尺寸、重复项（JSON 重复键、icons/aliases 重名等）、空/非法 body、alias 引用与源文件规范化一致性，可独立在 CI 运行；用法与错误码见 [`packages/iconify/README.md`](../packages/iconify/README.md#校验iconify-validate)。
-- 构建：`iconify build`（#18）将 `icons/*.svg` 规范化并同步为 `iconify.json` 与预览数据。
+- 构建：`pnpm build:sets` 生成 `dist/iconify/<prefix>/iconify.json`（可发布产物）与 `preview.json` / `index.json`（文档页预览数据）；`pnpm sync:sets` 同时将规范化结果（body、尺寸、`info.total` / `info.version`）写回源 `iconify.json`。规则与产物布局见 [`packages/iconify/README.md`](../packages/iconify/README.md#构建与预览iconify-build)。
 - 修改 `sets/**` 的 PR 会自动运行校验（#20）。

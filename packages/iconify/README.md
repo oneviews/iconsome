@@ -63,3 +63,38 @@ node packages/iconify/src/cli.ts --json sets        # JSON 输出
   - aliases：`parent` 必须存在且为 `icons` 中的图标；alias 不含 `body` 且不应有独立源文件；每个图标必须有对应源文件。
 - 常用错误码：`invalid-prefix`、`prefix-mismatch`、`invalid-icon-name`、`duplicate-name`、`duplicate-json-key`、`duplicate-source-file`、`invalid-size`、`size-mismatch`、`empty-body`、`invalid-body`、`unsafe-body`、`body-mismatch`、`missing-source`、`orphan-source`、`alias-source-file`、`invalid-alias-parent`、`invalid-source`。
 - 程序 API：`validateIconifyData(data, options?)`、`validateNamespaceDirectory(dir, options?)`、`validateSetsRoot(setsRoot, options?)`、`findDuplicateJsonKeys(json)`。
+
+## 构建与预览（`iconify build`）
+
+将命名空间源文件构建为可发布的 `iconify.json` 产物与文档页可用的预览数据，独立于 UI，可在 Node / CI 运行。
+
+```sh
+pnpm build:sets                    # 构建仓库 sets/ → 根目录 dist/iconify/
+pnpm sync:sets                     # 构建并把规范化 iconify.json 写回 sets/<prefix>/iconify.json
+node packages/iconify/src/cli.ts build --out dist/iconify --write sets/example
+```
+
+- 选项：`--out <dir>`（默认 `dist/iconify`，相对当前目录 / `INIT_CWD`）、`--write`（同步源 `sets/<prefix>/iconify.json`）、`-h/--help`、路径参数（命名空间目录或 sets 根目录，默认仓库 `sets/`）。
+- 退出码：`0` 成功、`1` 构建失败/路径不存在、`2` 参数错误。
+
+### 合并规则
+
+- `icons/<name>.svg` 是图标内容与尺寸的**唯一来源**：构建时逐个规范化得到 `body` 与 `viewBox` 宽高；新出现的 `icons/*.svg` 会自动加入 `icons`（按名称排序）。
+- 现有 `iconify.json` 提供：`prefix`、`info` 元信息、命名空间默认 `width`/`height`、顶层变换、每个图标的非内容字段（`left`/`top`/`right`/`bottom`/`rotate`/`hFlip`/`vFlip`/`hidden`）以及 `aliases`（`parent` 必须在合并后的 icons 中存在）。
+- 图标尺寸：源文件规范化宽高与命名空间默认值不同时写入该图标的 `width`/`height` 覆盖；相同时省略。`iconify.json` 中已有的图标若缺少对应源文件会报错。
+- 统计信息：`info.total` 始终计算为 `icons + aliases` 的名称总数；`info.name` 缺失时回退为 `prefix`；`info.version` 保留已有非空值，缺失时根据规范化内容（排除 `version`）的 SHA-256 生成确定性的 `0.1.0+<8位十六进制>`。
+- 输出字段顺序固定（`prefix, info, width, height, ...可选变换, icons, aliases`），同名排序；同一输入多次构建产物逐字节一致。
+
+### 产物布局
+
+```text
+dist/iconify/
+├── index.json                 # 预览索引：各命名空间 prefix/name/version/total/iconCount/aliasCount/width/height
+└── <prefix>/
+    ├── iconify.json           # 可发布的 Iconify icon set JSON（含 total/version 与规范化 body）
+    └── preview.json           # 文档页预览数据
+```
+
+`preview.json`（`PreviewNamespace`）：`prefix`、`name`、`version`、`total`、`width`、`height`、`info`、`icons[]`（`name` / `body` / 有效 `width`、`height` / 可直接渲染的独立 `svg` / `hidden`）与 `aliases[]`（`name` / `parent`），按名称排序，无时间戳，便于文档页静态展示。
+
+程序 API：`buildNamespace(dir, options?)`、`buildSetsRoot(setsRoot, options?)`、`writeBuiltNamespaces(built, { outDir, writeSources? })`、`IconifyBuildError`；类型 `BuiltNamespace`、`PreviewNamespace`、`PreviewIcon`、`PreviewAlias`、`PreviewIndex`。

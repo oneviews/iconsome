@@ -1,11 +1,13 @@
+import type { IconifyJSON, PreviewIndex, PreviewNamespace } from '../src/index.ts'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { validateIconifyData, validateNamespaceDirectory } from '../src/index.ts'
 
 const CLI_PATH = fileURLToPath(new URL('../src/cli.ts', import.meta.url))
 const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url))
@@ -111,4 +113,95 @@ test('cli resolves relative paths against INIT_CWD when run from the package dir
   const result = runCli(['sets/example'], packageDirectory, REPO_ROOT)
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stdout, /\[OK\] sets\/example/)
+})
+
+test('cli build writes publishable artifacts and previews deterministically', () => {
+  const outA = mkdtempSync(join(tmpdir(), 'iconsome-cli-build-a-'))
+  const outB = mkdtempSync(join(tmpdir(), 'iconsome-cli-build-b-'))
+  try {
+    const resultA = runCli(['build', '--out', outA, 'sets/example'])
+    assert.equal(resultA.status, 0, resultA.stderr)
+    assert.match(resultA.stdout, /\[BUILT\] sets\/example -> /)
+    assert.match(resultA.stdout, /icons: 2, aliases: 1, total: 3/)
+
+    const artifactText = readFileSync(join(outA, 'example', 'iconify.json'), 'utf8')
+    const previewText = readFileSync(join(outA, 'example', 'preview.json'), 'utf8')
+    const indexText = readFileSync(join(outA, 'index.json'), 'utf8')
+    const artifact = JSON.parse(artifactText) as IconifyJSON
+    const preview = JSON.parse(previewText) as PreviewNamespace
+    const index = JSON.parse(indexText) as PreviewIndex
+    assert.deepEqual(validateIconifyData(artifact, { expectedPrefix: 'example' }), [])
+    assert.equal(artifact.info?.total, 3)
+    assert.match(artifact.info?.version ?? '', /^0\.1\.0\+[0-9a-f]{8}$/)
+    assert.equal(preview.icons.length, 2)
+    assert.equal(preview.aliases.length, 1)
+    assert.equal(preview.icons[0]?.svg.startsWith('<svg '), true)
+    assert.equal(index.namespaces[0]?.prefix, 'example')
+
+    const resultB = runCli(['build', '--out', outB, 'sets/example'])
+    assert.equal(resultB.status, 0, resultB.stderr)
+    assert.equal(readFileSync(join(outB, 'example', 'iconify.json'), 'utf8'), artifactText)
+    assert.equal(readFileSync(join(outB, 'example', 'preview.json'), 'utf8'), previewText)
+    assert.equal(readFileSync(join(outB, 'index.json'), 'utf8'), indexText)
+  }
+  finally {
+    rmSync(outA, { recursive: true, force: true })
+    rmSync(outB, { recursive: true, force: true })
+  }
+})
+
+test('cli build --write syncs the source manifest and reports build errors', () => {
+  const root = mkdtempSync(join(tmpdir(), 'iconsome-cli-build-write-'))
+  try {
+    const namespace = join(root, 'acme')
+    mkdirSync(join(namespace, 'icons'), { recursive: true })
+    writeFileSync(join(namespace, 'icons', 'line.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24" fill="none" stroke="currentColor"/></svg>')
+    writeFileSync(join(namespace, 'iconify.json'), JSON.stringify({
+      prefix: 'acme',
+      width: 24,
+      height: 24,
+      icons: {
+        line: { body: 'stale' },
+      },
+    }))
+    assert.equal(validateNamespaceDirectory(namespace).valid, false)
+
+    const outDir = join(root, 'out')
+    const result = runCli([
+      'build',
+      '--write',
+      '--out',
+      outDir,
+      namespace,
+    ])
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stdout, /已同步 1 个源 iconify\.json/)
+    assert.equal(validateNamespaceDirectory(namespace).valid, true)
+    assert.equal(readFileSync(join(namespace, 'iconify.json'), 'utf8'), readFileSync(join(outDir, 'acme', 'iconify.json'), 'utf8'))
+
+    const bad = join(root, 'bad')
+    mkdirSync(join(bad, 'icons'), { recursive: true })
+    writeFileSync(join(bad, 'iconify.json'), JSON.stringify({ prefix: 'bad', width: 24, height: 24 }))
+    writeFileSync(join(bad, 'icons', 'broken.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>')
+    const failed = runCli(['build', bad])
+    assert.equal(failed.status, 1)
+    assert.match(failed.stderr, /构建失败/)
+    assert.match(failed.stderr, /broken\.svg/)
+    assert.match(failed.stderr, /viewBox/)
+
+    const missing = runCli(['build', '/nonexistent/iconsome-cli-build'])
+    assert.equal(missing.status, 1)
+    assert.match(missing.stderr, /路径不存在/)
+
+    const badOption = runCli(['build', '--nope'])
+    assert.equal(badOption.status, 2)
+    assert.match(badOption.stderr, /未知选项/)
+
+    const help = runCli(['build', '--help'])
+    assert.equal(help.status, 0)
+    assert.match(help.stdout, /用法：iconify build/)
+  }
+  finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

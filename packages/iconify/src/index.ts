@@ -3,7 +3,25 @@ import { SVG_PACKAGE_NAME } from '@iconsome/svg'
 export const ICONIFY_PACKAGE_NAME = '@iconsome/iconify' as const
 export const ICONIFY_DEPENDS_ON = [SVG_PACKAGE_NAME] as const
 
+export {
+  buildNamespace,
+  buildSetsRoot,
+  IconifyBuildError,
+  writeBuiltNamespaces,
+} from './build.ts'
+export type {
+  BuildNamespaceOptions,
+  BuiltNamespace,
+  PreviewAlias,
+  PreviewIcon,
+  PreviewIndex,
+  PreviewIndexEntry,
+  PreviewNamespace,
+  WriteBuildOptions,
+  WrittenBuild,
+} from './build.ts'
 export { EXAMPLE_ICONIFY_JSON } from './example.ts'
+
 export { IconNormalizeError, normalizedIconToSvg, normalizeIconSvg } from './normalize.ts'
 export type { IconNormalizeErrorCode, NormalizedIcon } from './normalize.ts'
 
