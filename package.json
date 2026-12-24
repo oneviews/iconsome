@@ -1,7 +1,7 @@
 {
   "name": "iconsome",
-  "private": true,
   "type": "module",
+  "private": true,
   "packageManager": "pnpm@10.33.2",
   "engines": {
     "node": ">=24"
@@ -10,5 +10,11 @@
     "lint": "pnpm -r --if-present run lint",
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test"
+  },
+  "devDependencies": {
+    "@antfu/eslint-config": "^10.0.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.0.0",
+    "typescript": "^6.0.3"
   }
 }

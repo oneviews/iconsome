@@ -52,6 +52,9 @@ compose  ──▶ svg, iconify, weave
 
 ```sh
 pnpm install
+pnpm lint
+pnpm typecheck
+pnpm test
 ```
 
 ## 许可
