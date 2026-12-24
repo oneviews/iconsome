@@ -1,10 +1,28 @@
+export { computeElementBBox, computePathBBox, transformBBox, unionBBox } from './bbox.ts'
+export type { BBox, ElementBBoxOptions } from './bbox.ts'
 export { SvgParseError } from './errors.ts'
+export {
+  applyMatrix,
+  identityMatrix,
+  invertMatrix,
+  isIdentityMatrix,
+  multiplyMatrices,
+  parseTransformList,
+  rotateMatrix,
+  scaleMatrix,
+  skewXMatrix,
+  skewYMatrix,
+  translateMatrix,
+} from './matrix.ts'
+export type { Matrix, Point } from './matrix.ts'
 export { normalizeSvg, normalizeSvgText } from './normalize.ts'
 export type { SvgNormalizeOptions } from './normalize.ts'
 export { parseSvg } from './parse.ts'
+export { parsePathData, serializePathData, transformPathCommands, transformPathData } from './path.ts'
+export type { PathCommand, SvgArcCommand } from './path.ts'
 export { serializeSvg } from './serialize.ts'
 export type { SvgSerializeOptions } from './serialize.ts'
-export { getRootElement, isSvgElement } from './types.ts'
+export { getAttribute, getRootElement, isSvgElement } from './types.ts'
 export type {
   SvgAttribute,
   SvgCdata,
