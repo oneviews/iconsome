@@ -1,12 +1,24 @@
 import type { PathCommand, Point, SvgDocument, SvgElement, SvgNode } from '@iconsome/svg'
 import type { FileHandleLike } from './browser-files.ts'
+import type { HistoryState } from './history.ts'
 import type { PathControlKind } from './path-edit.ts'
 import type { PropertyDefinition } from './properties.ts'
 import type { ElementPath } from './tree.ts'
 import type { ViewSize, ViewState } from './view.ts'
 import type { DrawWorkspaceState, ViewBox } from './workspace.ts'
 import { getAttribute, getRootElement, parsePathData, serializePathData } from '@iconsome/svg'
-import { openSvgFile, saveSvgFile } from './browser-files.ts'
+import { copyTextToClipboard, openSvgFile, saveSvgFile } from './browser-files.ts'
+import { buildSvgExport } from './export.ts'
+import {
+  canRedo,
+  canUndo,
+  createHistory,
+  DEFAULT_HISTORY_LIMIT,
+  pushHistory,
+  redoHistory,
+  replaceHistoryPresent,
+  undoHistory,
+} from './history.ts'
 import {
   deletePathNode,
   findInsertableSegment,
@@ -82,6 +94,12 @@ const SHELL_HTML = `
       <button type="button" class="tool-button" data-action="open" title="打开本地 SVG（Ctrl/Cmd+O）">打开</button>
       <button type="button" class="tool-button primary" data-action="save" title="保存到本地（Ctrl/Cmd+S）">保存</button>
       <button type="button" class="tool-button" data-action="save-as" title="另存为（Ctrl/Cmd+Shift+S）">另存为</button>
+      <span class="toolbar-divider" aria-hidden="true"></span>
+      <button type="button" class="tool-button" data-action="undo" title="撤销（Ctrl/Cmd+Z）" disabled>撤销</button>
+      <button type="button" class="tool-button" data-action="redo" title="重做（Ctrl/Cmd+Shift+Z）" disabled>重做</button>
+      <span class="toolbar-divider" aria-hidden="true"></span>
+      <button type="button" class="tool-button" data-action="export" title="导出为 SVG 文件">导出 SVG</button>
+      <button type="button" class="tool-button" data-action="copy" title="复制 SVG 源码">复制源码</button>
     </div>
     <div class="doc-indicator">
       <span class="doc-name" data-role="doc-name"></span>
@@ -156,6 +174,8 @@ export class DrawApp {
   private readonly gridButtonEl: HTMLButtonElement
   private readonly pathSectionEl: HTMLElement
   private readonly pathEditorEl: HTMLElement
+  private readonly undoButtonEl: HTMLButtonElement
+  private readonly redoButtonEl: HTMLButtonElement
 
   private state: DrawWorkspaceState = createNewWorkspaceState()
   private rootElement: SvgElement
@@ -171,6 +191,9 @@ export class DrawApp {
   private nodeDrag: NodeDragState | null = null
   private stageSize: ViewSize | null = null
   private fileHandle: FileHandleLike | null = null
+  private history: HistoryState<SvgDocument>
+  private savedDocument: SvgDocument
+  private lastCoalesce: { key: string, at: number } | null = null
   private bannerTimer: number | null = null
   private panState: { pointerId: number, lastX: number, lastY: number, moved: boolean } | null = null
   private suppressNextClick = false
@@ -193,9 +216,13 @@ export class DrawApp {
     this.gridButtonEl = this.query<HTMLButtonElement>('[data-view-action="toggle-grid"]')
     this.pathSectionEl = this.query('[data-role="path-section"]')
     this.pathEditorEl = this.query('[data-role="path-editor"]')
+    this.undoButtonEl = this.query<HTMLButtonElement>('[data-action="undo"]')
+    this.redoButtonEl = this.query<HTMLButtonElement>('[data-action="redo"]')
 
     this.rootElement = getRootElement(this.state.document)
     this.currentViewBox = resolveDocumentViewBox(this.state.document)
+    this.history = createHistory(this.state.document)
+    this.savedDocument = this.state.document
 
     for (const button of root.querySelectorAll<HTMLButtonElement>('[data-action]'))
       button.addEventListener('click', () => void this.handleAction(button.dataset.action ?? ''))
@@ -259,7 +286,9 @@ export class DrawApp {
         return
       this.fileHandle = saved.handle
       this.state = markWorkspaceSaved(this.state, saved.name)
+      this.savedDocument = this.state.document
       this.renderChrome()
+      this.updateHistoryControls()
       this.showBanner(`已保存 ${this.state.fileName}`, 'info')
     }
     catch (error) {
@@ -274,6 +303,9 @@ export class DrawApp {
     this.selection = []
     this.activeNodeIndex = null
     this.nodeDrag = null
+    this.history = createHistory(next.document)
+    this.savedDocument = next.document
+    this.lastCoalesce = null
     this.measureStageAndFit()
     this.renderDocument()
   }
@@ -292,7 +324,82 @@ export class DrawApp {
       case 'save-as':
         await this.handleSave(true)
         break
+      case 'undo':
+        this.handleUndo()
+        break
+      case 'redo':
+        this.handleRedo()
+        break
+      case 'export':
+        await this.handleExportSvg()
+        break
+      case 'copy':
+        await this.handleCopySource()
+        break
     }
+  }
+
+  async handleExportSvg(): Promise<void> {
+    try {
+      const exported = buildSvgExport(this.state.document, this.state.fileName)
+      const saved = await saveSvgFile({ text: exported.content, suggestedName: exported.fileName, handle: null })
+      if (!saved)
+        return
+      this.showBanner(`已导出 ${saved.name}`, 'info')
+    }
+    catch (error) {
+      this.showBanner(`导出失败：${errorMessage(error)}`, 'error')
+    }
+  }
+
+  async handleCopySource(): Promise<void> {
+    try {
+      const exported = buildSvgExport(this.state.document, this.state.fileName)
+      await copyTextToClipboard(exported.content)
+      this.showBanner('已复制 SVG 源码', 'info')
+    }
+    catch (error) {
+      this.showBanner(`复制失败：${errorMessage(error)}`, 'error')
+    }
+  }
+
+  private handleUndo(): void {
+    const next = undoHistory(this.history)
+    if (next === this.history)
+      return
+    this.history = next
+    this.lastCoalesce = null
+    this.restoreHistoryDocument(next.present)
+  }
+
+  private handleRedo(): void {
+    const next = redoHistory(this.history)
+    if (next === this.history)
+      return
+    this.history = next
+    this.lastCoalesce = null
+    this.restoreHistoryDocument(next.present)
+  }
+
+  private restoreHistoryDocument(document: SvgDocument): void {
+    this.state = { ...this.state, document, dirty: document !== this.savedDocument }
+    this.rootElement = getRootElement(document)
+    this.currentViewBox = resolveDocumentViewBox(document)
+    this.nodeDrag = null
+    this.activeNodeIndex = null
+    this.renderChrome()
+    this.renderCanvas()
+    this.selection = pruneSelection(this.selection, new Set(this.elementByNodeId.keys()))
+    this.renderSelectionOverlay()
+    this.renderNodeOverlay()
+    this.applyViewTransform()
+    this.renderSelectionPanel()
+    this.updateHistoryControls()
+  }
+
+  private updateHistoryControls(): void {
+    this.undoButtonEl.disabled = !canUndo(this.history)
+    this.redoButtonEl.disabled = !canRedo(this.history)
   }
 
   private handleViewAction(action: string): void {
@@ -408,6 +515,7 @@ export class DrawApp {
     const id = target?.getAttribute('data-node-id') ?? null
     const additive = event.shiftKey || event.ctrlKey || event.metaKey
     this.activeNodeIndex = null
+    this.lastCoalesce = null
     if (!id) {
       if (this.selection.length > 0) {
         this.selection = []
@@ -461,7 +569,18 @@ export class DrawApp {
       return
 
     const key = event.key.toLowerCase()
-    if (key === 's') {
+    if (key === 'z' && !typing) {
+      event.preventDefault()
+      if (event.shiftKey)
+        this.handleRedo()
+      else
+        this.handleUndo()
+    }
+    else if (key === 'y' && !typing) {
+      event.preventDefault()
+      this.handleRedo()
+    }
+    else if (key === 's') {
       event.preventDefault()
       void this.handleSave(event.shiftKey)
     }
@@ -549,6 +668,7 @@ export class DrawApp {
     this.renderCanvas()
     this.updateSelectionUi()
     this.applyViewTransform()
+    this.updateHistoryControls()
   }
 
   private renderChrome(): void {
@@ -874,7 +994,8 @@ export class DrawApp {
       return
     const updates: Record<string, string | null> = { [definition.key]: result.value }
     const nextDocument = updateElementsAttributes(this.state.document, selected.map(item => item.path), updates)
-    this.applyDocumentEdit(nextDocument, { rebuildPanel: false })
+    const coalesceKey = `property:${definition.key}:${selected.map(item => elementPathId(item.path)).join(',')}`
+    this.applyDocumentEdit(nextDocument, { rebuildPanel: false, coalesceKey })
   }
 
   private getSelectedElements(): SelectedElement[] {
@@ -887,7 +1008,21 @@ export class DrawApp {
     return selected
   }
 
-  private applyDocumentEdit(nextDocument: SvgDocument, options: { rebuildPanel: boolean } = { rebuildPanel: true }): void {
+  private applyDocumentEdit(
+    nextDocument: SvgDocument,
+    options: { rebuildPanel: boolean, coalesceKey?: string } = { rebuildPanel: true },
+  ): void {
+    const now = Date.now()
+    if (options.coalesceKey && this.lastCoalesce && this.lastCoalesce.key === options.coalesceKey && now - this.lastCoalesce.at < 1000) {
+      this.history = replaceHistoryPresent(this.history, nextDocument)
+      this.lastCoalesce = { key: options.coalesceKey, at: now }
+    }
+    else {
+      this.history = pushHistory(this.history, nextDocument, DEFAULT_HISTORY_LIMIT)
+      this.lastCoalesce = options.coalesceKey
+        ? { key: options.coalesceKey, at: now }
+        : null
+    }
     this.state = updateWorkspaceDocument(this.state, nextDocument)
     this.rootElement = getRootElement(nextDocument)
     this.currentViewBox = resolveDocumentViewBox(nextDocument)
@@ -899,6 +1034,7 @@ export class DrawApp {
     this.applyViewTransform()
     if (options.rebuildPanel)
       this.renderSelectionPanel()
+    this.updateHistoryControls()
   }
 
   private activePathContext(): PathContext | null {

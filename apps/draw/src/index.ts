@@ -3,6 +3,20 @@ import { SVG_PACKAGE_NAME } from '@iconsome/svg'
 export const DRAW_APP_NAME = '@iconsome/draw' as const
 export const DRAW_DEPENDS_ON = [SVG_PACKAGE_NAME] as const
 
+export { buildSvgExport, buildSvgExportContent } from './export.ts'
+export type { SvgExport } from './export.ts'
+
+export {
+  canRedo,
+  canUndo,
+  createHistory,
+  DEFAULT_HISTORY_LIMIT,
+  pushHistory,
+  redoHistory,
+  replaceHistoryPresent,
+  undoHistory,
+} from './history.ts'
+export type { HistoryState } from './history.ts'
 export {
   deletePathNode,
   findInsertableSegment,
