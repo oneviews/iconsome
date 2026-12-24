@@ -7,7 +7,6 @@
   --accent: #2563eb;
   --accent-strong: #1d4ed8;
   --canvas-bg: #e9ecf1;
-  --artboard: #ffffff;
   font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   font-synthesis: none;
 }
@@ -96,7 +95,8 @@ button {
   border-color: #cbd5e1;
 }
 
-.tool-button:focus-visible {
+.tool-button:focus-visible,
+.icon-button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -110,6 +110,29 @@ button {
 .tool-button.primary:hover {
   background: var(--accent-strong);
   border-color: var(--accent-strong);
+}
+
+.tool-button.danger {
+  color: #fff;
+  background: #dc2626;
+  border-color: #dc2626;
+}
+
+.tool-button.danger:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.tool-button.compact {
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+.tool-button.is-active {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #93c5fd;
 }
 
 .doc-indicator {
@@ -146,11 +169,19 @@ button {
 }
 
 .banner {
-  padding: 8px 16px;
+  position: fixed;
+  top: 70px;
+  left: 50%;
+  z-index: 20;
+  max-width: min(560px, calc(100% - 32px));
+  padding: 8px 14px;
   font-size: 13px;
   color: #1e40af;
   background: #eff6ff;
-  border-bottom: 1px solid var(--border);
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 12%);
+  transform: translateX(-50%);
 }
 
 .banner[data-kind='error'] {
@@ -175,11 +206,20 @@ button {
 
 .panel-header {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 16px;
+  padding: 8px 16px;
   background: rgb(255 255 255 / 60%);
   border-bottom: 1px solid var(--border);
+}
+
+.panel-heading {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  min-width: 0;
 }
 
 .panel-title {
@@ -192,39 +232,120 @@ button {
 }
 
 .panel-hint {
+  overflow: hidden;
   font-size: 12px;
   color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--text);
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.icon-button:hover {
+  background: #f3f4f6;
+  border-color: #cbd5e1;
+}
+
+.zoom-value {
+  min-width: 52px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  text-align: center;
 }
 
 .canvas-stage {
-  display: flex;
+  position: relative;
   flex: 1;
-  align-items: center;
-  justify-content: center;
   min-height: 0;
-  padding: 24px;
-  overflow: auto;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
   background-color: var(--canvas-bg);
   background-image: radial-gradient(#cfd5df 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
-.artboard {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: var(--artboard);
-  border-radius: 12px;
-  box-shadow: 0 10px 30px rgb(15 23 42 / 12%), 0 0 0 1px rgb(15 23 42 / 6%);
+.canvas-stage.is-panning {
+  cursor: grabbing;
 }
 
-.artboard svg {
+.canvas-stage.is-space-pan {
+  cursor: grab;
+}
+
+.canvas-stage:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.viewport-svg {
   display: block;
   width: 100%;
   height: 100%;
-  overflow: visible;
+}
+
+.viewport-svg.is-grid-hidden .grid-layer {
+  display: none;
+}
+
+.artboard-bg {
+  fill: #fff;
+  stroke: rgb(15 23 42 / 10%);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 16px 32px rgb(15 23 42 / 14%));
+}
+
+.grid-minor-line {
+  fill: none;
+  stroke: rgb(37 99 235 / 9%);
+}
+
+.grid-major-line {
+  fill: none;
+  stroke: rgb(37 99 235 / 20%);
+}
+
+.selection-box {
+  pointer-events: none;
+  fill: rgb(37 99 235 / 5%);
+  stroke: #2563eb;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.canvas-help {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  padding: 4px 8px;
+  font-size: 11px;
+  color: var(--muted);
+  pointer-events: none;
+  background: rgb(255 255 255 / 78%);
+  border-radius: 6px;
+  backdrop-filter: blur(4px);
 }
 
 .properties-panel {
@@ -281,35 +402,53 @@ button {
 .empty-state .empty-hint {
   margin-top: 6px;
   font-size: 12px;
+  line-height: 1.5;
   color: #9ca3af;
 }
 
-@media (max-width: 700px) {
-  .workspace {
-    grid-template-rows: minmax(0, 1fr) minmax(160px, 38vh);
-    grid-template-columns: 1fr;
-  }
-
-  .properties-panel {
-    border-top: 1px solid var(--border);
-    border-left: none;
-  }
-
-  .doc-indicator {
-    width: 100%;
-    margin-left: 0;
-  }
+.selection-summary {
+  margin-top: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
 }
 
-.tool-button.danger {
-  color: #fff;
-  background: #dc2626;
-  border-color: #dc2626;
+.selection-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
 }
 
-.tool-button.danger:hover {
-  background: #b91c1c;
-  border-color: #b91c1c;
+.selection-item {
+  padding: 10px;
+  background: #fafbfc;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.selection-item-header {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.selection-item-header code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #1d4ed8;
+}
+
+.selection-id {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.selection-meta {
+  margin-top: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--muted);
 }
 
 .modal-backdrop {
@@ -351,4 +490,21 @@ button {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
+}
+
+@media (max-width: 700px) {
+  .workspace {
+    grid-template-rows: minmax(0, 1fr) minmax(160px, 38vh);
+    grid-template-columns: 1fr;
+  }
+
+  .properties-panel {
+    border-top: 1px solid var(--border);
+    border-left: none;
+  }
+
+  .doc-indicator {
+    width: 100%;
+    margin-left: 0;
+  }
 }
