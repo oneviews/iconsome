@@ -32,6 +32,10 @@ importers:
       '@iconsome/weave':
         specifier: workspace:*
         version: link:../../packages/weave
+    devDependencies:
+      vite:
+        specifier: ^8.4.6
+        version: 8.4.6(@types/node@24.19.5)(yaml@2.9.1)
 
   apps/draw:
     dependencies:

@@ -1,0 +1,734 @@
+import type { IconifyJSON } from '@iconsome/iconify/schema'
+import type { CompositionDocument, IconLayer, Layer, LayerTransform } from '@iconsome/weave'
+import type { IconEntry } from './catalog.ts'
+import { applyMatrix } from '@iconsome/svg'
+import {
+  findLayer,
+  layerWorldMatrix,
+  synthesizeComposition,
+  updateLayer,
+} from '@iconsome/weave'
+import { NamespaceCatalog } from './catalog.ts'
+import { ComposeState } from './state.ts'
+
+export interface ComposeAppOptions {
+  namespaces: IconifyJSON[]
+  document?: CompositionDocument
+  width?: number
+  height?: number
+}
+
+export interface ComposeAppHandle {
+  state: ComposeState
+}
+
+interface DragPreview {
+  layerId: string
+  x: number
+  y: number
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg'
+const REFERENCE_MIME = 'text/iconsome-reference'
+
+const SHELL_HTML = `
+<div class="compose-app">
+  <header class="toolbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">◈</span>
+      <span class="brand-name">iconsome <strong>compose</strong></span>
+    </div>
+    <div class="toolbar-actions" role="toolbar" aria-label="工具栏">
+      <button type="button" class="tool-button" data-action="undo" title="撤销（Ctrl/Cmd+Z）" disabled>撤销</button>
+      <button type="button" class="tool-button" data-action="redo" title="重做（Ctrl/Cmd+Shift+Z）" disabled>重做</button>
+      <span class="toolbar-divider" aria-hidden="true"></span>
+      <label class="dimension-field">
+        <span>画布</span>
+        <input type="number" data-role="canvas-width" min="1" step="1" aria-label="画布宽度" />
+        <span aria-hidden="true">×</span>
+        <input type="number" data-role="canvas-height" min="1" step="1" aria-label="画布高度" />
+      </label>
+    </div>
+    <div class="doc-indicator">
+      <span class="doc-name">未命名组合</span>
+      <span class="doc-state" data-role="layer-count"></span>
+    </div>
+  </header>
+  <div class="banner" data-role="banner" role="status" hidden></div>
+  <main class="workspace">
+    <aside class="panel browser-panel" aria-label="命名空间浏览器">
+      <div class="panel-header">
+        <div class="panel-heading"><h1 class="panel-title">命名空间</h1></div>
+      </div>
+      <div class="browser-controls">
+        <label class="field-label">
+          <span>命名空间</span>
+          <select data-role="namespace-select" aria-label="选择命名空间"></select>
+        </label>
+        <label class="field-label">
+          <span>搜索图标</span>
+          <input type="search" data-role="icon-search" placeholder="按名称搜索…" autocomplete="off" aria-label="搜索图标" />
+        </label>
+        <div class="browser-meta" data-role="browser-meta"></div>
+      </div>
+      <div class="icon-grid" data-role="icon-grid" aria-label="图标列表"></div>
+    </aside>
+    <section class="canvas-panel" aria-label="画布">
+      <div class="panel-header">
+        <div class="panel-heading">
+          <h1 class="panel-title">画布</h1>
+          <span class="panel-hint" data-role="canvas-hint">点击左侧图标或拖拽到画布放置；拖动图层可移动</span>
+        </div>
+      </div>
+      <div class="canvas-stage" data-role="canvas-stage">
+        <div class="canvas-host" data-role="canvas-host"></div>
+      </div>
+    </section>
+    <aside class="panel inspector-panel" aria-label="图层与属性">
+      <div class="panel-header">
+        <div class="panel-heading"><h1 class="panel-title">图层</h1></div>
+      </div>
+      <div class="layer-list" data-role="layer-list"></div>
+      <div class="inspector-section">
+        <h2 class="section-title">变换</h2>
+        <div class="inspector-empty" data-role="inspector-empty">选择一个图层以编辑变换</div>
+        <div class="transform-grid" data-role="transform-controls" hidden>
+          <label><span>X</span><input type="number" step="1" data-field="x" /></label>
+          <label><span>Y</span><input type="number" step="1" data-field="y" /></label>
+          <label><span>缩放 X</span><input type="number" step="0.1" data-field="scaleX" /></label>
+          <label><span>缩放 Y</span><input type="number" step="0.1" data-field="scaleY" /></label>
+          <label><span>旋转 °</span><input type="number" step="15" data-field="rotation" /></label>
+        </div>
+        <div class="transform-actions" data-role="transform-actions" hidden>
+          <button type="button" class="mini-button" data-action="rotate-left" title="逆时针旋转 90°">↺ 90°</button>
+          <button type="button" class="mini-button" data-action="rotate-right" title="顺时针旋转 90°">↻ 90°</button>
+          <button type="button" class="mini-button" data-action="flip-h" title="水平翻转">水平翻转</button>
+          <button type="button" class="mini-button" data-action="flip-v" title="垂直翻转">垂直翻转</button>
+          <button type="button" class="mini-button" data-action="duplicate" title="复制图层">复制</button>
+          <button type="button" class="mini-button danger" data-action="delete-selected" title="删除图层（Delete）">删除</button>
+        </div>
+        <div class="selected-meta" data-role="selected-meta"></div>
+      </div>
+    </aside>
+  </main>
+</div>
+`
+
+export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): ComposeAppHandle {
+  root.innerHTML = SHELL_HTML
+
+  const banner = queryElement<HTMLElement>(root, '[data-role="banner"]')
+  const namespaceSelect = queryElement<HTMLSelectElement>(root, '[data-role="namespace-select"]')
+  const searchInput = queryElement<HTMLInputElement>(root, '[data-role="icon-search"]')
+  const browserMeta = queryElement<HTMLElement>(root, '[data-role="browser-meta"]')
+  const iconGrid = queryElement<HTMLElement>(root, '[data-role="icon-grid"]')
+  const canvasHost = queryElement<HTMLElement>(root, '[data-role="canvas-host"]')
+  const layerList = queryElement<HTMLElement>(root, '[data-role="layer-list"]')
+  const layerCount = queryElement<HTMLElement>(root, '[data-role="layer-count"]')
+  const canvasWidthInput = queryElement<HTMLInputElement>(root, '[data-role="canvas-width"]')
+  const canvasHeightInput = queryElement<HTMLInputElement>(root, '[data-role="canvas-height"]')
+  const undoButton = queryElement<HTMLButtonElement>(root, '[data-action="undo"]')
+  const redoButton = queryElement<HTMLButtonElement>(root, '[data-action="redo"]')
+  const inspectorEmpty = queryElement<HTMLElement>(root, '[data-role="inspector-empty"]')
+  const transformControls = queryElement<HTMLElement>(root, '[data-role="transform-controls"]')
+  const transformActions = queryElement<HTMLElement>(root, '[data-role="transform-actions"]')
+  const selectedMeta = queryElement<HTMLElement>(root, '[data-role="selected-meta"]')
+
+  let catalog: NamespaceCatalog
+  try {
+    catalog = new NamespaceCatalog(options.namespaces)
+  }
+  catch (error) {
+    showBanner(`命名空间加载失败：${errorMessage(error)}`)
+    catalog = new NamespaceCatalog([])
+  }
+  if (catalog.listNamespaces().length === 0)
+    showBanner('未找到可用的命名空间数据（sets/<prefix>/iconify.json）')
+
+  let state: ComposeState
+  try {
+    state = new ComposeState({
+      document: options.document,
+      width: options.width ?? 48,
+      height: options.height ?? 48,
+    })
+  }
+  catch (error) {
+    showBanner(`组合文档加载失败：${errorMessage(error)}`)
+    state = new ComposeState({ width: options.width ?? 48, height: options.height ?? 48 })
+  }
+
+  let dragPreview: DragPreview | null = null
+  let dragCleanup: (() => void) | null = null
+
+  function showBanner(message: string): void {
+    banner.textContent = message
+    banner.hidden = false
+  }
+
+  function hideBanner(): void {
+    banner.hidden = true
+    banner.textContent = ''
+  }
+
+  function currentPrefix(): string {
+    return namespaceSelect.value
+  }
+
+  function renderNamespaceOptions(): void {
+    const namespaces = catalog.listNamespaces()
+    namespaceSelect.innerHTML = namespaces.map(namespace => `<option value="${escapeHtml(namespace.prefix)}">${escapeHtml(namespace.prefix)} — ${escapeHtml(namespace.name)} (${namespace.iconCount + namespace.aliasCount})</option>`).join('')
+    if (namespaces.length > 0)
+      namespaceSelect.value = namespaces[0]!.prefix
+    namespaceSelect.disabled = namespaces.length === 0
+  }
+
+  function renderIconGrid(): void {
+    const prefix = currentPrefix()
+    const query = searchInput.value
+    if (!prefix) {
+      browserMeta.textContent = ''
+      iconGrid.innerHTML = '<p class="empty-hint">暂无可用命名空间</p>'
+      return
+    }
+    const entries = catalog.search(prefix, query)
+    const namespace = catalog.getNamespace(prefix)
+    const total = Object.keys(namespace?.icons ?? {}).length + Object.keys(namespace?.aliases ?? {}).length
+    browserMeta.textContent = query.trim()
+      ? `匹配 ${entries.length} / ${total} 个图标`
+      : `共 ${total} 个图标`
+    if (entries.length === 0) {
+      iconGrid.innerHTML = `<p class="empty-hint">${query.trim()
+        ? '没有匹配的图标'
+        : '该命名空间暂无图标'}</p>`
+      return
+    }
+    iconGrid.innerHTML = entries.map(entry => renderIconItem(entry)).join('')
+  }
+
+  function renderIconItem(entry: IconEntry): string {
+    const badge = entry.isAlias
+      ? `<span class="icon-badge" title="别名 → ${escapeHtml(entry.canonicalName)}">别名</span>`
+      : ''
+    return `<button type="button" class="icon-item" draggable="true" data-reference="${escapeHtml(entry.reference)}" title="${escapeHtml(`${entry.reference}（${formatNumber(entry.width)}×${formatNumber(entry.height)}）`)}">
+      <span class="icon-preview" aria-hidden="true">${entry.svg}</span>
+      <span class="icon-name">${escapeHtml(entry.name)}</span>
+      ${badge}
+    </button>`
+  }
+
+  function previewDocument(): CompositionDocument {
+    const document = state.document
+    if (!dragPreview)
+      return document
+    try {
+      return updateLayer(document, dragPreview.layerId, {
+        transform: {
+          x: dragPreview.x,
+          y: dragPreview.y,
+        },
+      })
+    }
+    catch {
+      return document
+    }
+  }
+
+  function renderCanvas(): void {
+    const document = previewDocument()
+    let svgMarkup: string
+    try {
+      svgMarkup = synthesizeComposition(document, catalog.registry, { layerIds: true }).svg
+    }
+    catch (error) {
+      showBanner(`合成失败：${errorMessage(error)}`)
+      return
+    }
+    canvasHost.innerHTML = svgMarkup
+    const svg = canvasHost.querySelector('svg')
+    if (!svg)
+      return
+    fitCanvasSize(svg, document)
+    if (state.selectedId)
+      appendSelectionOverlay(svg, document, state.selectedId)
+  }
+
+  function fitCanvasSize(svg: SVGSVGElement, composition: CompositionDocument): void {
+    const availableWidth = canvasHost.clientWidth
+    const availableHeight = canvasHost.clientHeight
+    if (availableWidth <= 0 || availableHeight <= 0)
+      return
+    const scale = Math.min(availableWidth / composition.width, availableHeight / composition.height)
+    const width = Math.max(1, Math.floor(composition.width * scale))
+    const height = Math.max(1, Math.floor(composition.height * scale))
+    svg.style.width = `${width}px`
+    svg.style.height = `${height}px`
+  }
+
+  function appendSelectionOverlay(svg: SVGSVGElement, composition: CompositionDocument, layerId: string): void {
+    const layerElement = [
+      ...svg.querySelectorAll('[data-layer-id]'),
+    ]
+      .find(element => element.getAttribute('data-layer-id') === layerId) as SVGGraphicsElement | undefined
+    if (!layerElement)
+      return
+    let localBox: DOMRect
+    try {
+      localBox = layerElement.getBBox()
+    }
+    catch {
+      return
+    }
+    const matrix = layerWorldMatrix(composition, layerId)
+    const corners = [
+      { x: localBox.x, y: localBox.y },
+      { x: localBox.x + localBox.width, y: localBox.y },
+      { x: localBox.x + localBox.width, y: localBox.y + localBox.height },
+      { x: localBox.x, y: localBox.y + localBox.height },
+    ].map(point => applyMatrix(matrix, point))
+    const minX = Math.min(...corners.map(point => point.x))
+    const minY = Math.min(...corners.map(point => point.y))
+    const maxX = Math.max(...corners.map(point => point.x))
+    const maxY = Math.max(...corners.map(point => point.y))
+    const width = maxX - minX
+    const height = maxY - minY
+    const overlay = document.createElementNS(SVG_NS, 'g')
+    overlay.setAttribute('class', 'selection-overlay')
+
+    const hitArea = document.createElementNS(SVG_NS, 'rect')
+    hitArea.setAttribute('class', 'selection-hit')
+    hitArea.setAttribute('x', String(minX))
+    hitArea.setAttribute('y', String(minY))
+    hitArea.setAttribute('width', String(width))
+    hitArea.setAttribute('height', String(height))
+    hitArea.setAttribute('data-drag-layer-id', layerId)
+    overlay.append(hitArea)
+
+    const outline = document.createElementNS(SVG_NS, 'rect')
+    outline.setAttribute('class', 'selection-outline')
+    outline.setAttribute('x', String(minX - 0.75))
+    outline.setAttribute('y', String(minY - 0.75))
+    outline.setAttribute('width', String(width + 1.5))
+    outline.setAttribute('height', String(height + 1.5))
+    overlay.append(outline)
+
+    const handleSize = Math.max(Math.min(width, height) * 0.12, 1.5)
+    for (const corner of corners) {
+      const handle = document.createElementNS(SVG_NS, 'rect')
+      handle.setAttribute('class', 'selection-handle')
+      handle.setAttribute('x', String(corner.x - handleSize / 2))
+      handle.setAttribute('y', String(corner.y - handleSize / 2))
+      handle.setAttribute('width', String(handleSize))
+      handle.setAttribute('height', String(handleSize))
+      overlay.append(handle)
+    }
+    svg.append(overlay)
+  }
+
+  function renderLayerList(): void {
+    const document = state.document
+    if (document.layers.length === 0) {
+      layerList.innerHTML = '<p class="empty-hint">画布为空，从左侧添加图标</p>'
+      return
+    }
+    // Paint order is bottom → top; show top layers first.
+    layerList.innerHTML = [...document.layers].reverse().map(layer => renderLayerRow(layer)).join('')
+  }
+
+  function renderLayerRow(layer: Layer): string {
+    const selected = layer.id === state.selectedId
+    const badge = layer.type === 'icon'
+      ? '图标'
+      : layer.type === 'group'
+        ? '分组'
+        : '内联'
+    const subtitle = layer.type === 'icon'
+      ? (layer as IconLayer).reference
+      : layer.type === 'group'
+        ? `${layer.children.length} 个子图层`
+        : `${formatNumber(layer.width)}×${formatNumber(layer.height)}`
+    const hiddenMark = layer.visible
+      ? ''
+      : ' <span class="layer-hidden" title="已隐藏">隐藏</span>'
+    return `<div class="layer-row${selected ? ' selected' : ''}" data-layer-id="${escapeHtml(layer.id)}" role="button" tabindex="0">
+      <span class="layer-type">${badge}</span>
+      <span class="layer-text">
+        <span class="layer-name">${escapeHtml(layer.name)}${hiddenMark}</span>
+        <span class="layer-subtitle">${escapeHtml(subtitle)}</span>
+      </span>
+    </div>`
+  }
+
+  function renderInspector(): void {
+    const layer = state.selectedLayer
+    if (!layer) {
+      inspectorEmpty.hidden = false
+      transformControls.hidden = true
+      transformActions.hidden = true
+      selectedMeta.textContent = ''
+      return
+    }
+    inspectorEmpty.hidden = true
+    transformControls.hidden = false
+    transformActions.hidden = false
+    const transform = layer.transform
+    for (const field of [
+      'x',
+      'y',
+      'scaleX',
+      'scaleY',
+      'rotation',
+    ] as const) {
+      const input = transformControls.querySelector<HTMLInputElement>(`[data-field="${field}"]`)
+      if (input && document.activeElement !== input)
+        input.value = formatNumber(transform[field], 3)
+    }
+    const detail = layer.type === 'icon'
+      ? ` · ${(layer as IconLayer).reference}`
+      : layer.type === 'group'
+        ? ` · ${layer.children.length} 个子图层`
+        : ` · ${formatNumber(layer.width)}×${formatNumber(layer.height)}`
+    selectedMeta.textContent = `图层 ${layer.id}${detail}`
+  }
+
+  function renderStatePanels(): void {
+    undoButton.disabled = !state.canUndo
+    redoButton.disabled = !state.canRedo
+    renderCanvas()
+    renderLayerList()
+    renderInspector()
+    const doc = state.document
+    layerCount.textContent = `${doc.layers.length} 个图层 · ${formatNumber(doc.width)}×${formatNumber(doc.height)}`
+    if (document.activeElement !== canvasWidthInput)
+      canvasWidthInput.value = formatNumber(doc.width)
+    if (document.activeElement !== canvasHeightInput)
+      canvasHeightInput.value = formatNumber(doc.height)
+  }
+
+  function updateSelectedField(field: keyof LayerTransform, rawValue: string): void {
+    const layer = state.selectedLayer
+    if (!layer)
+      return
+    const value = Number(rawValue)
+    if (!Number.isFinite(value) || ((field === 'scaleX' || field === 'scaleY') && value === 0)) {
+      renderInspector()
+      return
+    }
+    state.updateSelectedTransform({ [field]: value })
+  }
+
+  function clientToCanvas(clientX: number, clientY: number): { x: number, y: number } | null {
+    const svg = canvasHost.querySelector('svg')
+    const ctm = svg?.getScreenCTM()
+    if (!svg || !ctm)
+      return null
+    const point = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse())
+    return { x: point.x, y: point.y }
+  }
+
+  function startLayerDrag(event: PointerEvent, layerId: string): void {
+    const layer = findLayer(state.document, layerId)
+    if (!layer)
+      return
+    const startPoint = clientToCanvas(event.clientX, event.clientY)
+    if (!startPoint)
+      return
+    const startX = layer.transform.x
+    const startY = layer.transform.y
+    let moved = false
+
+    const handleMove = (moveEvent: PointerEvent): void => {
+      const point = clientToCanvas(moveEvent.clientX, moveEvent.clientY)
+      if (!point)
+        return
+      const dx = point.x - startPoint.x
+      const dy = point.y - startPoint.y
+      if (!moved && Math.hypot(dx, dy) < 0.15)
+        return
+      moved = true
+      dragPreview = {
+        layerId,
+        x: round(startX + dx, 3),
+        y: round(startY + dy, 3),
+      }
+      renderCanvas()
+    }
+
+    const handleUp = (): void => {
+      cleanup()
+      const preview = dragPreview
+      dragPreview = null
+      if (moved && preview) {
+        state.select(preview.layerId)
+        state.updateSelectedTransform({ x: preview.x, y: preview.y })
+      }
+      else {
+        renderCanvas()
+      }
+    }
+
+    function cleanup(): void {
+      window.removeEventListener('pointermove', handleMove)
+      window.removeEventListener('pointerup', handleUp)
+      window.removeEventListener('pointercancel', handleUp)
+      dragCleanup = null
+    }
+
+    dragCleanup?.()
+    dragCleanup = cleanup
+    window.addEventListener('pointermove', handleMove)
+    window.addEventListener('pointerup', handleUp)
+    window.addEventListener('pointercancel', handleUp)
+  }
+
+  function addIconAtCenter(reference: string): void {
+    const entry = catalog.getIcon(reference)
+    if (!entry)
+      return
+    const document = state.document
+    const offset = (document.layers.length % 4) * 3
+    const x = round((document.width - entry.width) / 2 + offset, 3)
+    const y = round((document.height - entry.height) / 2 + offset, 3)
+    hideBanner()
+    try {
+      state.addIcon(reference, { x, y })
+    }
+    catch (error) {
+      showBanner(`无法添加图标：${errorMessage(error)}`)
+    }
+  }
+
+  // --- Event wiring ---
+
+  namespaceSelect.addEventListener('change', () => {
+    renderIconGrid()
+  })
+
+  searchInput.addEventListener('input', () => {
+    renderIconGrid()
+  })
+
+  iconGrid.addEventListener('click', (event) => {
+    const item = (event.target as Element | null)?.closest('.icon-item')
+    const reference = item?.getAttribute('data-reference')
+    if (reference)
+      addIconAtCenter(reference)
+  })
+
+  iconGrid.addEventListener('dragstart', (event) => {
+    const item = (event.target as Element | null)?.closest('.icon-item')
+    const reference = item?.getAttribute('data-reference')
+    if (!reference || !event.dataTransfer)
+      return
+    event.dataTransfer.setData(REFERENCE_MIME, reference)
+    event.dataTransfer.setData('text/plain', reference)
+    event.dataTransfer.effectAllowed = 'copy'
+  })
+
+  canvasHost.addEventListener('dragover', (event) => {
+    event.preventDefault()
+    if (event.dataTransfer)
+      event.dataTransfer.dropEffect = 'copy'
+  })
+
+  canvasHost.addEventListener('drop', (event) => {
+    event.preventDefault()
+    const reference = event.dataTransfer?.getData(REFERENCE_MIME) || event.dataTransfer?.getData('text/plain') || ''
+    if (!reference)
+      return
+    const entry = catalog.getIcon(reference)
+    const point = clientToCanvas(event.clientX, event.clientY)
+    if (!entry || !point)
+      return
+    hideBanner()
+    try {
+      state.addIcon(reference, {
+        x: round(point.x - entry.width / 2, 3),
+        y: round(point.y - entry.height / 2, 3),
+      })
+    }
+    catch (error) {
+      showBanner(`无法添加图标：${errorMessage(error)}`)
+    }
+  })
+
+  canvasHost.addEventListener('pointerdown', (event) => {
+    const target = event.target as Element | null
+    const layerElement = target?.closest('[data-layer-id]')
+    const dragElement = target?.closest('[data-drag-layer-id]')
+    const layerId = layerElement?.getAttribute('data-layer-id') ?? dragElement?.getAttribute('data-drag-layer-id')
+    if (!layerId) {
+      state.select(null)
+      return
+    }
+    state.select(layerId)
+    if (event.button === 0)
+      startLayerDrag(event, layerId)
+  })
+
+  layerList.addEventListener('click', (event) => {
+    const row = (event.target as Element | null)?.closest('.layer-row')
+    const layerId = row?.getAttribute('data-layer-id')
+    if (layerId)
+      state.select(layerId)
+  })
+
+  layerList.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ')
+      return
+    const row = (event.target as Element | null)?.closest('.layer-row')
+    const layerId = row?.getAttribute('data-layer-id')
+    if (layerId) {
+      event.preventDefault()
+      state.select(layerId)
+    }
+  })
+
+  transformControls.addEventListener('change', (event) => {
+    const input = event.target as HTMLInputElement | null
+    const field = input?.getAttribute('data-field')
+    if (input && (field === 'x' || field === 'y' || field === 'scaleX' || field === 'scaleY' || field === 'rotation'))
+      updateSelectedField(field, input.value)
+  })
+
+  transformActions.addEventListener('click', (event) => {
+    const button = (event.target as Element | null)?.closest('button[data-action]')
+    const action = button?.getAttribute('data-action')
+    switch (action) {
+      case 'rotate-left':
+        state.rotateSelectedBy(-90)
+        break
+      case 'rotate-right':
+        state.rotateSelectedBy(90)
+        break
+      case 'flip-h':
+        state.flipSelected('horizontal')
+        break
+      case 'flip-v':
+        state.flipSelected('vertical')
+        break
+      case 'duplicate':
+        state.duplicateSelected()
+        break
+      case 'delete-selected':
+        state.deleteSelected()
+        break
+    }
+  })
+
+  undoButton.addEventListener('click', () => {
+    state.undo()
+  })
+
+  redoButton.addEventListener('click', () => {
+    state.redo()
+  })
+
+  const commitCanvasSize = (): void => {
+    const width = Number(canvasWidthInput.value)
+    const height = Number(canvasHeightInput.value)
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+      renderStatePanels()
+      return
+    }
+    state.setCanvasSize(width, height)
+  }
+  canvasWidthInput.addEventListener('change', commitCanvasSize)
+  canvasHeightInput.addEventListener('change', commitCanvasSize)
+
+  window.addEventListener('keydown', (event) => {
+    const target = event.target as HTMLElement | null
+    const isEditing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+    if (isEditing)
+      return
+    const mod = event.metaKey || event.ctrlKey
+    if (mod && event.key.toLowerCase() === 'z') {
+      event.preventDefault()
+      if (event.shiftKey)
+        state.redo()
+      else
+        state.undo()
+      return
+    }
+    if (mod && event.key.toLowerCase() === 'y') {
+      event.preventDefault()
+      state.redo()
+      return
+    }
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      if (state.selectedId) {
+        event.preventDefault()
+        state.deleteSelected()
+      }
+      return
+    }
+    if (event.key === 'Escape') {
+      state.select(null)
+      return
+    }
+    if (state.selectedId && event.key === 'ArrowLeft' && !mod) {
+      event.preventDefault()
+      state.moveSelectedBy(-1, 0)
+    }
+    else if (state.selectedId && event.key === 'ArrowRight' && !mod) {
+      event.preventDefault()
+      state.moveSelectedBy(1, 0)
+    }
+    else if (state.selectedId && event.key === 'ArrowUp' && !mod) {
+      event.preventDefault()
+      state.moveSelectedBy(0, -1)
+    }
+    else if (state.selectedId && event.key === 'ArrowDown' && !mod) {
+      event.preventDefault()
+      state.moveSelectedBy(0, 1)
+    }
+  })
+
+  const resizeObserver = new ResizeObserver(() => {
+    const svg = canvasHost.querySelector('svg')
+    if (svg)
+      fitCanvasSize(svg, previewDocument())
+  })
+  resizeObserver.observe(canvasHost)
+
+  state.subscribe(renderStatePanels)
+  renderNamespaceOptions()
+  renderIconGrid()
+  renderStatePanels()
+
+  return { state }
+}
+
+function queryElement<T extends Element>(root: ParentNode, selector: string): T {
+  const element = root.querySelector<T>(selector)
+  if (!element)
+    throw new Error(`Missing element ${selector}`)
+  return element
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function formatNumber(value: number, digits = 4): string {
+  const normalized = Object.is(value, -0)
+    ? 0
+    : value
+  return String(Number(normalized.toFixed(digits)))
+}
+
+function round(value: number, digits: number): number {
+  const factor = 10 ** digits
+  return Math.round(value * factor) / factor
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error
+    ? error.message
+    : String(error)
+}
