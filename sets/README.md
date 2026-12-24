@@ -64,7 +64,7 @@ TypeScript 类型由 `@iconsome/iconify` 导出：`IconifyJSON`（别名 `Iconif
 - 图标坐标统一以 `viewBox="0 0 <width> <height>"` 表达；默认尺寸取 `iconify.json` 的 `width` / `height`（图标条目可覆盖）。
 - `body` 是规范化后的内部 SVG 标记：不含 `<svg>` 根标签，不包含 `<script>` / `<foreignObject>` 等非图标内容。
 - 颜色使用 `currentColor` 以适配 Iconify 运行时；`info.palette: false` 表示单色图标，`true` / `'only'` 表示多色图标。
-- 源文件 `icons/<name>.svg` 与 `iconify.json` 的 `body` 必须保持同步，同步与尺寸策略见 M2 的 normalize / build 任务（#16、#18）。
+- 源文件 `icons/<name>.svg` 与 `iconify.json` 的 `body` 必须保持同步；规范化规则（尺寸 / viewBox、颜色保留、属性白名单与移除策略、幂等性）见 [`packages/iconify/README.md`](../packages/iconify/README.md)。
 
 ## 示例
 
@@ -90,7 +90,7 @@ sets/example/
   "height": 24,
   "icons": {
     "check": {
-      "body": "<path d=\"M20 6 9 17l-5-5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+      "body": "<path d=\"M20 6 9 17l-5-5\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/>"
     }
   },
   "aliases": {
