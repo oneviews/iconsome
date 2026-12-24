@@ -45,6 +45,7 @@ compose  ──▶ svg, iconify, weave
 - [架构说明](docs/ARCHITECTURE.md)
 - [路线图](docs/ROADMAP.md)
 - [贡献指南](CONTRIBUTING.md)
+- [图标与命名空间贡献指南](docs/CONTRIBUTING-ICONS.md)（新增图标 / 新建命名空间 / 校验与构建流程）
 
 ## 开发
 

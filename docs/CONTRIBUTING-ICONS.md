@@ -1,0 +1,177 @@
+# 贡献图标与命名空间指南
+
+本文说明如何向 `sets/` 新增一个图标、如何新建一个命名空间，以及本地校验、构建与 PR 提交流程。规则细节见 [sets/README.md](../sets/README.md) 与 [packages/iconify/README.md](../packages/iconify/README.md)，通用协作约定见 [CONTRIBUTING.md](../CONTRIBUTING.md)。
+
+## 开始之前
+
+- Node 24、pnpm 10.33.2；首次克隆后运行 `pnpm install`。
+- 分支名使用 `feat/<slug>` / `fix/<slug>` / `docs/<slug>` / `chore/<slug>`，提交信息与 PR 标题遵循 Conventional Commits（scope 用 `iconify` 或 `docs`）。
+- 不直接提交 `main`；所有改动通过 PR 合并（Squash merge，线性历史）。
+
+常用命令：
+
+| 命令 | 作用 |
+|---|---|
+| `pnpm validate:sets` | 校验 `sets/` 全部命名空间（与 CI `iconify` job 完全一致） |
+| `pnpm sync:sets` | 从 `icons/*.svg` 重新生成并写回 `sets/<prefix>/iconify.json`（body、尺寸、`info.total` / `info.version`） |
+| `pnpm build:sets` | 生成可发布产物与预览数据到 `dist/iconify/`（不改源文件） |
+| `pnpm lint` / `pnpm typecheck` / `pnpm test` | 代码检查（改动 `apps/*`、`packages/*`、配置时运行） |
+
+## 场景一：在已有命名空间新增图标
+
+以 `sets/example` 新增 `circle-plus` 为例：
+
+1. 从最新 `main` 拉分支：
+
+   ```sh
+   git switch main && git pull --ff-only
+   git switch -c feat/example-circle-plus
+   ```
+
+2. 新建源文件 `sets/example/icons/circle-plus.svg`。图标名使用小写字母、数字与单个连字符（`^[a-z0-9]+(?:-[a-z0-9]+)*$`，1–64 字符）：
+
+   ```svg
+   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+     <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/>
+     <path d="M12 8v8M8 12h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+   </svg>
+   ```
+
+   - 必须包含有效 `viewBox`（宽高 > 0）；主题色使用 `currentColor`，颜色值会被原样保留。
+   - 文件需自包含，不要包含 `<script>`、`<foreignObject>`、事件属性、`javascript:` 链接或外部依赖；`<metadata>` / `<title>` / `<desc>` / 注释 / 编辑器属性会在规范化时移除。
+   - 源文件尺寸与命名空间默认尺寸不同（默认 `24×24`）时，构建会自动为新图标写入 `width`/`height` 覆盖；无需手动缩放。
+
+3. 运行同步，把源文件合并进 `iconify.json`（也可在运行前手动写入带 `"body": ""` 的占位条目以附加 `hidden` / `rotate` 等元数据）：
+
+   ```sh
+   pnpm sync:sets
+   ```
+
+   该命令会：
+   - 自动发现 `icons/circle-plus.svg` 并新增 `icons["circle-plus"].body`（规范化标记）；
+   - 同步所有图标的 body / 尺寸并重算 `info.total`；`info.version` 缺失时生成确定性的 `0.1.0+<hash>`；
+   - 保留已有 `info`、变换属性与 `aliases`。
+
+4. 校验与构建：
+
+   ```sh
+   pnpm validate:sets
+   pnpm build:sets   # 可选：检查 dist/iconify/example/preview.json
+   ```
+
+5. 提交并开 PR：
+
+   ```sh
+   git add sets/example/icons/circle-plus.svg sets/example/iconify.json
+   git commit -m "feat(iconify): add example:circle-plus icon"
+   git push -u origin feat/example-circle-plus
+   ```
+
+   PR 标题示例：`feat(iconify): add example:circle-plus icon`，正文使用 PR 模板并写 `Closes #<issue 号>`。
+
+### 需要别名（alias）或图标元数据时
+
+- 别名不创建 `.svg` 文件：在 `sets/example/iconify.json` 的 `aliases` 中增加条目，`parent` 必须是同命名空间 `icons` 中存在的图标名；再运行 `pnpm sync:sets`：
+
+  ```json
+  {
+    "aliases": {
+      "plus-circle": { "parent": "circle-plus" }
+    }
+  }
+  ```
+
+- 需要 `hidden`、`rotate`、`hFlip`、`vFlip` 等元数据时，先在 `icons` 中写占位条目再同步（body 会由源文件覆盖）：
+
+  ```json
+  {
+    "icons": {
+      "circle-plus": { "body": "", "hidden": true }
+    }
+  }
+  ```
+
+  `icons` 与 `aliases` 名称不能重复；alias 不应有同名 `.svg` 文件。
+
+## 场景二：新建命名空间
+
+以新建 `acme` 为例：
+
+1. 选择 `prefix`：2–32 位小写字母 / 数字 / 单个连字符、以字母开头（`^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`），不能使用保留前缀（`icons`、`iconify`、`iconsome`、`sets`、`index`、`node_modules`、`test`、`tmp`）；注册到 Iconify 前需确认全局唯一。
+
+2. 创建目录与命名空间清单：
+
+   ```text
+   sets/acme/
+   ├── iconify.json
+   └── icons/
+       └── check.svg
+   ```
+
+   `sets/acme/iconify.json` 初始内容（`prefix` 必须等于目录名，`width`/`height` 必填）：
+
+   ```json
+   {
+     "prefix": "acme",
+     "info": {
+       "name": "Acme Icons",
+       "author": { "name": "Your Name" },
+       "license": { "title": "MIT", "spdx": "MIT" },
+       "category": "General",
+       "tags": ["acme"],
+       "palette": false
+     },
+     "width": 24,
+     "height": 24,
+     "icons": {}
+   }
+   ```
+
+3. 按「场景一」第 2 步添加 `sets/acme/icons/*.svg` 源文件，然后运行：
+
+   ```sh
+   pnpm sync:sets     # 填充 icons[].body、info.total、info.version
+   pnpm validate:sets # 应输出 [OK] sets/acme
+   pnpm build:sets    # 产出 dist/iconify/acme/{iconify.json,preview.json}
+   ```
+
+4. 按通用 PR 流程提交：commit 信息如 `feat(iconify): add acme icon set`，PR 标题符合 Conventional Commits，正文关联 Issue。
+
+## 图标文件要求
+
+- **命名**：文件名去掉 `.svg` 即图标名，必须符合图标命名规则且不能与 alias 重名；`icons/` 只允许 `.svg` 文件（忽略隐藏文件）。
+- **尺寸 / viewBox**：必须有 `viewBox="minX minY width height"` 且宽高 > 0；构建时原点统一为 `0 0`（非零原点自动 translate），`width` / `height` 取 viewBox 尺寸。建议使用 24×24；非 24 尺寸会自动写图标级 `width`/`height` 覆盖。
+- **颜色**：规范化不会改色；单色图标使用 `currentColor` 并在 `info.palette` 设为 `false`，多色图标设为 `true` 或 `"only"`。
+- **规范化**：移除 `data-*`、`aria-*`、`focusable`、`on*`、未知/编辑命名空间属性、`xmlns*`、注释、纯空白文本、`script`/`foreignObject`/`metadata`/`title`/`desc`/动画元素；`xlink:href` 转 `href`；属性排序、双引号、空元素自闭合，保证幂等。详见 [packages/iconify/README.md](../packages/iconify/README.md#svg-规范化规则normalizeiconsvg)。
+
+## 校验与 CI
+
+- **修改 `sets/**` 的 PR**：CI 的 `iconify` job 自动运行 `pnpm validate:sets`（与本地命令一致）；失败时输出 `文件/位置: 消息 [错误码]`，可直接定位到图标名或源文件。
+- **修改代码 / 配置的 PR**：CI 的 `check` job 运行 PR 规范检查与 `pnpm lint` / `pnpm typecheck` / `pnpm test`；仅文档变更（`docs/**`、`*.md`、`LICENSE`）会跳过安装与重任务。
+- 未修改 `sets/**` 的 PR 不会运行 `iconify` job（路径过滤，不占用额外资源）。
+- 合并前建议在本地运行与 CI 相同的命令：
+
+  ```sh
+  pnpm validate:sets
+  pnpm lint && pnpm typecheck && pnpm test   # 改动代码时
+  ```
+
+### 常见错误速查
+
+| 错误码 | 常见原因 | 处理 |
+|---|---|---|
+| `invalid-prefix` / `prefix-mismatch` | 目录名或 `iconify.json` 的 `prefix` 不合法 / 不一致 | 按规则修改目录名与 `prefix` |
+| `invalid-icon-name` | 图标/别名不是小写 kebab-case 或为保留名 | 重命名源文件与条目 |
+| `duplicate-name` / `duplicate-json-key` / `duplicate-source-file` | icons/aliases 重名、JSON 重复键或源文件名重复 | 删除重复项，确保唯一 |
+| `missing-source` / `orphan-source` / `alias-source-file` | 图标缺源文件、源文件无对应条目、alias 带了文件 | 补齐/删除文件或更新 `icons`/`aliases` 后执行 `pnpm sync:sets` |
+| `invalid-source` | 源 SVG 无 viewBox、空内容、非合法 SVG | 修正 SVG（必须含有效 viewBox 与图形内容） |
+| `size-mismatch` / `body-mismatch` | `iconify.json` 与源文件未同步 | 运行 `pnpm sync:sets` 后重新校验 |
+| `empty-body` / `invalid-body` / `unsafe-body` | body 为空、非法标记、含 script/事件属性/javascript: 等 | 修正源 SVG 后执行 `pnpm sync:sets` |
+| `invalid-alias-parent` | alias 的 `parent` 不存在于 icons | 改为已有图标名（不允许指向 alias） |
+| `invalid-size` | 缺少 `width`/`height` 或不是正数 | 在 `iconify.json` 顶层声明 24×24 等默认尺寸 |
+
+## 提交与评审
+
+- 提交信息 / PR 标题采用 Conventional Commits（如 `feat(iconify): add ...`、`docs: ...`），scope 用 `iconify` / `docs` 等。
+- PR 正文使用 [PR 模板](../.github/PULL_REQUEST_TEMPLATE.md)，包含 `Closes #<issue>`，并勾选自检项。
+- 合并使用 Squash merge；合并后删除分支。完整通用规范见 [CONTRIBUTING.md](../CONTRIBUTING.md)。

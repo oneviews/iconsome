@@ -21,13 +21,13 @@
 
 - 每个 PR 尽量只影响一个 area；跨包改动请在描述里说明依赖关系。
 - 遵守依赖方向（见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)）：`apps/*` 之间禁止互相引用，`packages/svg` 不引入业务概念。
-- 新增/修改图标数据（`sets/`）时，CI 会对 `sets/**` 变更运行 `pnpm validate:sets`（`packages/iconify` 的 `validate` 脚本落地后自动生效）；请确保图标符合 Iconify 集合规范。
+- 新增/修改图标或新建命名空间请按 [图标与命名空间贡献指南](docs/CONTRIBUTING-ICONS.md) 操作；`sets/**` 变更会由 CI 的 `iconify` job 运行 `pnpm validate:sets`，请确保图标与清单符合 [Iconify 命名空间规范](sets/README.md)。
 
 ## CI 说明
 
-- `push`（`main`）、`pull_request` 与手动触发都会运行 `check` job。
-- 按变更路径过滤：仅文档变更（`docs/**`、`*.md`、`LICENSE`）跳过安装与 lint / typecheck / test；`sets/**` 变更运行图标集校验；其余变更运行全部代码检查。
-- PR 上还会校验标题符合 Conventional Commits 且描述包含关联 Issue（`Closes #xx`）。
+- `changes` job 检测变更路径并输出 `code` / `sets` 标记；`check` 与 `iconify` job 复用其结果。
+- `check` job：PR 上校验标题符合 Conventional Commits 且描述包含关联 Issue（`Closes #xx`）；代码/配置变更时运行 `pnpm lint` / `pnpm typecheck` / `pnpm test`；仅文档变更（`docs/**`、`*.md`、`LICENSE`）跳过安装与重任务。
+- `iconify` job：仅当改动 `sets/**` 时运行 `pnpm validate:sets`（未涉及 sets 的 PR 跳过，不占用 runner）；失败信息包含文件位置、图标名/源文件与错误码。
 
 ## 提 Issue
 
