@@ -36,3 +36,19 @@ export type {
   IconifyJSON,
   NamespacePaths,
 } from './schema.ts'
+
+export {
+  findDuplicateJsonKeys,
+  validateIconifyData,
+  validateNamespaceDirectory,
+  validateSetsRoot,
+} from './validate.ts'
+export type {
+  DuplicateJsonKey,
+  NamespaceValidationResult,
+  SetsValidationResult,
+  ValidateIconifyDataOptions,
+  ValidateNamespaceOptions,
+  ValidateSetsOptions,
+  ValidationIssue,
+} from './validate.ts'

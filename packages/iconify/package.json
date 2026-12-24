@@ -15,7 +15,8 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc -b --pretty false",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts",
+    "validate": "node src/cli.ts"
   },
   "dependencies": {
     "@iconsome/svg": "workspace:*"
