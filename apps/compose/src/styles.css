@@ -110,6 +110,17 @@ select {
   border-color: #cbd5e1;
 }
 
+.tool-button.primary {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.tool-button.primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+
 .tool-button:disabled,
 .mini-button:disabled {
   color: #9ca3af;
@@ -149,12 +160,25 @@ select {
   font-size: 13px;
 }
 
-.doc-name {
+.doc-name-input {
+  width: 150px;
+  padding: 5px 8px;
+  font-size: 13px;
   font-weight: 600;
+  color: var(--text);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.doc-name-input:focus {
+  outline: 2px solid #bfdbfe;
+  border-color: var(--accent);
 }
 
 .doc-state {
   color: var(--muted);
+  white-space: nowrap;
 }
 
 .banner {
@@ -163,6 +187,12 @@ select {
   color: #991b1b;
   background: #fef2f2;
   border-bottom: 1px solid #fecaca;
+}
+
+.banner.info {
+  color: #1e40af;
+  background: #eff6ff;
+  border-bottom-color: #bfdbfe;
 }
 
 .workspace {

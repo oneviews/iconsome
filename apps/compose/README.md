@@ -16,6 +16,13 @@
 - 撤销/重做：所有编辑通过 `CompositionEditor` 进入统一历史；支持 `Ctrl/Cmd+Z` 撤销、`Ctrl/Cmd+Shift+Z` / `Ctrl+Y` 重做；`Delete` / `Backspace` 删除选中图层，`Esc` 取消选中，方向键微移 1 单位。
 - 命名空间数据：开发服务器通过 Vite 虚拟模块 `virtual:iconsome-sets` 读取 `sets/<prefix>/iconify.json`，新增命名空间后自动出现在浏览器中。
 
+## 保存 / 打开 / 导出
+
+- 组合命名：工具栏名称输入框可修改组合名（默认「未命名组合」，失焦时规范化；显示「已保存 / 未保存」状态）。
+- 保存组合：工具栏「保存」（`Ctrl/Cmd+S`）写出 `*.composition.json` 文件（稳定键序的 `{ format: 'iconsome-compose', version: 1, name, composition }`）；支持 File System Access API 时原地写回，否则回退为下载。
+- 打开恢复：工具栏「打开」（`Ctrl/Cmd+O`）解析校验组合文件，恢复名称与画布内容（含图层、变换、画布尺寸），并重置撤销栈；非法文件给出错误提示且不破坏当前画布。
+- 导出 SVG：工具栏「导出 SVG」用与画布相同的合成器 `synthesizeComposition` 输出可被浏览器/设计工具打开的独立 SVG（文件名取自组合名）；「复制源码」复制同一 SVG 源码到剪贴板。
+
 ## 开发
 
 ```sh

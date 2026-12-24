@@ -10,6 +10,7 @@ import {
   createEmptyComposition,
   findLayer,
 } from '@iconsome/weave'
+import { DEFAULT_COMPOSITION_NAME, normalizeCompositionName } from './file.ts'
 
 export type ReorderDirection = 'up' | 'down' | 'top' | 'bottom'
 
@@ -25,6 +26,7 @@ export interface AddIconOptions {
   x?: number
   y?: number
   scale?: number
+  rotation?: number
 }
 
 /**
@@ -34,6 +36,7 @@ export interface AddIconOptions {
 export class ComposeState {
   readonly editor: CompositionEditor
   private selected: string | null = null
+  private compositionName = DEFAULT_COMPOSITION_NAME
   private readonly listeners = new Set<() => void>()
 
   constructor(options: ComposeStateOptions = {}) {
@@ -46,6 +49,26 @@ export class ComposeState {
 
   get document(): CompositionDocument {
     return this.editor.document
+  }
+
+  get name(): string {
+    return this.compositionName
+  }
+
+  setName(name: string): boolean {
+    if (this.compositionName === name)
+      return false
+    this.compositionName = name
+    this.emit()
+    return true
+  }
+
+  load(document: CompositionDocument, name?: string): void {
+    this.editor.reset(document)
+    if (name !== undefined)
+      this.compositionName = normalizeCompositionName(name)
+    this.selected = null
+    this.emit()
   }
 
   get selectedId(): string | null {
@@ -95,6 +118,7 @@ export class ComposeState {
         y: options.y ?? 0,
         scaleX: scale,
         scaleY: scale,
+        rotation: options.rotation ?? 0,
       },
     })
     this.selected = id
