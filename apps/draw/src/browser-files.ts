@@ -175,3 +175,20 @@ function downloadSvg(text: string, fileName: string): void {
   anchor.remove()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+export async function copyTextToClipboard(text: string): Promise<void> {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    await navigator.clipboard.writeText(text)
+    return
+  }
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.style.position = 'fixed'
+  textarea.style.opacity = '0'
+  document.body.append(textarea)
+  textarea.select()
+  const succeeded = document.execCommand('copy')
+  textarea.remove()
+  if (!succeeded)
+    throw new Error('当前浏览器不支持复制到剪贴板')
+}
