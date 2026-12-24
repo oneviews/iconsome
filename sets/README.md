@@ -1,13 +1,106 @@
 # sets — Iconify 命名空间
 
-每个子目录是一个 Iconify 图标集合（命名空间），目录名即 `prefix`：
+每个子目录是一个 Iconify 图标集合（命名空间），目录名即 `prefix`。本目录是 `@iconsome/iconify` 校验与构建的数据源；字段类型以 [`packages/iconify/src/schema.ts`](../packages/iconify/src/schema.ts) 为准。
+
+## 目录结构
 
 ```text
 sets/
 └── <prefix>/
-    ├── iconify.json       # Iconify icon set 格式：prefix / info / icons / aliases ...
-    └── icons/*.svg        # 图标源文件
+    ├── iconify.json          # 必需：Iconify icon set JSON
+    └── icons/
+        ├── <icon-name>.svg   # 必需：每个非别名图标的源文件
+        └── ...
 ```
 
-- 命名空间由 `packages/iconify` 校验与构建（见 milestone M2）。
-- 新增图标 / 新建命名空间请参考贡献指南，PR 会自动触发校验。
+- 目录名 `<prefix>` 必须与 `iconify.json` 中的 `prefix` 完全一致。
+- `icons/<name>.svg` 与 `iconify.json` 的 `icons[name]` 一一对应：文件名去掉 `.svg` 即图标名。
+- `aliases` 不单独放 SVG 文件，通过 `parent` 引用同一命名空间里已有的图标。
+- 允许附加 `README.md`（来源 / 授权说明等），其余文件不参与构建。
+
+## iconify.json 字段
+
+| 字段 | 必填 | 类型 | 说明 |
+|---|---|---|---|
+| `prefix` | 是 | `string` | 命名空间标识，规则见下；必须等于目录名 |
+| `info` | 建议 | `IconifyInfo` | 集合元信息：`name`（必填）、`author`、`license`、`category`、`tags`、`palette`、`samples` 等 |
+| `width` / `height` | 是（本地规则） | `number` | 默认图标尺寸 / 坐标盒；本仓库推荐 `24 × 24`，单个图标可覆盖 |
+| `left` / `top` / `right` / `bottom` | 否 | `number` | 坐标偏移（Iconify 语义），默认 `0` |
+| `rotate` / `hFlip` / `vFlip` | 否 | `number` / `boolean` | 默认变换 |
+| `icons` | 是 | `Record<string, IconifyIcon>` | 至少 1 个图标；每项 `{ body, width?, height?, ... }` |
+| `icons.<name>.body` | 是 | `string` | 图标内部 SVG 标记（不含外层 `<svg>`），由 `icons/<name>.svg` 规范化生成 |
+| `icons.<name>.hidden` | 否 | `boolean` | 从搜索 / 列表中隐藏 |
+| `aliases` | 否 | `Record<string, IconifyAlias>` | 每项 `{ parent, hFlip?, vFlip?, rotate?, ... }`；`parent` 必须指向 `icons` 中存在的图标；alias 不含 `body` |
+
+TypeScript 类型由 `@iconsome/iconify` 导出：`IconifyJSON`（别名 `IconifyIconSet`）、`IconifyIcon`、`IconifyAlias`、`IconifyInfo`、`IconifyDimensions`。类型化示例见 [`sets/example/`](example/) 与 `EXAMPLE_ICONIFY_JSON`。
+
+## prefix 命名规则
+
+- 长度 `2–32`；只允许小写字母、数字与 `-`；必须以小写字母开头；`-` 只能作为分段分隔符（不能出现在开头、结尾或连续出现）。
+- 正则：`^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`。
+- 保留前缀不可用：`icons`、`iconify`、`iconsome`、`sets`、`index`、`node_modules`、`test`、`tmp`。
+- API：`validatePrefixName(prefix)` / `isValidPrefixName(prefix)`。
+
+## 图标命名规则
+
+- 长度 `1–64`；只允许小写字母、数字与 `-`；不能以 `-` 开头 / 结尾或出现连续 `--`。
+- 正则：`^[a-z0-9]+(?:-[a-z0-9]+)*$`。
+- 保留名不可用：`__proto__`、`constructor`、`prototype`。
+- 图标名在 `icons` 与 `aliases` 之间必须全局唯一。
+- API：`validateIconName(name)` / `isValidIconName(name)`。
+
+## 冲突规则
+
+1. **目录与 prefix 一致**：`sets/<prefix>/iconify.json` 的 `prefix` 必须等于目录名 `<prefix>`。
+2. **prefix 本地唯一**：`sets/` 下不能出现重复 prefix（辅助函数按小写比较，尽管规则只允许小写）。
+3. **alias 冲突**：`aliases` 的 key 不能与 `icons` 的 key 重复；`parent` 必须指向 `icons` 中存在的图标，不允许指向 alias（避免链式引用 / 循环）。
+4. **文件名唯一**：`icons/` 下 `<name>.svg` 不得重复（大小写不敏感）；alias 不应有同名 `.svg` 文件。
+5. **全局唯一**：prefix 注册到 Iconify 后全局唯一；新增命名空间前需确认未与已发布 prefix 冲突（本地无法穷举，由 PR 评审 / 发布流程确认）。
+
+本地辅助：`findDuplicatePrefixes(prefixes)`、`findIconNameConflicts(icons, aliases)`、`getNamespacePaths(prefix, setsRoot?)` 位于 `@iconsome/iconify`。
+
+## 尺寸与 body 约定
+
+- 图标坐标统一以 `viewBox="0 0 <width> <height>"` 表达；默认尺寸取 `iconify.json` 的 `width` / `height`（图标条目可覆盖）。
+- `body` 是规范化后的内部 SVG 标记：不含 `<svg>` 根标签，不包含 `<script>` / `<foreignObject>` 等非图标内容。
+- 颜色使用 `currentColor` 以适配 Iconify 运行时；`info.palette: false` 表示单色图标，`true` / `'only'` 表示多色图标。
+- 源文件 `icons/<name>.svg` 与 `iconify.json` 的 `body` 必须保持同步，同步与尺寸策略见 M2 的 normalize / build 任务（#16、#18）。
+
+## 示例
+
+完整示例见 [`sets/example/`](example/)：
+
+```text
+sets/example/
+├── iconify.json
+└── icons/
+    ├── arrow-right.svg
+    └── check.svg
+```
+
+```json
+{
+  "prefix": "example",
+  "info": {
+    "name": "Example",
+    "author": { "name": "iconsome" },
+    "license": { "title": "MIT", "spdx": "MIT" }
+  },
+  "width": 24,
+  "height": 24,
+  "icons": {
+    "check": {
+      "body": "<path d=\"M20 6 9 17l-5-5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+    }
+  },
+  "aliases": {
+    "tick": { "parent": "check" }
+  }
+}
+```
+
+## 校验与构建
+
+- 校验：`pnpm validate:sets`（`iconify validate`，见 #17）检查目录结构、命名、尺寸、重复项、空 body、alias 引用与源文件对应关系，可独立在 CI 运行。
+- 构建：`iconify build`（#18）将 `icons/*.svg` 规范化并同步为 `iconify.json` 与预览数据。
+- 修改 `sets/**` 的 PR 会自动运行校验（#20）。

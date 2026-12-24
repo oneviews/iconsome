@@ -2,3 +2,34 @@ import { SVG_PACKAGE_NAME } from '@iconsome/svg'
 
 export const ICONIFY_PACKAGE_NAME = '@iconsome/iconify' as const
 export const ICONIFY_DEPENDS_ON = [SVG_PACKAGE_NAME] as const
+
+export { EXAMPLE_ICONIFY_JSON } from './example.ts'
+export {
+  findDuplicatePrefixes,
+  findIconNameConflicts,
+  getNamespacePaths,
+  ICON_NAME_MAX_LENGTH,
+  ICON_NAME_PATTERN,
+  ICONIFY_JSON_FILENAME,
+  ICONS_DIRECTORY_NAME,
+  isValidIconName,
+  isValidPrefixName,
+  PREFIX_MAX_LENGTH,
+  PREFIX_MIN_LENGTH,
+  PREFIX_PATTERN,
+  RESERVED_ICON_NAMES,
+  RESERVED_PREFIXES,
+  validateIconName,
+  validatePrefixName,
+} from './schema.ts'
+export type {
+  IconifyAlias,
+  IconifyDimensions,
+  IconifyIcon,
+  IconifyIconSet,
+  IconifyInfo,
+  IconifyInfoAuthor,
+  IconifyInfoLicense,
+  IconifyJSON,
+  NamespacePaths,
+} from './schema.ts'
