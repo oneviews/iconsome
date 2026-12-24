@@ -4,12 +4,27 @@ export const DRAW_APP_NAME = '@iconsome/draw' as const
 export const DRAW_DEPENDS_ON = [SVG_PACKAGE_NAME] as const
 
 export {
+  deletePathNode,
+  findInsertableSegment,
+  getPathAnchorNodes,
+  getPathControlHandles,
+  movePathAnchor,
+  movePathControl,
+  simplifyPathCommands,
+  splitPathSegmentAt,
+} from './path-edit.ts'
+export type { PathAnchorKind, PathAnchorNode, PathControlHandle, PathControlKind } from './path-edit.ts'
+
+export { EDITABLE_PROPERTIES, getCommonPropertyValue, isValidColorValue, validatePropertyValue } from './properties.ts'
+export type { CommonPropertyValue, PropertyDefinition, PropertyValidation, SelectOption } from './properties.ts'
+export {
   elementPathId,
   findElementByPath,
   getElementBBoxInRoot,
   parseElementPathId,
   pruneSelection,
   toggleElementSelection,
+  updateElementsAttributes,
 } from './tree.ts'
 export type { ElementPath } from './tree.ts'
 

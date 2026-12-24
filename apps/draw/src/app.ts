@@ -1,11 +1,24 @@
-import type { SvgElement, SvgNode } from '@iconsome/svg'
+import type { PathCommand, Point, SvgDocument, SvgElement, SvgNode } from '@iconsome/svg'
 import type { FileHandleLike } from './browser-files.ts'
+import type { PathControlKind } from './path-edit.ts'
+import type { PropertyDefinition } from './properties.ts'
 import type { ElementPath } from './tree.ts'
 import type { ViewSize, ViewState } from './view.ts'
 import type { DrawWorkspaceState, ViewBox } from './workspace.ts'
-import { getAttribute, getRootElement } from '@iconsome/svg'
+import { getAttribute, getRootElement, parsePathData, serializePathData } from '@iconsome/svg'
 import { openSvgFile, saveSvgFile } from './browser-files.ts'
-import { elementPathId, getElementBBoxInRoot, toggleElementSelection } from './tree.ts'
+import {
+  deletePathNode,
+  findInsertableSegment,
+  getPathAnchorNodes,
+  getPathControlHandles,
+  movePathAnchor,
+  movePathControl,
+  simplifyPathCommands,
+  splitPathSegmentAt,
+} from './path-edit.ts'
+import { EDITABLE_PROPERTIES, getCommonPropertyValue, validatePropertyValue } from './properties.ts'
+import { elementPathId, getElementBBoxInRoot, pruneSelection, toggleElementSelection, updateElementsAttributes } from './tree.ts'
 import {
   createViewState,
   DEFAULT_GRID_SIZE,
@@ -25,6 +38,7 @@ import {
   resolveDocumentViewBox,
   serializeWorkspace,
   summarizeDocument,
+  updateWorkspaceDocument,
 } from './workspace.ts'
 
 type BannerKind = 'info' | 'error'
@@ -32,6 +46,26 @@ type BannerKind = 'info' | 'error'
 interface SelectedElement {
   element: SvgElement
   path: number[]
+}
+
+interface PathContext {
+  id: string
+  selected: SelectedElement
+  commands: PathCommand[]
+}
+
+interface NodeDragState {
+  pointerId: number
+  id: string
+  path: number[]
+  kind: 'anchor' | 'control'
+  commandIndex: number
+  controlKind: PathControlKind | null
+  startCommands: PathCommand[]
+  offsetX: number
+  offsetY: number
+  previewCommands: PathCommand[]
+  moved: boolean
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -84,6 +118,10 @@ const SHELL_HTML = `
         <h2 class="panel-title">元素属性</h2>
         <div data-role="element-props"></div>
       </section>
+      <section class="panel-section" data-role="path-section" hidden>
+        <h2 class="panel-title">路径节点</h2>
+        <div data-role="path-editor"></div>
+      </section>
     </aside>
   </main>
   <div class="modal-backdrop" data-role="confirm" hidden>
@@ -116,6 +154,8 @@ export class DrawApp {
   private readonly viewportSvg: SVGSVGElement
   private readonly zoomValueEl: HTMLElement
   private readonly gridButtonEl: HTMLButtonElement
+  private readonly pathSectionEl: HTMLElement
+  private readonly pathEditorEl: HTMLElement
 
   private state: DrawWorkspaceState = createNewWorkspaceState()
   private rootElement: SvgElement
@@ -125,6 +165,10 @@ export class DrawApp {
   private elementByNodeId = new Map<string, SelectedElement>()
   private worldGroupEl: SVGGElement | null = null
   private selectionLayerEl: SVGGElement | null = null
+  private nodeOverlayEl: SVGGElement | null = null
+  private activeNodeIndex: number | null = null
+  private pathTolerance = 0.5
+  private nodeDrag: NodeDragState | null = null
   private stageSize: ViewSize | null = null
   private fileHandle: FileHandleLike | null = null
   private bannerTimer: number | null = null
@@ -147,6 +191,8 @@ export class DrawApp {
     this.viewportSvg = this.query<SVGSVGElement>('[data-role="viewport"]')
     this.zoomValueEl = this.query('[data-role="zoom-value"]')
     this.gridButtonEl = this.query<HTMLButtonElement>('[data-view-action="toggle-grid"]')
+    this.pathSectionEl = this.query('[data-role="path-section"]')
+    this.pathEditorEl = this.query('[data-role="path-editor"]')
 
     this.rootElement = getRootElement(this.state.document)
     this.currentViewBox = resolveDocumentViewBox(this.state.document)
@@ -226,6 +272,8 @@ export class DrawApp {
     this.rootElement = getRootElement(next.document)
     this.currentViewBox = resolveDocumentViewBox(next.document)
     this.selection = []
+    this.activeNodeIndex = null
+    this.nodeDrag = null
     this.measureStageAndFit()
     this.renderDocument()
   }
@@ -294,6 +342,11 @@ export class DrawApp {
     const target = event.target instanceof Element
       ? event.target
       : null
+    const nodeHandle = target?.closest<SVGElement>('.node-handle')
+    if (nodeHandle && event.button === 0) {
+      this.startNodeDrag(event, nodeHandle)
+      return
+    }
     const onElement = target?.closest('[data-node-id]') != null
     const shouldPan = event.button === 1 || this.spacePressed || !onElement
     if (!shouldPan)
@@ -310,6 +363,10 @@ export class DrawApp {
   }
 
   private readonly handlePointerMove = (event: PointerEvent): void => {
+    if (this.nodeDrag && this.nodeDrag.pointerId === event.pointerId) {
+      this.updateNodeDrag(event)
+      return
+    }
     const pan = this.panState
     if (!pan || pan.pointerId !== event.pointerId)
       return
@@ -325,6 +382,10 @@ export class DrawApp {
   }
 
   private readonly handlePointerUp = (event: PointerEvent): void => {
+    if (this.nodeDrag && this.nodeDrag.pointerId === event.pointerId) {
+      this.finishNodeDrag(event)
+      return
+    }
     const pan = this.panState
     if (!pan || pan.pointerId !== event.pointerId)
       return
@@ -333,7 +394,7 @@ export class DrawApp {
     this.panState = null
     this.stageEl.classList.remove('is-panning')
     if (pan.moved)
-      this.suppressNextClick = true
+      this.suppressClickOnce()
   }
 
   private readonly handleCanvasClick = (event: MouseEvent): void => {
@@ -346,6 +407,7 @@ export class DrawApp {
       : null
     const id = target?.getAttribute('data-node-id') ?? null
     const additive = event.shiftKey || event.ctrlKey || event.metaKey
+    this.activeNodeIndex = null
     if (!id) {
       if (this.selection.length > 0) {
         this.selection = []
@@ -373,8 +435,23 @@ export class DrawApp {
       }
       return
     }
+    if ((event.key === 'Delete' || event.key === 'Backspace') && !typing) {
+      if (this.activePathContext() && this.activeNodeIndex !== null) {
+        event.preventDefault()
+        this.handleDeletePathNode()
+      }
+      return
+    }
     if (event.key === 'Escape') {
-      if (this.confirmEl.hidden && this.selection.length > 0) {
+      if (!this.confirmEl.hidden)
+        return
+      if (this.activeNodeIndex !== null) {
+        this.activeNodeIndex = null
+        this.renderNodeOverlay()
+        this.renderPathEditor()
+        return
+      }
+      if (this.selection.length > 0) {
         this.selection = []
         this.updateSelectionUi()
       }
@@ -557,6 +634,12 @@ export class DrawApp {
     world.append(selectionLayer)
 
     svg.append(world)
+
+    const nodeOverlay = createSvgElement('g')
+    nodeOverlay.setAttribute('class', 'node-overlay')
+    nodeOverlay.setAttribute('data-role', 'node-overlay')
+    this.nodeOverlayEl = nodeOverlay
+    svg.append(nodeOverlay)
   }
 
   private appendNode(parent: Element, node: SvgNode, path: ElementPath): void {
@@ -591,6 +674,7 @@ export class DrawApp {
 
   private updateSelectionUi(): void {
     this.renderSelectionOverlay()
+    this.renderNodeOverlay()
     this.renderSelectionPanel()
   }
 
@@ -626,6 +710,7 @@ export class DrawApp {
       hint.textContent = '点击画布中的元素选中；Shift/Ctrl/Cmd 点击可多选，Esc 取消选中。'
       empty.append(title, hint)
       container.append(empty)
+      this.renderPathEditor()
       return
     }
 
@@ -666,6 +751,482 @@ export class DrawApp {
       list.append(item)
     }
     container.append(list)
+
+    const selectedElements = this.getSelectedElements()
+    if (selectedElements.length > 0)
+      this.renderPropertyForm(container, selectedElements)
+    this.renderPathEditor()
+  }
+
+  private renderPropertyForm(container: HTMLElement, selectedElements: SelectedElement[]): void {
+    const form = document.createElement('div')
+    form.className = 'property-form'
+
+    for (const definition of EDITABLE_PROPERTIES) {
+      const common = getCommonPropertyValue(selectedElements.map(item => item.element), definition.key)
+      const field = document.createElement('label')
+      field.className = 'prop-field'
+
+      const label = document.createElement('span')
+      label.className = 'prop-field-label'
+      label.textContent = definition.label
+
+      const controlWrap = document.createElement('div')
+      controlWrap.className = 'prop-field-control'
+
+      const errorEl = document.createElement('span')
+      errorEl.className = 'prop-error'
+      errorEl.dataset.role = 'prop-error'
+      errorEl.hidden = true
+
+      if (definition.type === 'select') {
+        const select = document.createElement('select')
+        select.className = 'prop-input'
+        select.dataset.property = definition.key
+        const inheritOption = document.createElement('option')
+        inheritOption.value = ''
+        inheritOption.textContent = common.mixed ? '混合值（继承）' : '默认（继承）'
+        select.append(inheritOption)
+        for (const option of definition.options ?? []) {
+          const optionEl = document.createElement('option')
+          optionEl.value = option.value
+          optionEl.textContent = option.label
+          select.append(optionEl)
+        }
+        select.value = common.mixed ? '' : common.value
+        select.addEventListener('change', () => {
+          this.handlePropertyChange(definition, select.value, select, errorEl, false)
+        })
+        controlWrap.append(select)
+      }
+      else {
+        const input = document.createElement('input')
+        input.type = 'text'
+        input.className = 'prop-input'
+        input.spellcheck = false
+        input.autocomplete = 'off'
+        input.dataset.property = definition.key
+        input.value = common.mixed ? '' : common.value
+        input.placeholder = common.mixed
+          ? '混合值'
+          : (definition.placeholder ?? '')
+        input.addEventListener('input', () => {
+          this.handlePropertyChange(definition, input.value, input, errorEl, false)
+        })
+        input.addEventListener('blur', () => {
+          this.handlePropertyChange(definition, input.value, input, errorEl, true)
+        })
+        input.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            input.blur()
+          }
+        })
+        controlWrap.append(input)
+      }
+
+      controlWrap.append(errorEl)
+      field.append(label, controlWrap)
+      form.append(field)
+    }
+
+    container.append(form)
+  }
+
+  private handlePropertyChange(
+    definition: PropertyDefinition,
+    raw: string,
+    control: HTMLInputElement | HTMLSelectElement,
+    errorEl: HTMLElement,
+    isBlur: boolean,
+  ): void {
+    const selected = this.getSelectedElements()
+    const result = validatePropertyValue(definition.key, raw)
+    if (!result.ok) {
+      control.setAttribute('aria-invalid', 'true')
+      errorEl.hidden = false
+      if (isBlur) {
+        const common = getCommonPropertyValue(selected.map(item => item.element), definition.key)
+        control.value = common.mixed ? '' : common.value
+        if (control instanceof HTMLInputElement) {
+          control.placeholder = common.mixed
+            ? '混合值'
+            : (definition.placeholder ?? '')
+        }
+        control.removeAttribute('aria-invalid')
+        errorEl.textContent = `${result.message}，已恢复为当前值`
+      }
+      else {
+        errorEl.textContent = result.message
+      }
+      return
+    }
+
+    control.removeAttribute('aria-invalid')
+    errorEl.hidden = true
+    errorEl.textContent = ''
+
+    if (selected.length === 0)
+      return
+    const nextValue = result.value ?? ''
+    const unchanged = selected.every(item => (getAttribute(item.element, definition.key) ?? '') === nextValue)
+    if (unchanged)
+      return
+    const updates: Record<string, string | null> = { [definition.key]: result.value }
+    const nextDocument = updateElementsAttributes(this.state.document, selected.map(item => item.path), updates)
+    this.applyDocumentEdit(nextDocument, { rebuildPanel: false })
+  }
+
+  private getSelectedElements(): SelectedElement[] {
+    const selected: SelectedElement[] = []
+    for (const id of this.selection) {
+      const entry = this.elementByNodeId.get(id)
+      if (entry)
+        selected.push(entry)
+    }
+    return selected
+  }
+
+  private applyDocumentEdit(nextDocument: SvgDocument, options: { rebuildPanel: boolean } = { rebuildPanel: true }): void {
+    this.state = updateWorkspaceDocument(this.state, nextDocument)
+    this.rootElement = getRootElement(nextDocument)
+    this.currentViewBox = resolveDocumentViewBox(nextDocument)
+    this.renderChrome()
+    this.renderCanvas()
+    this.selection = pruneSelection(this.selection, new Set(this.elementByNodeId.keys()))
+    this.renderSelectionOverlay()
+    this.renderNodeOverlay()
+    this.applyViewTransform()
+    if (options.rebuildPanel)
+      this.renderSelectionPanel()
+  }
+
+  private activePathContext(): PathContext | null {
+    if (this.selection.length !== 1)
+      return null
+    const id = this.selection[0]!
+    const selected = this.elementByNodeId.get(id)
+    if (!selected || selected.element.name !== 'path')
+      return null
+    const d = getAttribute(selected.element, 'd')
+    if (!d)
+      return null
+    try {
+      return {
+        id,
+        selected,
+        commands: parsePathData(d),
+      }
+    }
+    catch {
+      return null
+    }
+  }
+
+  private renderNodeOverlay(): void {
+    const overlay = this.nodeOverlayEl
+    if (!overlay)
+      return
+    overlay.replaceChildren()
+    const context = this.activePathContext()
+    if (!context)
+      return
+    const commands = this.nodeDrag?.previewCommands ?? context.commands
+    const controls = getPathControlHandles(commands)
+    const anchors = getPathAnchorNodes(commands)
+
+    for (const handle of controls) {
+      const anchorPoint = this.worldToScreen(handle.anchorX, handle.anchorY)
+      const handlePoint = this.worldToScreen(handle.x, handle.y)
+      const line = createSvgElement('line')
+      line.setAttribute('class', 'node-control-line')
+      line.setAttribute('x1', String(anchorPoint.x))
+      line.setAttribute('y1', String(anchorPoint.y))
+      line.setAttribute('x2', String(handlePoint.x))
+      line.setAttribute('y2', String(handlePoint.y))
+      overlay.append(line)
+
+      const rect = createSvgElement('rect')
+      rect.setAttribute('class', 'node-handle node-control')
+      rect.setAttribute('x', String(handlePoint.x - 3.5))
+      rect.setAttribute('y', String(handlePoint.y - 3.5))
+      rect.setAttribute('width', '7')
+      rect.setAttribute('height', '7')
+      rect.setAttribute('data-node-index', String(handle.commandIndex))
+      rect.setAttribute('data-control-kind', handle.kind)
+      overlay.append(rect)
+    }
+
+    for (const node of anchors) {
+      const point = this.worldToScreen(node.x, node.y)
+      const circle = createSvgElement('circle')
+      const active = this.activeNodeIndex === node.commandIndex
+      circle.setAttribute('class', `node-handle node-anchor${active ? ' is-active' : ''}`)
+      circle.setAttribute('cx', String(point.x))
+      circle.setAttribute('cy', String(point.y))
+      circle.setAttribute('r', '5')
+      circle.setAttribute('data-node-index', String(node.commandIndex))
+      overlay.append(circle)
+    }
+  }
+
+  private startNodeDrag(event: PointerEvent, handleEl: SVGElement): void {
+    const context = this.activePathContext()
+    if (!context)
+      return
+    const commandIndex = Number.parseInt(handleEl.getAttribute('data-node-index') ?? '', 10)
+    if (!Number.isFinite(commandIndex))
+      return
+    const rawControlKind = handleEl.getAttribute('data-control-kind')
+    const controlKind: PathControlKind | null = rawControlKind === 'cubic-first' || rawControlKind === 'cubic-second' || rawControlKind === 'quadratic'
+      ? rawControlKind
+      : null
+    const kind: 'anchor' | 'control' = controlKind ? 'control' : 'anchor'
+    const target = kind === 'anchor'
+      ? getPathAnchorNodes(context.commands).find(item => item.commandIndex === commandIndex)
+      : getPathControlHandles(context.commands).find(item => item.commandIndex === commandIndex && item.kind === controlKind)
+    if (!target)
+      return
+
+    event.preventDefault()
+    const world = this.clientToWorld(event.clientX, event.clientY)
+    this.activeNodeIndex = commandIndex
+    this.nodeDrag = {
+      pointerId: event.pointerId,
+      id: context.id,
+      path: context.selected.path,
+      kind,
+      commandIndex,
+      controlKind,
+      startCommands: context.commands.map(command => ({ ...command })),
+      offsetX: target.x - world.x,
+      offsetY: target.y - world.y,
+      previewCommands: context.commands.map(command => ({ ...command })),
+      moved: false,
+    }
+    this.stageEl.setPointerCapture(event.pointerId)
+    this.renderNodeOverlay()
+    this.renderPathEditor()
+  }
+
+  private updateNodeDrag(event: PointerEvent): void {
+    const drag = this.nodeDrag
+    if (!drag)
+      return
+    const world = this.clientToWorld(event.clientX, event.clientY)
+    const targetX = world.x + drag.offsetX
+    const targetY = world.y + drag.offsetY
+    drag.moved = true
+    drag.previewCommands = drag.kind === 'anchor'
+      ? movePathAnchor(drag.startCommands, drag.commandIndex, targetX, targetY)
+      : movePathControl(drag.startCommands, drag.commandIndex, drag.controlKind ?? 'cubic-second', targetX, targetY)
+    const domElement = this.viewportSvg.querySelector(`[data-node-id="${drag.id}"]`)
+    if (domElement)
+      domElement.setAttribute('d', serializePathData(drag.previewCommands))
+    this.renderNodeOverlay()
+  }
+
+  private finishNodeDrag(event: PointerEvent): void {
+    const drag = this.nodeDrag
+    if (!drag)
+      return
+    if (this.stageEl.hasPointerCapture(event.pointerId))
+      this.stageEl.releasePointerCapture(event.pointerId)
+    this.nodeDrag = null
+    this.suppressClickOnce()
+    if (drag.moved) {
+      this.commitPathCommands(drag.path, drag.previewCommands)
+    }
+    else {
+      this.renderNodeOverlay()
+      this.renderPathEditor()
+    }
+  }
+
+  private commitPathCommands(path: ElementPath, commands: PathCommand[], options: { rebuildPanel: boolean } = { rebuildPanel: true }): void {
+    const nextDocument = updateElementsAttributes(this.state.document, [path], {
+      d: serializePathData(commands),
+    })
+    this.applyDocumentEdit(nextDocument, options)
+  }
+
+  private renderPathEditor(): void {
+    const context = this.activePathContext()
+    if (!context) {
+      this.pathSectionEl.hidden = true
+      this.pathEditorEl.replaceChildren()
+      return
+    }
+    this.pathSectionEl.hidden = false
+    const container = this.pathEditorEl
+    container.replaceChildren()
+    const commands = this.nodeDrag?.previewCommands ?? context.commands
+    const nodes = getPathAnchorNodes(commands)
+    const activePosition = this.activeNodeIndex === null
+      ? -1
+      : nodes.findIndex(node => node.commandIndex === this.activeNodeIndex)
+
+    const info = document.createElement('p')
+    info.className = 'path-info'
+    info.textContent = activePosition >= 0
+      ? `共 ${nodes.length} 个节点 · 当前节点 ${activePosition + 1}`
+      : `共 ${nodes.length} 个节点`
+    container.append(info)
+
+    const actions = document.createElement('div')
+    actions.className = 'path-actions'
+
+    const addButton = document.createElement('button')
+    addButton.type = 'button'
+    addButton.className = 'tool-button compact'
+    addButton.textContent = '添加节点'
+    addButton.title = '在当前节点后的线段中点插入节点'
+    addButton.disabled = findInsertableSegment(commands, this.activeNodeIndex) === null
+    addButton.addEventListener('click', () => this.handleInsertPathNode())
+    actions.append(addButton)
+
+    const deleteButton = document.createElement('button')
+    deleteButton.type = 'button'
+    deleteButton.className = 'tool-button compact'
+    deleteButton.textContent = '删除节点'
+    deleteButton.title = '删除当前选中的节点（Delete / Backspace）'
+    deleteButton.disabled = this.activeNodeIndex === null || deletePathNode(commands, this.activeNodeIndex) === null
+    deleteButton.addEventListener('click', () => this.handleDeletePathNode())
+    actions.append(deleteButton)
+
+    const simplifyButton = document.createElement('button')
+    simplifyButton.type = 'button'
+    simplifyButton.className = 'tool-button compact'
+    simplifyButton.textContent = '简化路径'
+    simplifyButton.title = '按容差将路径简化为折线'
+    simplifyButton.addEventListener('click', () => this.handleSimplifyPath())
+    actions.append(simplifyButton)
+
+    container.append(actions)
+
+    const toleranceField = document.createElement('label')
+    toleranceField.className = 'tolerance-field'
+    const toleranceLabel = document.createElement('span')
+    toleranceLabel.textContent = '简化容差'
+    const toleranceInput = document.createElement('input')
+    toleranceInput.type = 'text'
+    toleranceInput.inputMode = 'decimal'
+    toleranceInput.className = 'prop-input'
+    toleranceInput.value = String(this.pathTolerance)
+    toleranceInput.setAttribute('data-role', 'path-tolerance')
+    toleranceInput.addEventListener('input', () => this.handleToleranceInput(toleranceInput, false))
+    toleranceInput.addEventListener('blur', () => this.handleToleranceInput(toleranceInput, true))
+    toleranceField.append(toleranceLabel, toleranceInput)
+    container.append(toleranceField)
+
+    const errorEl = document.createElement('span')
+    errorEl.className = 'prop-error'
+    errorEl.dataset.role = 'path-error'
+    errorEl.hidden = true
+    container.append(errorEl)
+
+    const hint = document.createElement('p')
+    hint.className = 'path-hint'
+    hint.textContent = '拖拽圆点移动节点，拖拽方块调整曲线控制点；点击节点后可用 Delete 删除。'
+    container.append(hint)
+  }
+
+  private handleToleranceInput(input: HTMLInputElement, isBlur: boolean): void {
+    const value = Number(input.value.trim())
+    if (!Number.isFinite(value) || value <= 0) {
+      input.setAttribute('aria-invalid', 'true')
+      this.setPathEditorError('容差必须是大于 0 的数字')
+      if (isBlur) {
+        input.value = String(this.pathTolerance)
+        input.removeAttribute('aria-invalid')
+      }
+      return
+    }
+    input.removeAttribute('aria-invalid')
+    this.setPathEditorError(null)
+    this.pathTolerance = value
+    if (isBlur)
+      input.value = String(value)
+  }
+
+  private handleInsertPathNode(): void {
+    const context = this.activePathContext()
+    if (!context)
+      return
+    const segmentIndex = findInsertableSegment(context.commands, this.activeNodeIndex)
+    if (segmentIndex === null) {
+      this.setPathEditorError('没有可插入节点的线段')
+      return
+    }
+    const next = splitPathSegmentAt(context.commands, segmentIndex, 0.5)
+    if (!next) {
+      this.setPathEditorError('无法在该线段插入节点')
+      return
+    }
+    this.activeNodeIndex = segmentIndex
+    this.commitPathCommands(context.selected.path, next)
+  }
+
+  private handleDeletePathNode(): void {
+    const context = this.activePathContext()
+    if (!context)
+      return
+    if (this.activeNodeIndex === null) {
+      this.setPathEditorError('请先选择一个节点')
+      return
+    }
+    const next = deletePathNode(context.commands, this.activeNodeIndex)
+    if (!next) {
+      this.setPathEditorError('无法删除该节点（起点不可删除，且至少保留两个节点）')
+      return
+    }
+    this.activeNodeIndex = null
+    this.commitPathCommands(context.selected.path, next)
+  }
+
+  private handleSimplifyPath(): void {
+    const context = this.activePathContext()
+    if (!context)
+      return
+    try {
+      const simplified = simplifyPathCommands(context.commands, this.pathTolerance)
+      const before = getPathAnchorNodes(context.commands).length
+      const after = getPathAnchorNodes(simplified).length
+      this.activeNodeIndex = null
+      this.commitPathCommands(context.selected.path, simplified)
+      this.showBanner(`路径已简化：${before} → ${after} 个节点`, 'info')
+    }
+    catch (error) {
+      this.setPathEditorError(errorMessage(error))
+    }
+  }
+
+  private setPathEditorError(message: string | null): void {
+    const errorEl = this.pathEditorEl.querySelector<HTMLElement>('[data-role="path-error"]')
+    if (!errorEl)
+      return
+    if (message === null) {
+      errorEl.hidden = true
+      errorEl.textContent = ''
+      return
+    }
+    errorEl.hidden = false
+    errorEl.textContent = message
+  }
+
+  private clientToWorld(clientX: number, clientY: number): Point {
+    const rect = this.viewportSvg.getBoundingClientRect()
+    return {
+      x: (clientX - rect.left - this.view.panX) / this.view.zoom + this.currentViewBox.minX,
+      y: (clientY - rect.top - this.view.panY) / this.view.zoom + this.currentViewBox.minY,
+    }
+  }
+
+  private worldToScreen(x: number, y: number): Point {
+    return {
+      x: (x - this.currentViewBox.minX) * this.view.zoom + this.view.panX,
+      y: (y - this.currentViewBox.minY) * this.view.zoom + this.view.panY,
+    }
   }
 
   private applyViewTransform(): void {
@@ -678,6 +1239,14 @@ export class DrawApp {
     const gridStrokeWidth = 1 / this.view.zoom
     for (const line of this.viewportSvg.querySelectorAll('.grid-minor-line, .grid-major-line'))
       line.setAttribute('stroke-width', String(gridStrokeWidth))
+    this.renderNodeOverlay()
+  }
+
+  private suppressClickOnce(): void {
+    this.suppressNextClick = true
+    window.setTimeout(() => {
+      this.suppressNextClick = false
+    }, 0)
   }
 
   private showBanner(message: string, kind: BannerKind): void {

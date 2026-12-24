@@ -2,6 +2,7 @@ import type { BBox, Matrix, SvgDocument, SvgElement } from '@iconsome/svg'
 import {
   computeElementBBox,
   getAttribute,
+  getRootElement,
   identityMatrix,
   isSvgElement,
   multiplyMatrices,
@@ -91,4 +92,67 @@ function localTransformMatrix(element: SvgElement): Matrix | null {
   catch {
     return null
   }
+}
+
+export function updateElementsAttributes(
+  document: SvgDocument,
+  paths: readonly ElementPath[],
+  updates: Readonly<Record<string, string | null>>,
+): SvgDocument {
+  const originalRoot = getRootElement(document)
+  let root = originalRoot
+  for (const path of paths)
+    root = updateElementAtPath(root, path, updates)
+  return {
+    ...document,
+    children: document.children.map(child => child === originalRoot
+      ? root
+      : child),
+  }
+}
+
+function updateElementAtPath(
+  element: SvgElement,
+  path: ElementPath,
+  updates: Readonly<Record<string, string | null>>,
+): SvgElement {
+  if (path.length === 0)
+    return applyAttributeUpdates(element, updates)
+  const head = path[0]!
+  const child = element.children[head]
+  if (!child || !isSvgElement(child))
+    return element
+  const updatedChild = updateElementAtPath(child, path.slice(1), updates)
+  if (updatedChild === child)
+    return element
+  const children = [...element.children]
+  children[head] = updatedChild
+  return { ...element, children }
+}
+
+function applyAttributeUpdates(
+  element: SvgElement,
+  updates: Readonly<Record<string, string | null>>,
+): SvgElement {
+  const handled = new Set<string>()
+  const attributes = []
+
+  for (const attr of element.attributes) {
+    if (!Object.hasOwn(updates, attr.name)) {
+      attributes.push({ ...attr })
+      continue
+    }
+    handled.add(attr.name)
+    const nextValue = updates[attr.name]
+    if (nextValue !== null && nextValue !== undefined)
+      attributes.push({ ...attr, value: nextValue })
+  }
+
+  for (const [name, value] of Object.entries(updates)) {
+    if (handled.has(name) || value === null)
+      continue
+    attributes.push({ name, value, quote: '"' as const })
+  }
+
+  return { ...element, attributes }
 }
