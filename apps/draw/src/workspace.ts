@@ -116,6 +116,23 @@ export function parseViewBox(value: string | undefined): ViewBox | null {
   return { minX, minY, width, height }
 }
 
+export function resolveDocumentViewBox(document: SvgDocument): ViewBox {
+  const root = getRootElement(document)
+  const viewBox = parseViewBox(getAttribute(root, 'viewBox'))
+  if (viewBox)
+    return viewBox
+  const width = parseDimension(getAttribute(root, 'width'))
+  const height = parseDimension(getAttribute(root, 'height'))
+  if (width !== null && height !== null)
+    return { minX: 0, minY: 0, width, height }
+  return {
+    minX: 0,
+    minY: 0,
+    width: 24,
+    height: 24,
+  }
+}
+
 export function summarizeDocument(document: SvgDocument): DocumentSummary {
   const root = getRootElement(document)
   const viewBoxAttr = getAttribute(root, 'viewBox')
