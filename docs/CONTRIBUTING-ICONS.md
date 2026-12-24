@@ -146,9 +146,9 @@
 
 ## 校验与 CI
 
-- **修改 `sets/**` 的 PR**：CI 的 `iconify` job 自动运行 `pnpm validate:sets`（与本地命令一致）；失败时输出 `文件/位置: 消息 [错误码]`，可直接定位到图标名或源文件。
+- **修改 `sets/**` 的 PR**：CI 的 `iconify` job（required check）自动运行 `pnpm validate:sets`（与本地命令一致）；失败时输出 `文件/位置: 消息 [错误码]`，可直接定位到图标名或源文件。
 - **修改代码 / 配置的 PR**：CI 的 `check` job 运行 PR 规范检查与 `pnpm lint` / `pnpm typecheck` / `pnpm test`；仅文档变更（`docs/**`、`*.md`、`LICENSE`）会跳过安装与重任务。
-- 未修改 `sets/**` 的 PR 不会运行 `iconify` job（路径过滤，不占用额外资源）。
+- 未修改 `sets/**` 的 PR 不会运行 `iconify` job（路径过滤，不占用额外资源；该 job 被跳过并视为通过，不会阻塞合并）。
 - 合并前建议在本地运行与 CI 相同的命令：
 
   ```sh

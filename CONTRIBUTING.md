@@ -5,7 +5,7 @@
 - `main` 为受保护分支：
   - 不能直接 push、force push 或删除，也不允许管理员绕过；
   - 只能通过 PR 合并，要求线性历史（请使用 Squash merge，不要 merge commit）；
-  - 必须通过 required status check `check`（lint / typecheck / test / PR 规范检查）。
+  - 必须通过 required status checks：`check`（lint / typecheck / test / PR 规范检查）与 `iconify`（`sets/**` 变更时运行 `pnpm validate:sets`，未涉及 sets 时按路径过滤跳过并视为通过）。
 - 从 `main` 拉分支：
   - `feat/<slug>`：新功能
   - `fix/<slug>`：修复
