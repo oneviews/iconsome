@@ -62,6 +62,21 @@ export type {
   MoveLayerOptions,
 } from './composition.ts'
 export {
+  createReferenceSnapshot,
+  createReferenceSnapshots,
+  inspectCompositionReferences,
+  namespaceVersionOf,
+  reResolveCompositionReferences,
+} from './inspect.ts'
+export type {
+  CompositionReferenceEntry,
+  CompositionReferenceReport,
+  CompositionReResolveResult,
+  ReferenceChange,
+  ReferenceSnapshot,
+  ReferenceStatus,
+} from './inspect.ts'
+export {
   DEFAULT_ICON_HEIGHT,
   DEFAULT_ICON_WIDTH,
   IconNotFoundError,

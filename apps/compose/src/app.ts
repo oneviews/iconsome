@@ -1,11 +1,17 @@
 import type { IconifyJSON } from '@iconsome/iconify/schema'
-import type { CompositionDocument, IconLayer, Layer, LayerTransform } from '@iconsome/weave'
+import type { CompositionDocument, CompositionReferenceReport, IconLayer, Layer, LayerTransform, ReferenceSnapshot } from '@iconsome/weave'
 import type { FileHandleLike } from './browser-files.ts'
 import type { IconEntry } from './catalog.ts'
 import { applyMatrix } from '@iconsome/svg'
 import {
+  createReferenceSnapshots,
+  DEFAULT_ICON_HEIGHT,
+  DEFAULT_ICON_WIDTH,
   findLayer,
+  inspectCompositionReferences,
   layerWorldMatrix,
+  removeLayer,
+  reResolveCompositionReferences,
   synthesizeComposition,
   updateLayer,
 } from '@iconsome/weave'
@@ -45,6 +51,13 @@ interface DragPreview {
   y: number
 }
 
+interface CanvasBox {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 type BannerKind = 'info' | 'error'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -80,6 +93,7 @@ const SHELL_HTML = `
     </div>
   </header>
   <div class="banner" data-role="banner" role="status" hidden></div>
+  <div class="reference-bar" data-role="reference-bar" role="status" hidden></div>
   <main class="workspace">
     <aside class="panel browser-panel" aria-label="命名空间浏览器">
       <div class="panel-header">
@@ -143,6 +157,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   root.innerHTML = SHELL_HTML
 
   const banner = queryElement<HTMLElement>(root, '[data-role="banner"]')
+  const referenceBar = queryElement<HTMLElement>(root, '[data-role="reference-bar"]')
   const namespaceSelect = queryElement<HTMLSelectElement>(root, '[data-role="namespace-select"]')
   const searchInput = queryElement<HTMLInputElement>(root, '[data-role="icon-search"]')
   const browserMeta = queryElement<HTMLElement>(root, '[data-role="browser-meta"]')
@@ -193,6 +208,42 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   let dragCleanup: (() => void) | null = null
   let fileHandle: FileHandleLike | null = null
   let savedSnapshot: string | null = null
+  let referenceSnapshots: Record<string, ReferenceSnapshot> = {}
+  let referenceReport: CompositionReferenceReport = {
+    entries: [],
+    missing: [],
+    changed: [],
+    hasIssues: false,
+    issueLayerIds: [],
+  }
+
+  function refreshReferenceReport(): void {
+    referenceReport = inspectCompositionReferences(state.document, catalog.registry, referenceSnapshots)
+  }
+
+  function forgetSnapshot(layerId: string): void {
+    if (Object.hasOwn(referenceSnapshots, layerId))
+      delete referenceSnapshots[layerId]
+  }
+
+  function renderReferenceBar(): void {
+    if (!referenceReport.hasIssues) {
+      referenceBar.hidden = true
+      referenceBar.innerHTML = ''
+      return
+    }
+    const summary: string[] = []
+    if (referenceReport.missing.length > 0)
+      summary.push(`${referenceReport.missing.length} 个图层引用失效`)
+    if (referenceReport.changed.length > 0)
+      summary.push(`${referenceReport.changed.length} 个图层引用已更新`)
+    const details = referenceReport.entries
+      .filter(entry => entry.stale)
+      .map(entry => `${entry.layerId}（${entry.reference}）：${entry.message}`)
+      .join('；')
+    referenceBar.innerHTML = `<div class="reference-message"><strong>引用变更提示：</strong>${escapeHtml(summary.join('，'))}<span class="reference-details">${escapeHtml(details)}</span></div><button type="button" class="mini-button" data-action="refresh-references">重新解析</button>`
+    referenceBar.hidden = false
+  }
 
   function showBanner(message: string, kind: BannerKind = 'error'): void {
     banner.textContent = message
@@ -201,7 +252,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   }
 
   function currentFileSnapshot(): string {
-    return serializeComposeFile(createComposeFile(state.name, state.document), { pretty: false })
+    return serializeComposeFile(createComposeFile(state.name, state.document, { references: referenceSnapshots }), { pretty: false })
   }
 
   function updateDocState(): void {
@@ -284,9 +335,10 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
 
   function renderCanvas(): void {
     const document = previewDocument()
+    const renderDocument = omitUnresolvedLayers(document)
     let svgMarkup: string
     try {
-      svgMarkup = synthesizeComposition(document, catalog.registry, { layerIds: true }).svg
+      svgMarkup = synthesizeComposition(renderDocument, catalog.registry, { layerIds: true }).svg
     }
     catch (error) {
       showBanner(`合成失败：${errorMessage(error)}`)
@@ -297,8 +349,24 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     if (!svg)
       return
     fitCanvasSize(svg, document)
+    appendIssueOverlays(svg, document)
     if (state.selectedId)
       appendSelectionOverlay(svg, document, state.selectedId)
+  }
+
+  function omitUnresolvedLayers(composition: CompositionDocument): CompositionDocument {
+    let result = composition
+    for (const entry of referenceReport.missing) {
+      if (!findLayer(result, entry.layerId))
+        continue
+      try {
+        result = removeLayer(result, entry.layerId)
+      }
+      catch {
+        // Keep rendering the rest of the composition when a layer cannot be removed.
+      }
+    }
+    return result
   }
 
   function fitCanvasSize(svg: SVGSVGElement, composition: CompositionDocument): void {
@@ -313,19 +381,19 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     svg.style.height = `${height}px`
   }
 
-  function appendSelectionOverlay(svg: SVGSVGElement, composition: CompositionDocument, layerId: string): void {
+  function layerCanvasBBox(svg: SVGSVGElement, composition: CompositionDocument, layerId: string): CanvasBox | null {
     const layerElement = [
       ...svg.querySelectorAll('[data-layer-id]'),
     ]
       .find(element => element.getAttribute('data-layer-id') === layerId) as SVGGraphicsElement | undefined
     if (!layerElement)
-      return
+      return null
     let localBox: DOMRect
     try {
       localBox = layerElement.getBBox()
     }
     catch {
-      return
+      return null
     }
     const matrix = layerWorldMatrix(composition, layerId)
     const corners = [
@@ -338,8 +406,73 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     const minY = Math.min(...corners.map(point => point.y))
     const maxX = Math.max(...corners.map(point => point.x))
     const maxY = Math.max(...corners.map(point => point.y))
-    const width = maxX - minX
-    const height = maxY - minY
+    return {
+      x: minX,
+      y: minY,
+      width: maxX - minX,
+      height: maxY - minY,
+    }
+  }
+
+  function appendIssueOverlays(svg: SVGSVGElement, composition: CompositionDocument): void {
+    const issues = referenceReport.entries.filter(entry => entry.stale)
+    if (issues.length === 0)
+      return
+    const overlay = document.createElementNS(SVG_NS, 'g')
+    overlay.setAttribute('class', 'issue-overlay')
+    overlay.setAttribute('pointer-events', 'none')
+    for (const entry of issues) {
+      const box = layerCanvasBBox(svg, composition, entry.layerId)
+        ?? missingLayerCanvasBBox(composition, entry.layerId)
+      if (!box)
+        continue
+      const outline = document.createElementNS(SVG_NS, 'rect')
+      outline.setAttribute('class', `issue-outline ${entry.status === 'changed'
+        ? 'changed'
+        : 'missing'}`)
+      outline.setAttribute('x', String(box.x - 1.25))
+      outline.setAttribute('y', String(box.y - 1.25))
+      outline.setAttribute('width', String(box.width + 2.5))
+      outline.setAttribute('height', String(box.height + 2.5))
+      overlay.append(outline)
+    }
+    if (overlay.childElementCount > 0)
+      svg.append(overlay)
+  }
+
+  function missingLayerCanvasBBox(composition: CompositionDocument, layerId: string): CanvasBox | null {
+    if (!findLayer(composition, layerId))
+      return null
+    const matrix = layerWorldMatrix(composition, layerId)
+    const corners = [
+      { x: 0, y: 0 },
+      { x: DEFAULT_ICON_WIDTH, y: 0 },
+      { x: DEFAULT_ICON_WIDTH, y: DEFAULT_ICON_HEIGHT },
+      { x: 0, y: DEFAULT_ICON_HEIGHT },
+    ].map(point => applyMatrix(matrix, point))
+    const minX = Math.min(...corners.map(point => point.x))
+    const minY = Math.min(...corners.map(point => point.y))
+    const maxX = Math.max(...corners.map(point => point.x))
+    const maxY = Math.max(...corners.map(point => point.y))
+    return {
+      x: minX,
+      y: minY,
+      width: maxX - minX,
+      height: maxY - minY,
+    }
+  }
+
+  function appendSelectionOverlay(svg: SVGSVGElement, composition: CompositionDocument, layerId: string): void {
+    const box = layerCanvasBBox(svg, composition, layerId)
+    if (!box)
+      return
+    const { x: minX, y: minY, width, height } = box
+    const corners = [
+      { x: minX, y: minY },
+      { x: minX + width, y: minY },
+      { x: minX + width, y: minY + height },
+      { x: minX, y: minY + height },
+    ]
     const overlay = document.createElementNS(SVG_NS, 'g')
     overlay.setAttribute('class', 'selection-overlay')
 
@@ -385,6 +518,18 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
 
   function renderLayerRow(layer: Layer): string {
     const selected = layer.id === state.selectedId
+    const issue = referenceReport.entries.find(entry => entry.layerId === layer.id && entry.stale)
+    const issueClass = issue
+      ? issueClassOf(issue.status)
+      : ''
+    const issueBadge = issue
+      ? `<span class="layer-issue-badge">${issue.status === 'changed'
+        ? '已更新'
+        : '失效'}</span>`
+      : ''
+    const rowTitle = issue
+      ? ` title="${escapeHtml(issue.message)}"`
+      : ''
     const badge = layer.type === 'icon'
       ? '图标'
       : layer.type === 'group'
@@ -398,10 +543,10 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     const hiddenMark = layer.visible
       ? ''
       : ' <span class="layer-hidden" title="已隐藏">隐藏</span>'
-    return `<div class="layer-row${selected ? ' selected' : ''}" data-layer-id="${escapeHtml(layer.id)}" role="button" tabindex="0">
+    return `<div class="layer-row${selected ? ' selected' : ''}${issueClass}" data-layer-id="${escapeHtml(layer.id)}" role="button" tabindex="0"${rowTitle}>
       <span class="layer-type">${badge}</span>
       <span class="layer-text">
-        <span class="layer-name">${escapeHtml(layer.name)}${hiddenMark}</span>
+        <span class="layer-name">${escapeHtml(layer.name)}${hiddenMark}${issueBadge}</span>
         <span class="layer-subtitle">${escapeHtml(subtitle)}</span>
       </span>
     </div>`
@@ -440,6 +585,8 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   }
 
   function renderStatePanels(): void {
+    refreshReferenceReport()
+    renderReferenceBar()
     undoButton.disabled = !state.canUndo
     redoButton.disabled = !state.canRedo
     renderCanvas()
@@ -542,7 +689,9 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     const y = round((document.height - entry.height) / 2 + offset, 3)
     hideBanner()
     try {
-      state.addIcon(reference, { x, y })
+      const layerId = state.addIcon(reference, { x, y })
+      forgetSnapshot(layerId)
+      renderStatePanels()
     }
     catch (error) {
       showBanner(`无法添加图标：${errorMessage(error)}`)
@@ -551,7 +700,8 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
 
   async function handleSave(): Promise<void> {
     try {
-      const file = createComposeFile(state.name, state.document)
+      const references = createReferenceSnapshots(state.document, catalog.registry)
+      const file = createComposeFile(state.name, state.document, { references })
       const snapshot = serializeComposeFile(file, { pretty: false })
       const text = serializeComposeFile(file, { pretty: true })
       const saved = await saveTextFile({
@@ -564,7 +714,8 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
         return
       fileHandle = saved.handle
       savedSnapshot = snapshot
-      updateDocState()
+      referenceSnapshots = references
+      renderStatePanels()
       showBanner(`已保存组合「${file.name}」到 ${saved.name}`, 'info')
     }
     catch (error) {
@@ -578,14 +729,32 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       if (!opened)
         return
       const file = parseComposeFile(opened.text)
-      state.load(file.composition, file.name)
+      const references = file.references ?? createReferenceSnapshots(file.composition, catalog.registry)
+      referenceSnapshots = references
       fileHandle = opened.handle
-      savedSnapshot = serializeComposeFile(file, { pretty: false })
+      state.load(file.composition, file.name)
+      savedSnapshot = serializeComposeFile(
+        createComposeFile(file.name, file.composition, { references }),
+        { pretty: false },
+      )
       updateDocState()
+      renderStatePanels()
       showBanner(`已打开组合「${file.name}」`, 'info')
     }
     catch (error) {
       showBanner(`打开组合失败：${errorMessage(error)}`)
+    }
+  }
+
+  function handleRefreshReferences(): void {
+    const result = reResolveCompositionReferences(state.document, catalog.registry)
+    referenceSnapshots = result.snapshots
+    renderStatePanels()
+    if (result.unresolvedLayerIds.length > 0) {
+      showBanner(`已重新解析可用引用并保留图层变换；仍有 ${result.unresolvedLayerIds.length} 个引用失效：${result.unresolvedLayerIds.join(', ')}`)
+    }
+    else {
+      showBanner('已重新解析全部引用，图层变换保持不变', 'info')
     }
   }
 
@@ -661,10 +830,12 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       return
     hideBanner()
     try {
-      state.addIcon(reference, {
+      const layerId = state.addIcon(reference, {
         x: round(point.x - entry.width / 2, 3),
         y: round(point.y - entry.height / 2, 3),
       })
+      forgetSnapshot(layerId)
+      renderStatePanels()
     }
     catch (error) {
       showBanner(`无法添加图标：${errorMessage(error)}`)
@@ -726,9 +897,14 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       case 'flip-v':
         state.flipSelected('vertical')
         break
-      case 'duplicate':
-        state.duplicateSelected()
+      case 'duplicate': {
+        const duplicatedId = state.duplicateSelected()
+        if (duplicatedId) {
+          forgetSnapshot(duplicatedId)
+          renderStatePanels()
+        }
         break
+      }
       case 'delete-selected':
         state.deleteSelected()
         break
@@ -754,6 +930,12 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   })
   copyButton.addEventListener('click', () => {
     void handleCopySvg()
+  })
+
+  referenceBar.addEventListener('click', (event) => {
+    const button = (event.target as Element | null)?.closest('[data-action="refresh-references"]')
+    if (button)
+      handleRefreshReferences()
   })
 
   nameInput.addEventListener('input', () => {
@@ -864,6 +1046,12 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;')
+}
+
+function issueClassOf(status: string): string {
+  return status === 'changed'
+    ? ' changed'
+    : ' missing'
 }
 
 function formatNumber(value: number, digits = 4): string {
