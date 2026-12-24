@@ -69,3 +69,44 @@ editor.undo() // 撤销，可 redo
 - `CompositionEditor`：基于不可变文档的撤销/重做编辑结构（`undoStack` / `redoStack`、`canUndo` / `canRedo`、`undo()` / `redo()`、`reset()`）；每次修改入栈，新的修改会清空 redo 栈。
 - 序列化：`serializeComposition(doc, { pretty? })` 输出固定键序与默认值的规范 JSON；`parseComposition(json | object)` 校验并规范化（版本、尺寸、图层 id 唯一、引用、变换与透明度）。
 - 错误：`CompositionError`（带 `code`：`invalid-composition`、`unsupported-version`、`invalid-layer`、`invalid-transform`、`invalid-reference`、`duplicate-layer-id`、`layer-not-found`、`invalid-parent`、`invalid-index`）。
+
+## 矢量合成
+
+将组合树渲染为独立 SVG（可被浏览器与设计工具直接打开）：
+
+```ts
+import { NamespaceRegistry, synthesizeComposition } from '@iconsome/weave'
+
+const registry = new NamespaceRegistry([exampleNamespace, otherNamespace])
+const { svg, body, width, height, icons } = synthesizeComposition(editor.document, registry)
+```
+
+- 图标图层通过 `NamespaceRegistry` 解析引用（别名、`rotate` / `hFlip` / `vFlip`、`left` / `top` 偏移一并应用），并在解析失败时抛出引用错误。
+- 图层（含嵌套分组）的变换矩阵写入 `<g transform="matrix(...)">`，`opacity < 1` 写入 `opacity`，`visible: false` 的图层不输出；`synthesizeComposition(..., { layerIds: true })` 会附加 `data-layer-id` 便于编辑器高亮。
+- 返回 `{ svg, body, width, height, icons }`：`svg` 为完整文档（`xmlns` / `width` / `height` / `viewBox`），`body` 为根内内容，`icons` 为按绘制顺序解析到的图标。
+- `matrixToSvgTransform(matrix)`：格式化 2D 仿射矩阵。
+
+## 布尔运算
+
+基于多边形的布尔运算（`union` / `subtract` / `intersect`），使用 even-odd 填充规则，输入输出均为多边形环（`PolygonShape = PolygonRing[]`）。
+
+```ts
+import {
+  booleanPathData,
+  booleanPolygons,
+  flattenPathToPolygonShape,
+  shapeToPathData,
+} from '@iconsome/weave'
+
+const shape = flattenPathToPolygonShape('M0 0 H4 V4 H0 Z')
+const result = booleanPolygons(shape, flattenPathToPolygonShape('M2 0 H4 V4 H2 Z'), 'subtract')
+const d = shapeToPathData(result)
+
+// 或直接对路径数据做布尔运算（曲线 / 圆弧按曲线步数采样展平）
+const d2 = booleanPathData('M0 0 H4 V4 H0 Z', 'M2 0 H4 V4 H2 Z', 'union')
+```
+
+- `flattenPathToPolygonShape(pathData | commands, { curveSteps? })`：将 SVG 路径（含直线、C/S/Q/T 曲线、A 圆弧与多子路径）展平为多边形环；多子路径 / 嵌套环按 even-odd 解释为带洞图形。
+- `booleanPolygons(a, b, operation)`：多边形布尔运算；内置矩形、重叠、包含、相同、仅共边、仅共点、空 / 退化输入及带洞图形的边界处理。
+- `booleanPathData(a, b, operation, { curveSteps? })`：路径级便捷封装，输出可直接写入 `d` 的路径数据。
+- `shapeToPathData(shape)`、`ringSignedArea(ring)`、`pointInPolygonShape(shape, point)`（even-odd 命中测试，边界视为在内）。
