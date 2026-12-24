@@ -9,11 +9,52 @@ on:
 permissions:
   contents: read
 
+# 路径过滤在 job 内完成而不是用 on.*.paths-ignore：
+# 这样 docs-only 改动也会产出 `check` 结果，required check 不会一直 pending。
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed paths
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_SHA" ]; then
+            changed=$(git diff --name-only "$BASE_SHA...HEAD")
+          elif [ "$EVENT_NAME" = "push" ] \
+            && [ -n "$BEFORE_SHA" ] \
+            && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] \
+            && git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+            changed=$(git diff --name-only "$BEFORE_SHA" HEAD)
+          else
+            # workflow_dispatch 或无法确定基线时全量执行
+            changed=$(git ls-files)
+          fi
+
+          code=false
+          sets=false
+          while IFS= read -r path; do
+            [ -z "$path" ] && continue
+            case "$path" in
+              docs/*|*.md|LICENSE) ;;
+              sets/*) sets=true ;;
+              *) code=true ;;
+            esac
+          done <<< "$changed"
+
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "sets=$sets" >> "$GITHUB_OUTPUT"
+          echo "code checks: $code"
+          echo "sets checks: $sets"
 
       - uses: pnpm/action-setup@v4
 
@@ -23,13 +64,22 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
+        if: steps.changes.outputs.code == 'true' || steps.changes.outputs.sets == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Lint
+        if: steps.changes.outputs.code == 'true'
         run: pnpm lint
 
       - name: Typecheck
+        if: steps.changes.outputs.code == 'true'
         run: pnpm typecheck
 
       - name: Test
+        if: steps.changes.outputs.code == 'true'
         run: pnpm test
+
+      # 后续 iconify validate 落地后（#17），脚本出现即自动生效
+      - name: Validate icon sets
+        if: steps.changes.outputs.sets == 'true'
+        run: pnpm validate:sets
