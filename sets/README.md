@@ -2,6 +2,8 @@
 
 每个子目录是一个 Iconify 图标集合（命名空间），目录名即 `prefix`。本目录是 `@iconsome/iconify` 校验与构建的数据源；字段类型以 [`packages/iconify/src/schema.ts`](../packages/iconify/src/schema.ts) 为准。
 
+- 新增图标 / 新建命名空间的完整步骤与命令见 [图标与命名空间贡献指南](../docs/CONTRIBUTING-ICONS.md)。
+
 ## 目录结构
 
 ```text

@@ -3,6 +3,7 @@
 Iconify 命名空间（icon set / `prefix`）的 schema、校验、构建、导出与提交链路。**不依赖任何 UI 框架**，可独立在 CI / CLI 中运行。
 
 - 数据目录：[`sets/`](../../sets/README.md)（目录规范、prefix / 图标命名与冲突规则）
+- 贡献流程：[docs/CONTRIBUTING-ICONS.md](../../docs/CONTRIBUTING-ICONS.md)（新增图标 / 新建命名空间 / 本地校验与构建）
 - 依赖：`@iconsome/svg`
 - 实现任务：见 milestone **M2** 中 `area: iconify` 的 issue
 
