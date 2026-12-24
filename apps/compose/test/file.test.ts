@@ -1,0 +1,215 @@
+import type { IconifyJSON } from '@iconsome/iconify/schema'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { EXAMPLE_ICONIFY_JSON } from '@iconsome/iconify/example'
+import { computeElementBBox, getRootElement, parseSvg } from '@iconsome/svg'
+import {
+  createEmptyComposition,
+  createIconLayer,
+  NamespaceRegistry,
+  serializeComposition,
+  synthesizeComposition,
+} from '@iconsome/weave'
+import {
+  COMPOSE_FILE_FORMAT,
+  COMPOSE_FILE_VERSION,
+  ComposeFileError,
+  createComposeFile,
+  DEFAULT_COMPOSITION_NAME,
+  exportCompositionSvg,
+  normalizeCompositionName,
+  parseComposeFile,
+  sanitizeFileName,
+  serializeComposeFile,
+  suggestComposeFileName,
+  suggestSvgFileName,
+} from '../src/file.ts'
+import { ComposeState } from '../src/state.ts'
+
+const OTHER_NAMESPACE: IconifyJSON = {
+  prefix: 'other',
+  width: 24,
+  height: 24,
+  icons: {
+    dot: { body: '<circle cx="12" cy="12" r="4"/>' },
+  },
+}
+
+function createSampleState(): ComposeState {
+  const state = new ComposeState({ width: 48, height: 48 })
+  state.addIcon('example:check', { id: 'check', x: 4, y: 6, scale: 2 })
+  state.addIcon('other:dot', {
+    id: 'dot',
+    x: 20,
+    y: 20,
+    rotation: 45,
+  })
+  state.select(null)
+  return state
+}
+
+test('serializes and parses composition files round-trip with a stable schema', () => {
+  const state = createSampleState()
+  const file = createComposeFile('  My   Combo  ', state.document)
+  assert.equal(file.format, COMPOSE_FILE_FORMAT)
+  assert.equal(file.version, COMPOSE_FILE_VERSION)
+  assert.equal(file.name, 'My Combo')
+  assert.equal(serializeComposition(file.composition), serializeComposition(state.document))
+
+  const text = serializeComposeFile(file, { pretty: true })
+  assert.ok(text.endsWith('\n'))
+  const parsedObject = JSON.parse(text) as Record<string, unknown>
+  assert.deepEqual(Object.keys(parsedObject), [
+    'format',
+    'version',
+    'name',
+    'composition',
+  ])
+
+  const parsed = parseComposeFile(text)
+  assert.deepEqual(parsed, file)
+  assert.equal(serializeComposeFile(parsed, { pretty: true }), text)
+
+  const compact = serializeComposeFile(file, { pretty: false })
+  assert.equal(compact.includes('\n'), false)
+  assert.deepEqual(parseComposeFile(compact), file)
+  assert.deepEqual(parseComposeFile(JSON.parse(compact)), file)
+  assert.equal(parseComposeFile(createComposeFile('', state.document)).name, DEFAULT_COMPOSITION_NAME)
+  assert.equal(parseComposeFile(JSON.stringify({ ...parsedObject, name: undefined })).name, DEFAULT_COMPOSITION_NAME)
+})
+
+test('reports typed errors for invalid composition files', () => {
+  assert.throws(
+    () => parseComposeFile('not json'),
+    (error: unknown) => error instanceof ComposeFileError && error.code === 'invalid-file',
+  )
+  assert.throws(
+    () => parseComposeFile('[]'),
+    (error: unknown) => error instanceof ComposeFileError && error.code === 'invalid-file',
+  )
+  assert.throws(
+    () => parseComposeFile({
+      format: 'something-else',
+      version: 1,
+      name: 'x',
+      composition: createEmptyComposition(),
+    }),
+    (error: unknown) => error instanceof ComposeFileError && error.code === 'unsupported-format',
+  )
+  assert.throws(
+    () => parseComposeFile({
+      format: COMPOSE_FILE_FORMAT,
+      version: 2,
+      name: 'x',
+      composition: createEmptyComposition(),
+    }),
+    (error: unknown) => error instanceof ComposeFileError && error.code === 'unsupported-version',
+  )
+  assert.throws(
+    () => parseComposeFile({
+      format: COMPOSE_FILE_FORMAT,
+      version: 1,
+      name: 42,
+      composition: createEmptyComposition(),
+    }),
+    (error: unknown) => error instanceof ComposeFileError && error.code === 'invalid-name',
+  )
+  assert.throws(
+    () => parseComposeFile({
+      format: COMPOSE_FILE_FORMAT,
+      version: 1,
+      name: 'x',
+      composition: { version: 99 },
+    }),
+    (error: unknown) => error instanceof ComposeFileError && error.code === 'invalid-composition',
+  )
+})
+
+test('normalizes names and suggests safe file names', () => {
+  assert.equal(normalizeCompositionName('   '), DEFAULT_COMPOSITION_NAME)
+  assert.equal(normalizeCompositionName(123), DEFAULT_COMPOSITION_NAME)
+  assert.equal(normalizeCompositionName('  a   b  '), 'a b')
+  const long = 'x'.repeat(120)
+  assert.equal(normalizeCompositionName(long).length, 80)
+
+  assert.equal(sanitizeFileName('bad/name:with*chars?'), 'bad-name-with-chars')
+  assert.equal(sanitizeFileName('..'), 'composition')
+  assert.equal(sanitizeFileName('   '), DEFAULT_COMPOSITION_NAME)
+  assert.equal(suggestComposeFileName('我的组合'), '我的组合.composition.json')
+  assert.equal(suggestSvgFileName('my combo'), 'my combo.svg')
+})
+
+test('exports SVG consistent with the canvas synthesizer', () => {
+  const registry = new NamespaceRegistry([EXAMPLE_ICONIFY_JSON, OTHER_NAMESPACE])
+  const state = createSampleState()
+  const exported = exportCompositionSvg(state.document, registry)
+  assert.ok(exported.endsWith('\n'))
+  const expected = `${synthesizeComposition(state.document, registry).svg}\n`
+  assert.equal(exported, expected)
+
+  const parsed = parseSvg(exported)
+  const root = getRootElement(parsed)
+  assert.equal(root.name, 'svg')
+  assert.equal(getRootElement(parsed).name, 'svg')
+
+  const canvasSvg = synthesizeComposition(state.document, registry, { layerIds: true }).svg
+  const canvasRoot = getRootElement(parseSvg(canvasSvg))
+  assert.deepEqual(computeElementBBox(root), computeElementBBox(canvasRoot))
+  // Exported artifact stays clean while the canvas markup carries editor markers.
+  assert.equal(exported.includes('data-layer-id'), false)
+  assert.equal(canvasSvg.includes('data-layer-id'), true)
+
+  const emptyExport = exportCompositionSvg(createEmptyComposition({ width: 24, height: 24 }), registry)
+  assert.ok(emptyExport.startsWith('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"'))
+})
+
+test('state name and load lifecycle for saved files', () => {
+  const state = createSampleState()
+  assert.equal(state.name, DEFAULT_COMPOSITION_NAME)
+  const events: string[] = []
+  state.subscribe(() => events.push(`${state.name}:${state.document.layers.length}`))
+  assert.equal(state.setName('My Combo'), true)
+  assert.equal(state.setName('My Combo'), false)
+  assert.equal(state.name, 'My Combo')
+  assert.equal(events.length, 1)
+  assert.equal(state.canUndo, true)
+
+  const saved = serializeComposeFile(createComposeFile(state.name, state.document), { pretty: true })
+  const parsed = parseComposeFile(saved)
+  const fresh = new ComposeState({ width: 24, height: 24 })
+  fresh.addIcon('example:check', { id: 'temp' })
+  fresh.load(parsed.composition, parsed.name)
+  assert.equal(fresh.name, 'My Combo')
+  assert.equal(fresh.selectedId, null)
+  assert.equal(fresh.canUndo, false)
+  assert.equal(fresh.canRedo, false)
+  assert.deepEqual(
+    fresh.document.layers.map(layer => layer.id),
+    ['check', 'dot'],
+  )
+
+  // A layer deleted before saving can be restored by loading the file again.
+  fresh.select('dot')
+  fresh.deleteSelected()
+  assert.equal(fresh.document.layers.length, 1)
+  fresh.load(parseComposeFile(saved).composition, 'Restored')
+  assert.equal(fresh.document.layers.length, 2)
+  assert.equal(fresh.name, 'Restored')
+  assert.equal(state.setName(''), true)
+  state.load(parsed.composition, '  Loaded  ')
+  assert.equal(state.name, 'Loaded')
+  assert.equal((fresh.document.layers[0] as { type: string }).type, 'icon')
+  assert.throws(() => fresh.load({
+    ...createEmptyComposition(),
+    version: 99,
+  } as never))
+  assert.equal(fresh.document.layers.length, 2)
+  assert.equal(state.name, 'Loaded')
+  assert.equal(createComposeFile('x', createEmptyComposition()).name, 'x')
+  assert.equal((createComposeFile('x', {
+    ...createEmptyComposition(),
+    layers: [
+      createIconLayer({ id: 'a', reference: 'example:check' }),
+    ],
+  })).composition.layers[0]!.id, 'a')
+})

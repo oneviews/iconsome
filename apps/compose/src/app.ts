@@ -1,5 +1,6 @@
 import type { IconifyJSON } from '@iconsome/iconify/schema'
 import type { CompositionDocument, IconLayer, Layer, LayerTransform } from '@iconsome/weave'
+import type { FileHandleLike } from './browser-files.ts'
 import type { IconEntry } from './catalog.ts'
 import { applyMatrix } from '@iconsome/svg'
 import {
@@ -8,7 +9,23 @@ import {
   synthesizeComposition,
   updateLayer,
 } from '@iconsome/weave'
+import {
+  COMPOSE_FILE_TYPE,
+  copyTextToClipboard,
+  openTextFile,
+  saveTextFile,
+  SVG_FILE_TYPE,
+} from './browser-files.ts'
 import { NamespaceCatalog } from './catalog.ts'
+import {
+  createComposeFile,
+  exportCompositionSvg,
+  normalizeCompositionName,
+  parseComposeFile,
+  serializeComposeFile,
+  suggestComposeFileName,
+  suggestSvgFileName,
+} from './file.ts'
 import { ComposeState } from './state.ts'
 
 export interface ComposeAppOptions {
@@ -28,6 +45,8 @@ interface DragPreview {
   y: number
 }
 
+type BannerKind = 'info' | 'error'
+
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const REFERENCE_MIME = 'text/iconsome-reference'
 
@@ -42,6 +61,11 @@ const SHELL_HTML = `
       <button type="button" class="tool-button" data-action="undo" title="撤销（Ctrl/Cmd+Z）" disabled>撤销</button>
       <button type="button" class="tool-button" data-action="redo" title="重做（Ctrl/Cmd+Shift+Z）" disabled>重做</button>
       <span class="toolbar-divider" aria-hidden="true"></span>
+      <button type="button" class="tool-button" data-action="open" title="打开组合文件（Ctrl/Cmd+O）">打开</button>
+      <button type="button" class="tool-button primary" data-action="save" title="保存组合文件（Ctrl/Cmd+S）">保存</button>
+      <button type="button" class="tool-button" data-action="export-svg" title="导出最终 SVG 文件">导出 SVG</button>
+      <button type="button" class="tool-button" data-action="copy-svg" title="复制 SVG 源码">复制源码</button>
+      <span class="toolbar-divider" aria-hidden="true"></span>
       <label class="dimension-field">
         <span>画布</span>
         <input type="number" data-role="canvas-width" min="1" step="1" aria-label="画布宽度" />
@@ -50,7 +74,8 @@ const SHELL_HTML = `
       </label>
     </div>
     <div class="doc-indicator">
-      <span class="doc-name">未命名组合</span>
+      <input class="doc-name-input" type="text" data-role="composition-name" aria-label="组合名称" maxlength="80" />
+      <span class="doc-state" data-role="doc-state"></span>
       <span class="doc-state" data-role="layer-count"></span>
     </div>
   </header>
@@ -129,6 +154,12 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   const canvasHeightInput = queryElement<HTMLInputElement>(root, '[data-role="canvas-height"]')
   const undoButton = queryElement<HTMLButtonElement>(root, '[data-action="undo"]')
   const redoButton = queryElement<HTMLButtonElement>(root, '[data-action="redo"]')
+  const openButton = queryElement<HTMLButtonElement>(root, '[data-action="open"]')
+  const saveButton = queryElement<HTMLButtonElement>(root, '[data-action="save"]')
+  const exportButton = queryElement<HTMLButtonElement>(root, '[data-action="export-svg"]')
+  const copyButton = queryElement<HTMLButtonElement>(root, '[data-action="copy-svg"]')
+  const nameInput = queryElement<HTMLInputElement>(root, '[data-role="composition-name"]')
+  const docState = queryElement<HTMLElement>(root, '[data-role="doc-state"]')
   const inspectorEmpty = queryElement<HTMLElement>(root, '[data-role="inspector-empty"]')
   const transformControls = queryElement<HTMLElement>(root, '[data-role="transform-controls"]')
   const transformActions = queryElement<HTMLElement>(root, '[data-role="transform-actions"]')
@@ -160,10 +191,27 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
 
   let dragPreview: DragPreview | null = null
   let dragCleanup: (() => void) | null = null
+  let fileHandle: FileHandleLike | null = null
+  let savedSnapshot: string | null = null
 
-  function showBanner(message: string): void {
+  function showBanner(message: string, kind: BannerKind = 'error'): void {
     banner.textContent = message
+    banner.classList.toggle('info', kind === 'info')
     banner.hidden = false
+  }
+
+  function currentFileSnapshot(): string {
+    return serializeComposeFile(createComposeFile(state.name, state.document), { pretty: false })
+  }
+
+  function updateDocState(): void {
+    if (savedSnapshot === null) {
+      docState.textContent = '未保存'
+      return
+    }
+    docState.textContent = savedSnapshot === currentFileSnapshot()
+      ? '已保存'
+      : '未保存'
   }
 
   function hideBanner(): void {
@@ -397,12 +445,15 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     renderCanvas()
     renderLayerList()
     renderInspector()
+    updateDocState()
     const doc = state.document
     layerCount.textContent = `${doc.layers.length} 个图层 · ${formatNumber(doc.width)}×${formatNumber(doc.height)}`
     if (document.activeElement !== canvasWidthInput)
       canvasWidthInput.value = formatNumber(doc.width)
     if (document.activeElement !== canvasHeightInput)
       canvasHeightInput.value = formatNumber(doc.height)
+    if (document.activeElement !== nameInput)
+      nameInput.value = state.name
   }
 
   function updateSelectedField(field: keyof LayerTransform, rawValue: string): void {
@@ -495,6 +546,74 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     }
     catch (error) {
       showBanner(`无法添加图标：${errorMessage(error)}`)
+    }
+  }
+
+  async function handleSave(): Promise<void> {
+    try {
+      const file = createComposeFile(state.name, state.document)
+      const snapshot = serializeComposeFile(file, { pretty: false })
+      const text = serializeComposeFile(file, { pretty: true })
+      const saved = await saveTextFile({
+        text,
+        suggestedName: suggestComposeFileName(file.name),
+        type: COMPOSE_FILE_TYPE,
+        handle: fileHandle,
+      })
+      if (!saved)
+        return
+      fileHandle = saved.handle
+      savedSnapshot = snapshot
+      updateDocState()
+      showBanner(`已保存组合「${file.name}」到 ${saved.name}`, 'info')
+    }
+    catch (error) {
+      showBanner(`保存组合失败：${errorMessage(error)}`)
+    }
+  }
+
+  async function handleOpen(): Promise<void> {
+    try {
+      const opened = await openTextFile(COMPOSE_FILE_TYPE)
+      if (!opened)
+        return
+      const file = parseComposeFile(opened.text)
+      state.load(file.composition, file.name)
+      fileHandle = opened.handle
+      savedSnapshot = serializeComposeFile(file, { pretty: false })
+      updateDocState()
+      showBanner(`已打开组合「${file.name}」`, 'info')
+    }
+    catch (error) {
+      showBanner(`打开组合失败：${errorMessage(error)}`)
+    }
+  }
+
+  async function handleExportSvg(): Promise<void> {
+    try {
+      const svg = exportCompositionSvg(state.document, catalog.registry)
+      const saved = await saveTextFile({
+        text: svg,
+        suggestedName: suggestSvgFileName(state.name),
+        type: SVG_FILE_TYPE,
+      })
+      if (!saved)
+        return
+      showBanner(`已导出 SVG：${saved.name}`, 'info')
+    }
+    catch (error) {
+      showBanner(`导出 SVG 失败：${errorMessage(error)}`)
+    }
+  }
+
+  async function handleCopySvg(): Promise<void> {
+    try {
+      const svg = exportCompositionSvg(state.document, catalog.registry)
+      await copyTextToClipboard(svg)
+      showBanner('已复制 SVG 源码到剪贴板', 'info')
+    }
+    catch (error) {
+      showBanner(`复制 SVG 失败：${errorMessage(error)}`)
     }
   }
 
@@ -624,6 +743,28 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     state.redo()
   })
 
+  openButton.addEventListener('click', () => {
+    void handleOpen()
+  })
+  saveButton.addEventListener('click', () => {
+    void handleSave()
+  })
+  exportButton.addEventListener('click', () => {
+    void handleExportSvg()
+  })
+  copyButton.addEventListener('click', () => {
+    void handleCopySvg()
+  })
+
+  nameInput.addEventListener('input', () => {
+    state.setName(nameInput.value)
+  })
+  nameInput.addEventListener('change', () => {
+    const normalized = normalizeCompositionName(nameInput.value)
+    state.setName(normalized)
+    nameInput.value = state.name
+  })
+
   const commitCanvasSize = (): void => {
     const width = Number(canvasWidthInput.value)
     const height = Number(canvasHeightInput.value)
@@ -639,9 +780,19 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   window.addEventListener('keydown', (event) => {
     const target = event.target as HTMLElement | null
     const isEditing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+    const mod = event.metaKey || event.ctrlKey
+    if (mod && event.key.toLowerCase() === 's') {
+      event.preventDefault()
+      void handleSave()
+      return
+    }
+    if (mod && event.key.toLowerCase() === 'o') {
+      event.preventDefault()
+      void handleOpen()
+      return
+    }
     if (isEditing)
       return
-    const mod = event.metaKey || event.ctrlKey
     if (mod && event.key.toLowerCase() === 'z') {
       event.preventDefault()
       if (event.shiftKey)
