@@ -57,3 +57,13 @@ pnpm install
 ## 许可
 
 [MIT](LICENSE)
+
+## GitHub 项目管理
+
+- **看板**：[iconsome Project](https://github.com/users/oneviews/projects/2/views/1)（列：`Todo / In Progress / Done`；字段：`Status`、`Area`、`Priority`）
+- **里程碑**：`M0 工程基座` → `M1 单图标编辑器` → `M2 Iconify 命名空间` → `M3 命名空间组合编辑器`
+- **标签**：
+  - `type:` `epic` / `feat` / `task` / `bug` / `docs` / `chore`
+  - `area:` `svg` / `iconify` / `weave` / `draw` / `compose` / `infra` / `docs`
+  - `priority:` `p0` / `p1` / `p2`
+- **流程**：从 `main` 拉 `feat/*`、`fix/*`、`docs/*`、`chore/*` 分支 → 提 PR（关联 issue）→ CI 通过后合并；`main` 禁止 force push / 删除。

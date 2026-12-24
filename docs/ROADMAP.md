@@ -2,7 +2,7 @@
 
 里程碑对应 GitHub Milestones 与 Project 看板；详细任务在 Issues 中跟踪。
 
-## M0 工程基座
+## M0 工程基座（Epic #1）
 
 目标：monorepo 骨架、统一工程规范、CI 与协作流程就绪。
 
@@ -13,7 +13,7 @@
 
 退出条件：新功能可以按 `feat/*` 分支 + PR 流程提交，CI 自动运行。
 
-## M1 单图标编辑器（`apps/draw` + `packages/svg`）
+## M1 单图标编辑器（`apps/draw` + `packages/svg`，Epic #2）
 
 目标：能编辑并导出一个 SVG 图标。
 
@@ -25,7 +25,7 @@
 
 退出条件：对任意常见 SVG 图标可完成「打开 → 修改 → 保存/导出」闭环。
 
-## M2 Iconify 命名空间（`packages/iconify` + `sets/`）
+## M2 Iconify 命名空间（`packages/iconify` + `sets/`，Epic #3）
 
 目标：按 Iconify 规范构建并提交一个命名空间。
 
@@ -38,7 +38,7 @@
 
 退出条件：新增一个图标或一个命名空间，PR 可通过自动校验并产出可发布数据。
 
-## M3 基于命名空间的组合编辑器（`apps/compose` + `packages/weave`）
+## M3 基于命名空间的组合编辑器（`apps/compose` + `packages/weave`，Epic #4）
 
 目标：从命名空间中挑选 ≥2 个图标完成矢量组合并导出。
 
