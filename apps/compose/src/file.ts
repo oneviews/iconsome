@@ -1,4 +1,4 @@
-import type { CompositionDocument, NamespaceRegistry } from '@iconsome/weave'
+import type { CompositionDocument, NamespaceRegistry, ReferenceSnapshot } from '@iconsome/weave'
 import { normalizeComposition, parseComposition, synthesizeComposition } from '@iconsome/weave'
 
 export const COMPOSE_FILE_FORMAT = 'iconsome-compose' as const
@@ -12,6 +12,12 @@ export interface ComposeFile {
   version: typeof COMPOSE_FILE_VERSION
   name: string
   composition: CompositionDocument
+  /** Resolved reference snapshots captured at save time (used to detect namespace updates). */
+  references?: Record<string, ReferenceSnapshot>
+}
+
+export interface CreateComposeFileOptions {
+  references?: Record<string, ReferenceSnapshot>
 }
 
 export type ComposeFileErrorCode
@@ -43,23 +49,47 @@ export function normalizeCompositionName(name: unknown): string {
     : trimmed
 }
 
-export function createComposeFile(name: string, composition: CompositionDocument): ComposeFile {
-  return {
+export function createComposeFile(
+  name: string,
+  composition: CompositionDocument,
+  options: CreateComposeFileOptions = {},
+): ComposeFile {
+  const base: ComposeFile = {
     format: COMPOSE_FILE_FORMAT,
     version: COMPOSE_FILE_VERSION,
     name: normalizeCompositionName(name),
     composition: normalizeComposition(composition),
   }
+  if (options.references === undefined)
+    return base
+  return {
+    ...base,
+    references: canonicalizeReferenceSnapshots(options.references),
+  }
 }
 
 export function serializeComposeFile(file: ComposeFile, options: { pretty?: boolean } = {}): string {
-  const canonical = createComposeFile(file.name, file.composition)
-  const ordered = {
-    format: canonical.format,
-    version: canonical.version,
-    name: canonical.name,
-    composition: canonical.composition,
-  }
+  const canonical = createComposeFile(
+    file.name,
+    file.composition,
+    file.references !== undefined
+      ? { references: file.references }
+      : {},
+  )
+  const ordered = canonical.references !== undefined
+    ? {
+        format: canonical.format,
+        version: canonical.version,
+        name: canonical.name,
+        composition: canonical.composition,
+        references: canonical.references,
+      }
+    : {
+        format: canonical.format,
+        version: canonical.version,
+        name: canonical.name,
+        composition: canonical.composition,
+      }
   const text = options.pretty === false
     ? JSON.stringify(ordered)
     : JSON.stringify(ordered, null, 2)
@@ -89,17 +119,73 @@ export function parseComposeFile(input: string | unknown): ComposeFile {
     throw new ComposeFileError('unsupported-version', `不支持的组合文件版本 "${String(record.version)}"`)
   if (record.name !== undefined && typeof record.name !== 'string')
     throw new ComposeFileError('invalid-name', '组合文件 name 必须是字符串')
+  let composition: CompositionDocument
   try {
-    const composition = parseComposition(record.composition)
-    return createComposeFile(typeof record.name === 'string'
-      ? record.name
-      : DEFAULT_COMPOSITION_NAME, composition)
+    composition = parseComposition(record.composition)
   }
   catch (error) {
     throw new ComposeFileError('invalid-composition', `组合文件中的组合数据无效：${error instanceof Error
       ? error.message
       : String(error)}`)
   }
+  const references = record.references === undefined
+    ? undefined
+    : validateReferenceSnapshots(record.references)
+  return createComposeFile(
+    typeof record.name === 'string'
+      ? record.name
+      : DEFAULT_COMPOSITION_NAME,
+    composition,
+    references !== undefined
+      ? { references }
+      : {},
+  )
+}
+
+function canonicalizeReferenceSnapshots(references: Record<string, ReferenceSnapshot>): Record<string, ReferenceSnapshot> {
+  const result: Record<string, ReferenceSnapshot> = {}
+  for (const layerId of Object.keys(references).sort()) {
+    const snapshot = references[layerId]!
+    result[layerId] = {
+      reference: snapshot.reference,
+      canonicalName: snapshot.canonicalName,
+      namespaceVersion: snapshot.namespaceVersion,
+      width: snapshot.width,
+      height: snapshot.height,
+    }
+  }
+  return result
+}
+
+function validateReferenceSnapshots(input: unknown): Record<string, ReferenceSnapshot> {
+  if (typeof input !== 'object' || input === null || Array.isArray(input))
+    throw new ComposeFileError('invalid-file', '组合文件 references 必须是对象')
+  const result: Record<string, ReferenceSnapshot> = {}
+  for (const [layerId, value] of Object.entries(input as Record<string, unknown>)) {
+    if (layerId === '')
+      throw new ComposeFileError('invalid-file', '组合文件 references 的图层 id 不能为空')
+    if (typeof value !== 'object' || value === null || Array.isArray(value))
+      throw new ComposeFileError('invalid-file', `组合文件 references["${layerId}"] 必须是对象`)
+    const snapshot = value as Record<string, unknown>
+    if (typeof snapshot.reference !== 'string' || typeof snapshot.canonicalName !== 'string')
+      throw new ComposeFileError('invalid-file', `组合文件 references["${layerId}"] 缺少 reference / canonicalName`)
+    if (snapshot.namespaceVersion !== null && typeof snapshot.namespaceVersion !== 'string')
+      throw new ComposeFileError('invalid-file', `组合文件 references["${layerId}"].namespaceVersion 必须是字符串或 null`)
+    if (
+      typeof snapshot.width !== 'number' || !Number.isFinite(snapshot.width) || snapshot.width <= 0
+      || typeof snapshot.height !== 'number' || !Number.isFinite(snapshot.height) || snapshot.height <= 0
+    ) {
+      throw new ComposeFileError('invalid-file', `组合文件 references["${layerId}"] 的尺寸无效`)
+    }
+    result[layerId] = {
+      reference: snapshot.reference,
+      canonicalName: snapshot.canonicalName,
+      namespaceVersion: snapshot.namespaceVersion,
+      width: snapshot.width,
+      height: snapshot.height,
+    }
+  }
+  return result
 }
 
 export function sanitizeFileName(name: string): string {

@@ -6,7 +6,10 @@ import { computeElementBBox, getRootElement, parseSvg } from '@iconsome/svg'
 import {
   createEmptyComposition,
   createIconLayer,
+  createReferenceSnapshots,
+  inspectCompositionReferences,
   NamespaceRegistry,
+  reResolveCompositionReferences,
   serializeComposition,
   synthesizeComposition,
 } from '@iconsome/weave'
@@ -212,4 +215,103 @@ test('state name and load lifecycle for saved files', () => {
       createIconLayer({ id: 'a', reference: 'example:check' }),
     ],
   })).composition.layers[0]!.id, 'a')
+})
+
+test('persists reference snapshots and detects namespace updates after reopening', () => {
+  const registry = new NamespaceRegistry([EXAMPLE_ICONIFY_JSON, OTHER_NAMESPACE])
+  const state = createSampleState()
+  const references = createReferenceSnapshots(state.document, registry)
+  const file = createComposeFile('With refs', state.document, { references })
+  const text = serializeComposeFile(file, { pretty: true })
+  const parsed = parseComposeFile(text)
+  assert.deepEqual(parsed.references, references)
+  assert.deepEqual(Object.keys(parsed), [
+    'format',
+    'version',
+    'name',
+    'composition',
+    'references',
+  ])
+  assert.deepEqual(Object.keys(JSON.parse(text)), [
+    'format',
+    'version',
+    'name',
+    'composition',
+    'references',
+  ])
+  assert.deepEqual(Object.keys(parsed.references!), ['check', 'dot'])
+  assert.equal(parsed.references!.check!.reference, 'example:check')
+  assert.equal(parsed.references!.check!.width, 24)
+  assert.equal(parsed.references!.dot!.reference, 'other:dot')
+  assert.equal(parseComposeFile(serializeComposeFile(file, { pretty: false })).references!.check!.canonicalName, 'check')
+
+  const invalidReferences: unknown[] = [
+    [],
+    'nope',
+    { layer: null },
+    {
+      layer: {
+        reference: 1,
+        canonicalName: 'x',
+        namespaceVersion: null,
+        width: 24,
+        height: 24,
+      },
+    },
+    {
+      layer: {
+        reference: 'x',
+        canonicalName: 'x',
+        namespaceVersion: 5,
+        width: 24,
+        height: 24,
+      },
+    },
+    {
+      layer: {
+        reference: 'x',
+        canonicalName: 'x',
+        namespaceVersion: null,
+        width: 0,
+        height: 24,
+      },
+    },
+  ]
+  for (const bad of invalidReferences) {
+    assert.throws(
+      () => parseComposeFile({
+        format: COMPOSE_FILE_FORMAT,
+        version: COMPOSE_FILE_VERSION,
+        name: 'bad',
+        composition: createEmptyComposition(),
+        references: bad,
+      }),
+      (error: unknown) => error instanceof ComposeFileError && error.code === 'invalid-file',
+    )
+  }
+
+  // Reopen against a namespace whose version and icon geometry changed.
+  const versionedExample = {
+    ...EXAMPLE_ICONIFY_JSON,
+    info: { ...EXAMPLE_ICONIFY_JSON.info!, version: '2.0.0' },
+    icons: {
+      ...EXAMPLE_ICONIFY_JSON.icons,
+      check: { ...EXAMPLE_ICONIFY_JSON.icons.check!, width: 32, height: 32 },
+    },
+  }
+  const updatedRegistry = new NamespaceRegistry([versionedExample, OTHER_NAMESPACE])
+  const report = inspectCompositionReferences(parsed.composition, updatedRegistry, parsed.references)
+  assert.equal(report.hasIssues, true)
+  assert.deepEqual(report.changed.map(entry => entry.layerId), ['check'])
+  assert.ok(report.changed[0]!.changes.some(change => change.field === 'namespaceVersion'))
+
+  // Re-resolving refreshes snapshots while keeping the saved transforms intact.
+  const refreshed = reResolveCompositionReferences(parsed.composition, updatedRegistry)
+  assert.deepEqual(refreshed.unresolvedLayerIds, [])
+  assert.equal(refreshed.report.hasIssues, false)
+  assert.equal(refreshed.snapshots.check!.namespaceVersion, '2.0.0')
+  assert.equal(serializeComposition(refreshed.document), serializeComposition(parsed.composition))
+  const refreshedFile = createComposeFile(parsed.name, refreshed.document, { references: refreshed.snapshots })
+  const reopened = parseComposeFile(serializeComposeFile(refreshedFile))
+  assert.equal(inspectCompositionReferences(reopened.composition, updatedRegistry, reopened.references).hasIssues, false)
 })

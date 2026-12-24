@@ -110,3 +110,27 @@ const d2 = booleanPathData('M0 0 H4 V4 H0 Z', 'M2 0 H4 V4 H2 Z', 'union')
 - `booleanPolygons(a, b, operation)`：多边形布尔运算；内置矩形、重叠、包含、相同、仅共边、仅共点、空 / 退化输入及带洞图形的边界处理。
 - `booleanPathData(a, b, operation, { curveSteps? })`：路径级便捷封装，输出可直接写入 `d` 的路径数据。
 - `shapeToPathData(shape)`、`ringSignedArea(ring)`、`pointInPolygonShape(shape, point)`（even-odd 命中测试，边界视为在内）。
+
+## 引用失效检测与重新解析
+
+组合只保存 `prefix:name` 引用，当命名空间更新或缺失时可用以下 API 检测并重新解析：
+
+```ts
+import {
+  createReferenceSnapshots,
+  inspectCompositionReferences,
+  reResolveCompositionReferences,
+} from '@iconsome/weave'
+
+const snapshots = createReferenceSnapshots(doc, registry) // 保存组合时记录解析快照
+const report = inspectCompositionReferences(doc, registry, snapshots)
+// report.entries / report.missing / report.changed / report.hasIssues / report.issueLayerIds
+
+const refreshed = reResolveCompositionReferences(doc, registry)
+// refreshed.document（结构 / 变换保持不变）、refreshed.snapshots、refreshed.report、refreshed.unresolvedLayerIds
+```
+
+- `ReferenceSnapshot`：`{ reference, canonicalName, namespaceVersion, width, height }`，其中 `namespaceVersion` 取命名空间 `info.version`（未声明为 `null`）。
+- `inspectCompositionReferences`：逐图标图层（含隐藏图层与分组内图层）解析引用，返回每层 `status`（`ok` / `changed` / `invalid-reference` / `namespace-not-found` / `icon-not-found`）、`changes`（字段级差异，如命名空间版本 `1.0.0 → 2.0.0`）与可读 `message`；`missing` 为无法解析的图层，`changed` 为解析结果与快照不一致的图层。
+- `createReferenceSnapshots` / `createReferenceSnapshot` / `namespaceVersionOf`：生成保存用快照（按图层 id 排序，无法解析的图层不写入）。
+- `reResolveCompositionReferences`：基于当前命名空间重新解析全部引用，返回刷新后的快照、报告与未解析图层 id；不修改组合文档与图层变换。
