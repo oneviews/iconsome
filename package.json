@@ -10,7 +10,7 @@
     "lint": "pnpm -r --if-present run lint",
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
-    "validate:sets": "pnpm --filter @iconsome/iconify --if-present run validate -- ./sets"
+    "validate:sets": "pnpm --filter @iconsome/iconify --if-present run validate"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^10.0.0",
