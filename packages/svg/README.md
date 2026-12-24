@@ -36,3 +36,36 @@ const normalized = normalizeSvgText(source, {
 - `normalizeSvg` 返回新的 AST 且不修改输入；`normalizeSvgText` 为「解析 → 规范化 → 序列化」的便捷组合。
 - 序列化会规范化标签内部空白（属性之间输出单个空格）；元素间的文本/空白节点默认原样保留。
 - 纯函数、零外部依赖，可在 Node / CI 中直接运行。
+
+## 几何与变换
+
+```ts
+import {
+  applyMatrix,
+  computeElementBBox,
+  computePathBBox,
+  parsePathData,
+  parseTransformList,
+  rotateMatrix,
+  serializePathData,
+  transformPathCommands,
+  translateMatrix,
+} from '@iconsome/svg'
+
+// 仿射矩阵：[a, b, c, d, e, f]，x' = a*x + c*y + e，y' = b*x + d*y + f
+const matrix = parseTransformList('translate(5 5) scale(2) rotate(90)') // 按 SVG 顺序组合
+const point = applyMatrix(matrix, { x: 1, y: 0 })
+
+// 路径数据：解析为绝对坐标命令，变换后序列化
+const commands = parsePathData('M0 0 H10 V10 Z')
+const transformed = transformPathCommands(commands, translateMatrix(5, 5))
+const d = serializePathData(transformed)
+
+// bbox：路径/基础图形/分组/<use>，可带 transform；不依赖 DOM
+const pathBBox = computePathBBox(commands)
+const elementBBox = computeElementBBox(root, { document })
+```
+
+- 矩阵工具：`identityMatrix` / `multiplyMatrices` / `translateMatrix` / `scaleMatrix` / `rotateMatrix` / `skewXMatrix` / `skewYMatrix` / `invertMatrix` / `isIdentityMatrix`。
+- 路径命令支持 `M/L/H/V/C/S/Q/T/A/Z`（含相对命令与紧凑弧标志）；变换会把 `H/V` 转为 `L`、处理圆弧的半径/旋转/扫掠方向，反射时翻转 sweep。
+- bbox 对直线、二次/三次贝塞尔、圆弧、圆/椭圆、`rect` / `line` / `polyline` / `polygon` 给出精确轴对齐包围盒；`<use>` 通过 `options.document` 解析引用。

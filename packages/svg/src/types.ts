@@ -56,6 +56,10 @@ export function isSvgElement(node: SvgNode): node is SvgElement {
   return node.type === 'element'
 }
 
+export function getAttribute(element: SvgElement, name: string): string | undefined {
+  return element.attributes.find(attr => attr.name === name)?.value
+}
+
 export function getRootElement(doc: SvgDocument): SvgElement {
   const root = doc.children.find(isSvgElement)
   if (!root)
