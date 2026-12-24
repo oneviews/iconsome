@@ -4,6 +4,9 @@ export const ICONIFY_PACKAGE_NAME = '@iconsome/iconify' as const
 export const ICONIFY_DEPENDS_ON = [SVG_PACKAGE_NAME] as const
 
 export { EXAMPLE_ICONIFY_JSON } from './example.ts'
+export { IconNormalizeError, normalizedIconToSvg, normalizeIconSvg } from './normalize.ts'
+export type { IconNormalizeErrorCode, NormalizedIcon } from './normalize.ts'
+
 export {
   findDuplicatePrefixes,
   findIconNameConflicts,
