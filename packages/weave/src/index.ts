@@ -5,6 +5,21 @@ export const WEAVE_PACKAGE_NAME = '@iconsome/weave' as const
 export const WEAVE_DEPENDS_ON = [SVG_PACKAGE_NAME, ICONIFY_PACKAGE_NAME] as const
 
 export {
+  booleanPathData,
+  booleanPolygons,
+  flattenPathToPolygonShape,
+  pointInPolygonShape,
+  ringSignedArea,
+  shapeToPathData,
+} from './boolean.ts'
+export type {
+  BooleanOperation,
+  BooleanOptions,
+  FlattenPathOptions,
+  PolygonRing,
+  PolygonShape,
+} from './boolean.ts'
+export {
   addLayer,
   collectLayerIds,
   composeLayerMatrices,
@@ -64,3 +79,8 @@ export type {
   ResolvedIcon,
   WeaveReferenceErrorCode,
 } from './reference.ts'
+export { matrixToSvgTransform, synthesizeComposition } from './synthesize.ts'
+export type {
+  SynthesizedComposition,
+  SynthesizeOptions,
+} from './synthesize.ts'
