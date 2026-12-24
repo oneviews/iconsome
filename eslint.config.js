@@ -2,7 +2,10 @@ import antfu from '@antfu/eslint-config'
 
 export default antfu({
   typescript: true,
-  ignores: ['**/dist/**'],
+  pnpm: {
+    yaml: false,
+  },
+  ignores: ['**/dist/**', '.github/**'],
   rules: {
     'test/no-import-node-test': 'off',
   },

@@ -57,6 +57,8 @@ pnpm typecheck
 pnpm test
 ```
 
+编辑器推荐扩展见 `.vscode/extensions.json`；保存时由 ESLint 自动修复，格式约定由 `.editorconfig` 统一。
+
 ## 许可
 
 [MIT](LICENSE)
