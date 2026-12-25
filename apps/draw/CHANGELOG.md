@@ -1,5 +1,11 @@
 # @iconsome/draw
 
+## 0.2.0
+
+### Minor Changes
+
+- bee41e4: Add element transforms (rotate/flip/scale), multi-selection alignment, arrow-key nudging for elements and path nodes, and export presets with fit-content viewBox and optimization options.
+
 ## 0.1.0
 
 ### Minor Changes
