@@ -16,7 +16,8 @@
     "changeset:publish": "changeset publish",
     "validate:sets": "pnpm --filter @iconsome/iconify --if-present run validate",
     "build:sets": "pnpm --filter @iconsome/iconify --if-present run build:sets",
-    "sync:sets": "pnpm --filter @iconsome/iconify --if-present run build:sets -- --write"
+    "sync:sets": "pnpm --filter @iconsome/iconify --if-present run build:sets -- --write",
+    "iconify": "node packages/iconify/src/cli.ts"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^10.0.0",

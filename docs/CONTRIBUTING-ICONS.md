@@ -15,7 +15,31 @@
 | `pnpm validate:sets` | 校验 `sets/` 全部命名空间（与 CI `iconify` job 完全一致） |
 | `pnpm sync:sets` | 从 `icons/*.svg` 重新生成并写回 `sets/<prefix>/iconify.json`（body、尺寸、`info.total` / `info.version`） |
 | `pnpm build:sets` | 生成可发布产物与预览数据到 `dist/iconify/`（不改源文件） |
+| `pnpm iconify init <prefix>` | 创建命名空间脚手架（`iconify.json` + `icons/`），支持 `--name/--author/--license/--category/--tag/--palette` |
+| `pnpm iconify add <prefix> <icon-name> <svg-file>` | 规范化 SVG 写入 `icons/<name>.svg` 并同步 `iconify.json`（`--force` 覆盖） |
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` | 代码检查（改动 `apps/*`、`packages/*`、配置时运行） |
+
+## 快速开始（CLI）
+
+CLI 会自动完成规范化与清单同步，推荐优先使用（手动流程见下方场景，两者等价）：
+
+```sh
+# 1) 在已有命名空间新增图标
+git switch main && git pull --ff-only
+git switch -c feat/example-circle-plus
+pnpm iconify add example circle-plus path/to/circle-plus.svg
+pnpm validate:sets
+pnpm --filter @iconsome/site dev   # 可选：本地预览新图标
+
+# 2) 新建命名空间并添加首个图标
+pnpm iconify init acme --name "Acme" --author "Alice" --license MIT --category General --tag demo
+pnpm iconify add acme circle path/to/circle.svg
+pnpm validate:sets
+```
+
+- `init` 创建 `sets/<prefix>/iconify.json`（默认 `24×24`、空 `icons`）与 `icons/`；空 `icons` 需至少添加一个图标后才能通过 `validate`。
+- `add` 会调用构建流程更新 `body`、尺寸覆盖、`info.total` 与 `info.version`；构建失败会回滚源文件，不留下半成品；同名图标需 `--force` 覆盖（保留已有元数据）。
+- 退出码：`0` 成功、`1` 失败（含 `namespace-exists` / `icon-exists` / `alias-conflict` / `invalid-source` 等错误码）、`2` 参数错误。
 
 ## 场景一：在已有命名空间新增图标
 
@@ -28,7 +52,7 @@
    git switch -c feat/example-circle-plus
    ```
 
-2. 新建源文件 `sets/example/icons/circle-plus.svg`。图标名使用小写字母、数字与单个连字符（`^[a-z0-9]+(?:-[a-z0-9]+)*$`，1–64 字符）：
+2. 新建源文件 `sets/example/icons/circle-plus.svg`（也可直接运行 `pnpm iconify add example circle-plus path/to/circle-plus.svg`，然后跳到第 4 步）。图标名使用小写字母、数字与单个连字符（`^[a-z0-9]+(?:-[a-z0-9]+)*$`，1–64 字符）：
 
    ```svg
    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">

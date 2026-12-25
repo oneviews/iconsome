@@ -2,7 +2,7 @@
 
 里程碑对应 GitHub Milestones 与 Project 看板；详细任务在 Issues 中跟踪。
 
-> 状态：**M0–M5 已完成**。
+> 状态：**M0–M6 已完成**。
 
 ## M0 工程基座（Epic #1）· ✅ 已完成
 
@@ -74,6 +74,17 @@
 - 文档更新（ROADMAP / AGENTS / README / CONTRIBUTING）
 
 退出条件：`https://icon.thousandone.io/` 可用且由自动部署校验；changeset 流程可生成版本 PR / 发布记录。
+
+## M6 图标库贡献体验（Epic #70）· ✅ 已完成
+
+目标：在 monorepo 内降低新增图标 / 命名空间的门槛（不拆分仓库）。
+
+- `iconify init <prefix>`：创建命名空间脚手架（`iconify.json` + `icons/`，支持 name/author/license/category/tags/palette）
+- `iconify add <prefix> <icon-name> <svg-file>`：规范化 SVG 并同步 `iconify.json`（`--force` 覆盖并保留元数据，失败回滚）
+- 库 API `createNamespaceScaffold` / `addIconToNamespace` 与 `IconifyContributeError`
+- 文档更新：sets/README、docs/CONTRIBUTING-ICONS、README、AGENTS、packages/iconify/README（构建任务 #71 / #72）
+
+退出条件：贡献者可通过 `pnpm iconify init/add` + `pnpm validate:sets` 完成新增命名空间/图标并通过 CI。
 
 ## 之后（未排期）
 
