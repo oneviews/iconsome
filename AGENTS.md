@@ -112,6 +112,24 @@ site     ──▶ iconify
    清理临时分支 / worktree（`git worktree remove /tmp/iconsome-ops`）。
 8. 合并后确认 issue 已关闭并回写结果；把看板卡片 `Status` 设为 `Done`。
 
+## 任务编排原则（Todo 队列）
+
+- **唯一待办队列**：Project #2 看板的 `Todo` 列就是项目的待办队列。任何尚未开始的方向、菜单选项或用户提出的后续想法，都必须立即落成 issue（方向级用 `type: epic`，可执行任务用 `type: task`）并加入 Project #2 设为 `Todo`，同时填写 `Area` 与 `Priority`；禁止只停留在对话里。
+- **方向级 Epic 先入 Todo**：来自选项/复盘的未完成方向先以 Epic issue 记录范围、验收标准与排序，展开实现时再建里程碑（M<N>）、拆任务 issue，并把对应卡片移入 `In Progress`。
+- **按逻辑顺序逐个推进**：同一时刻只推进一个方向（单写入窗口）。每次收尾后查看 `Todo` 队列（排除 `p2` 待确认项），按下面原则选下一个最早项：
+  1. 流程/规则/文档固化等小颗粒前置项优先；
+  2. 核心编辑能力（compose → draw）先于周边体验与生态扩展；
+  3. 站点体验与贡献工具链等生态项随后；
+  4. 涉及新建仓库、账号级设置、迁移或其它不可逆操作的方向放最后，并在开工前再次取得用户明确批准（⛔ 人工门）。
+- **开始与收尾**：开始某方向时，将对应 Epic（及第一个任务）设为 `In Progress`；完成后关闭任务、Epic 与里程碑，卡片设为 `Done`，更新 `docs/ROADMAP.md` 与本节队列，再进入下一个 Todo。
+- **优先级字段**：`p1` 为当前有序队列中的待推进项，`p2` 为排在后面或需要用户确认的项；顺序以本节队列与 Todo 条目为准，调整顺序时同步更新 issue 与本文件。
+- **当前 Todo 波次（按序）**：
+  1. [compose-m10](../../../issues/102) → M11 组合编辑器深度增强（多选、对齐/分布、图层排序、组合/布尔 UI、参考线）
+  2. [draw-m10](../../../issues/103) → M12 单图标编辑器增强（节点编辑、布尔/变换、导出预设）
+  3. [contribute-m10 + m9-sets](../../../issues/104) → M13 图标库贡献工具链与示例扩展
+  4. [site 后续体验](../../../issues/105) → M14 图标预览尺寸、复制 HTML/JSON 与集合页
+  5. [split-set](../../../issues/106) → 拆分 iconsome-set 独立仓库（最后；⛔ 需用户明确确认）
+
 ## 看板规则（Project #2）
 
 - Project：`iconsome`，owner `oneviews`，编号 `2`，URL https://github.com/users/oneviews/projects/2
