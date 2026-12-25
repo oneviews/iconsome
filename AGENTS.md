@@ -28,7 +28,7 @@ iconsome/
 
 1. [README.md](README.md) — 项目概览、仓库结构、开发命令
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 能力边界、包职责、依赖方向
-3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M4）
+3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M9）
 4. [CONTRIBUTING.md](CONTRIBUTING.md) — 分支、提交、PR、CI 与合并规范
 5. [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md) 与 [sets/README.md](sets/README.md) — 图标 / 命名空间规范
 6. 涉及包的 README：`packages/*/README.md`、`apps/*/README.md`
@@ -51,7 +51,7 @@ pnpm iconify remove <prefix> <name> [--force]
 pnpm iconify list [prefix] [--json]
 
 pnpm --filter @iconsome/draw dev
-pnpm --filter @iconsome/compose dev
+pnpm --filter @iconsome/compose dev    # 画布支持 Cmd/Ctrl+滚轮缩放、空白拖动平移、吸附 4 与视图快捷键
 pnpm --filter @iconsome/site dev      # 站点支持 #/<prefix>/<icon-name> 图标深链；/ 聚焦搜索，Esc 关闭弹窗
 pnpm --filter @iconsome/site build
 ```
