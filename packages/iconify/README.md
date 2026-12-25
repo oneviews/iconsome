@@ -47,6 +47,8 @@ Iconify 命名空间（icon set / `prefix`）的 schema、校验、构建、导�
 
 在仓库内快速创建命名空间与添加图标（独立命令行，不依赖 UI；实现位于 `src/contribute.ts` 与 `src/cli.ts`）：
 
+仓库根目录可通过 `pnpm iconify <command>` 调用同一 CLI；以下等价：
+
 ```sh
 # 新建命名空间脚手架（sets/<prefix>/iconify.json + icons/）
 node packages/iconify/src/cli.ts init acme \

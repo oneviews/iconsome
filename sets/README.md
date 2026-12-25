@@ -4,6 +4,23 @@
 
 - 新增图标 / 新建命名空间的完整步骤与命令见 [图标与命名空间贡献指南](../docs/CONTRIBUTING-ICONS.md)。
 
+## 快速开始（贡献 CLI）
+
+```sh
+# 新建命名空间脚手架（sets/<prefix>/iconify.json + icons/）
+pnpm iconify init acme --name "Acme" --author "<name>" --license MIT --category General --tag demo
+
+# 从 SVG 文件添加/覆盖图标：规范化写入 icons/<name>.svg 并同步 iconify.json
+pnpm iconify add acme circle path/to/circle.svg
+pnpm iconify add acme circle path/to/new.svg --force
+
+pnpm validate:sets
+```
+
+- `pnpm iconify init <prefix>` 支持 `--sets <dir>`、`--name`、`--author`、`--license`、`--category`、`--tag`（可重复）、`--palette`；不覆盖已存在的命名空间。
+- `pnpm iconify add <prefix> <icon-name> <svg-file>` 支持 `--sets <dir>` 与 `--force`；`--force` 覆盖同名图标并保留 `iconify.json` 中已有的图标元数据（如 `hidden`/`rotate`）。
+- 也可继续手动编辑 `sets/<prefix>/icons/*.svg` 与 `iconify.json` 后执行 `pnpm sync:sets`；CLI 细节见 [packages/iconify/README.md](../packages/iconify/README.md)。
+
 ## 目录结构
 
 ```text

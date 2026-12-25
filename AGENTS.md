@@ -43,6 +43,9 @@ pnpm test
 pnpm validate:sets
 pnpm build:sets
 pnpm sync:sets
+pnpm iconify --help          # iconify CLI：validate / build / init / add
+pnpm iconify init <prefix>   # 新建命名空间脚手架（sets/<prefix>/iconify.json + icons/）
+pnpm iconify add <prefix> <icon-name> <svg-file> [--force]
 
 pnpm --filter @iconsome/draw dev
 pnpm --filter @iconsome/compose dev

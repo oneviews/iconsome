@@ -70,6 +70,10 @@ pnpm --filter @iconsome/site build    # 构建静态站点到 apps/site/dist/
 
 pnpm changeset                        # 创建 changeset（版本与 CHANGELOG）
 pnpm changeset status                 # 查看待发布 changeset
+
+pnpm iconify --help                   # iconify CLI（validate / build / init / add）
+pnpm iconify init acme --name "Acme"  # 新建命名空间脚手架（sets/acme）
+pnpm iconify add acme circle icon.svg # 添加图标并同步 iconify.json
 ```
 
 编辑器推荐扩展见 `.vscode/extensions.json`；保存时由 ESLint 自动修复，格式约定由 `.editorconfig` 统一。
