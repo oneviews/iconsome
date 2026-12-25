@@ -1,0 +1,170 @@
+# AGENTS.md
+
+本文件是 iconsome 仓库的**跨窗口 / 跨代理协作规则**。任何代理或贡献者在开始工作前都必须先读本文件与「必读文档」，并遵守其中的流程、依赖方向、看板规则、部署规则与安全约束。
+
+## 项目地图
+
+iconsome 是面向 Iconify 生态的图标工作台，三个核心能力 + 静态预览站点：
+
+| 能力 | 位置 | 说明 |
+| --- | --- | --- |
+| ① 单图标编辑器 | `apps/draw` + `packages/svg` | 编辑单个 SVG 图标：画布、节点/路径、属性、导出 |
+| ② Iconify 命名空间 | `packages/iconify` + `sets/` | 命名空间（icon set）schema、校验、构建、导出、贡献 CLI |
+| ③ 命名空间组合编辑器 | `apps/compose` + `packages/weave` | 引用 ≥2 个命名空间图标做图层组合、变换、合成与导出 |
+| 静态预览站点 | `apps/site` | 将 `sets/` 命名空间预览数据展示为可静态托管的文档 / 预览站点 |
+
+```text
+iconsome/
+├── apps/{draw,compose,site}/   # 应用（Vite）
+├── packages/{svg,iconify,weave}/ # 共用库
+├── sets/<prefix>/              # Iconify 命名空间源：iconify.json + icons/*.svg
+├── docs/                       # 架构、路线图、贡献指南
+└── .github/                    # CI、部署 workflow、Issue / PR 模板
+```
+
+## 必读文档
+
+动手前先读：
+
+1. [README.md](README.md) — 项目概览、仓库结构、开发命令
+2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 能力边界、包职责、依赖方向
+3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M4）
+4. [CONTRIBUTING.md](CONTRIBUTING.md) — 分支、提交、PR、CI 与合并规范
+5. [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md) 与 [sets/README.md](sets/README.md) — 图标 / 命名空间规范
+6. 涉及包的 README：`packages/*/README.md`、`apps/*/README.md`
+
+## 常用命令
+
+```sh
+pnpm install
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm validate:sets
+pnpm build:sets
+pnpm sync:sets
+
+pnpm --filter @iconsome/draw dev
+pnpm --filter @iconsome/compose dev
+pnpm --filter @iconsome/site dev
+pnpm --filter @iconsome/site build
+```
+
+CI 与本地一致：`check`（PR 规范 + lint / typecheck / test）与 `iconify`（`sets/**` 变更时 `pnpm validate:sets`）为 required checks。
+
+## 依赖方向与禁止项
+
+只允许自上而下依赖（详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)）：
+
+```text
+draw     ──▶ svg
+iconify  ──▶ svg
+weave    ──▶ svg, iconify
+compose  ──▶ svg, iconify, weave
+site     ──▶ iconify
+```
+
+禁止项：
+
+- `apps/*` 之间禁止互相引用（包括 `draw` 引用 `weave`/`iconify`）。
+- `packages/svg` 不依赖任何 workspace 包，不出现 icon / namespace / editor 等业务概念。
+- `packages/iconify` 不依赖 UI 框架，保证可在 CI / CLI / 外部贡献者环境独立运行。
+- `packages/weave` 只处理组合领域，不关心文件系统 / UI 状态。
+- 不要绕过 CI / 分支保护直接向 `main` 推送；不要提交密钥、token、私钥、`.env`。
+- 不要修改本机其它仓库（例如 `~/macos`）；不要修改 GitHub 账号级安全设置，除非用户明确同意。
+
+## 开发流程
+
+1. 从里程碑 / 看板（Project #2）选择 Todo 的 issue，把卡片 `Status` 改为 `In Progress`（见下方 CLI）。
+2. 从最新 `main` 创建分支（命名：`feat/<slug>`、`fix/<slug>`、`docs/<slug>`、`chore/<slug>`）：
+   ```sh
+   git switch main && git pull --ff-only
+   git switch -c feat/<slug>
+   ```
+   若当前有未提交改动，先 `git stash` 或使用独立 worktree（`git worktree add /tmp/iconsome-ops origin/main`）做运维 / 文档类改动。
+3. 实现 + 单测 + 更新相关文档；本地至少跑：
+   ```sh
+   pnpm lint && pnpm typecheck && pnpm test
+   pnpm validate:sets   # 改动 sets/** 时
+   ```
+4. 提交信息遵循 Conventional Commits：
+   - `type`：`feat` / `fix` / `docs` / `style` / `refactor` / `perf` / `test` / `build` / `ci` / `chore` / `revert`
+   - `scope`（可选，填写时只能是）：`svg` / `iconify` / `weave` / `draw` / `compose` / `infra` / `docs`
+   - 提交尾部保留 `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`（如适用）
+5. push 分支并创建 PR（PR 标题必须符合 Conventional Commits；正文使用 PR 模板并包含 `Closes #N`）：
+   ```sh
+   git push -u origin <branch>
+   gh pr create --fill
+   gh pr view --json body --jq .body   # 确认正文含 Closes #N；必要时 gh pr edit 补充
+   ```
+6. 等待 CI：`gh pr checks --watch`（required checks：`check`、`iconify`；未涉及 sets 时 iconify 跳过视为通过）。
+7. 通过后通过 CLI 合并（保持线性历史，Squash 合并，PR 标题作为 `main` 提交信息；合并后删除分支）：
+   ```sh
+   gh pr merge --squash --delete-branch
+   git switch main && git pull --ff-only && git fetch -p
+   ```
+   清理临时分支 / worktree（`git worktree remove /tmp/iconsome-ops`）。
+8. 合并后确认 issue 已关闭并回写结果；把看板卡片 `Status` 设为 `Done`。
+
+## 看板规则（Project #2）
+
+- Project：`iconsome`，owner `oneviews`，编号 `2`，URL https://github.com/users/oneviews/projects/2
+- 字段与选项：
+  - `Status`：`Todo` / `In Progress` / `Done`（字段 ID `PVTSSF_lAHOAoGvpc4BxCJ8zhu8CTY`，选项 `f75ad846` / `47fc9ee4` / `98236657`）
+  - `Area`：`draw` / `compose` / `weave` / `iconify` / `svg` / `infra` / `docs`（字段 ID `PVTSSF_lAHOAoGvpc4BxCJ8zhu8Cmo`，选项 `c0c418f4` / `91b3e652` / `f9c90aa1` / `c9787636` / `1da68503` / `3e1a2121` / `9aee32ee`）
+  - `Priority`：`p0` / `p1` / `p2`（字段 ID `PVTSSF_lAHOAoGvpc4BxCJ8zhu8Co0`，选项 `ced13222` / `07550d92` / `154dccd6`）
+- Project ID：`PVT_kwHOAoGvpc4BxCJ8`
+- 规则：
+  - 开工时把对应 issue 卡片移到 `In Progress`；
+  - PR 合并 / issue 关闭后把卡片设为 `Done`；
+  - 新 issue 需要挂到 Project #2，并填写 `Area` 与 `Priority`（创建时同时打对应 `type:` / `area:` / `priority:` 标签）。
+
+### GitHub CLI 项目管理示例
+
+```sh
+# 查看 issue / 项目字段 / 卡片
+gh issue list --limit 50
+gh project field-list 2 --owner oneviews
+gh project item-list 2 --owner oneviews --format json --limit 200
+
+# 把 issue 加入看板（返回 item id），并设置 Status / Area / Priority
+gh project item-add 2 --owner oneviews --url https://github.com/oneviews/iconsome/issues/<N> --format json
+gh project item-edit --project-id PVT_kwHOAoGvpc4BxCJ8 --id <ITEM_ID> \
+  --field-id PVTSSF_lAHOAoGvpc4BxCJ8zhu8CTY --single-select-option-id 47fc9ee4   # Status = In Progress
+gh project item-edit --project-id PVT_kwHOAoGvpc4BxCJ8 --id <ITEM_ID> \
+  --field-id PVTSSF_lAHOAoGvpc4BxCJ8zhu8Cmo --single-select-option-id 3e1a2121   # Area = infra
+gh project item-edit --project-id PVT_kwHOAoGvpc4BxCJ8 --id <ITEM_ID> \
+  --field-id PVTSSF_lAHOAoGvpc4BxCJ8zhu8Co0 --single-select-option-id 07550d92   # Priority = p1
+gh project item-edit --project-id PVT_kwHOAoGvpc4BxCJ8 --id <ITEM_ID> \
+  --field-id PVTSSF_lAHOAoGvpc4BxCJ8zhu8CTY --single-select-option-id 98236657   # Status = Done
+
+# issue / 里程碑 / 标签
+gh issue create \
+  --title "[Task] infra：..." \
+  --body "## 任务说明 ... ## 验收标准 ..." \
+  --label "type: task,area: infra,priority: p1" \
+  --milestone "M4 站点与发布"
+gh issue edit <N> --add-label "area: docs" --milestone "M4 站点与发布"
+
+gh api repos/oneviews/iconsome/milestones --jq '.[] | "\(.number)\t\(.title)"'
+gh api repos/oneviews/iconsome/milestones -f title="M4 站点与发布" -f description="站点部署、运维自动化与发布流程"
+gh label list --limit 100
+gh label create "priority: p2" --description "低优先级" --color ededed
+```
+
+## 部署规则（done 主机）
+
+- 部署主机：`done`（SSH 别名已在本机 `~/.ssh/config` 配置：`one@143.198.142.18`，Ubuntu x86_64，仅开放 22 端口；部署专用 key 为 `~/.ssh/iconsome_deploy`，不复用个人 key）。
+- 目录约定：`/srv/iconsome/releases/<sha>/` 存放每次发布产物，`/srv/iconsome/shared/` 存放共享内容，`/srv/iconsome/current` 为指向当前 release 的软链接（由初始化脚本 [scripts/init-done.sh](scripts/init-done.sh) 幂等创建）。
+- 服务：由 `scripts/init-done.sh` 安装并配置静态 web 服务（优先 caddy 自动 HTTPS；无域名时使用 nginx 静态，站点根为 `/srv/iconsome/current`），健康检查文件 `/srv/iconsome/current/index.html`。
+- **只允许通过 [.github/workflows/deploy.yml](.github/workflows/deploy.yml) 部署**（`workflow_dispatch` 或推送 `v*` tag 触发；PR 不触发）。**禁止在本机手工修改服务器文件 / 服务配置**；服务器初始化只允许在人工门批准后执行一次 `scripts/init-done.sh`。
+- 部署密钥只存放在 GitHub Secrets：`DEPLOY_SSH_KEY`（私钥）、`DEPLOY_HOST`（`143.198.142.18`）、`DEPLOY_USER`（`one`）。禁止把任何 secret 值写入仓库、PR、Issue 或日志。
+- 部署流程：CI 构建 → rsync 到 `releases/<sha>/` → `ln -sfn` 切换 `current` → reload 服务 → 校验 `curl -sI http://143.198.142.18/` 返回 200；回滚时将 `current` 指回上一个 release 目录并 reload。
+
+## 安全与协作
+
+- `main` 已启用分支保护：禁止直接 push / force push / 删除；必须 PR + 线性历史（Squash merge，禁止 merge commit），required checks 为 `check` 与 `iconify`，管理员不可绕过。
+- 同一仓库同一时刻只允许一个写入窗口；跨窗口/运维改动使用独立分支或 worktree，避免污染功能分支。
+- 严禁提交密钥 / token / 私钥 / `.env`；部署与发布密钥仅存于 GitHub Secrets。
+- 不可逆操作（删除分支/仓库、修改保护规则/账号安全设置、服务器初始化 sudo、强制推送、生产回滚等）必须先获得用户明确批准；遇到「人工门（⛔）」必须停下并等待用户确认后继续。
+- 不要修改 `~/macos` 等无关仓库；不要修改 GitHub 账号级安全设置（2FA、密码、仓库可见性等），除非用户明确同意。
