@@ -60,8 +60,11 @@
 - 图标详情弹窗与 SVG 预览，可复制 `prefix:name` 引用、SVG 源码与 body
 - 静态构建产物（`base: './'`，无后端），可直接部署到任意静态托管
 - 开发/构建时通过 `@iconsome/iconify` 构建命名空间预览数据，联动 `sets/` 变更刷新与贡献流程文档
+- 自动部署：`.github/workflows/deploy.yml`（`workflow_dispatch` / `v*` tag）构建站点并发布到 `done` 主机 nginx（`/srv/iconsome/releases/<sha>` + `current` 软链接，可回滚）
 
 退出条件：修改或新增图标后，启动站点即可本地预览最新命名空间，并可构建静态产物发布。
+
+待办：绑定正式域名并启用 HTTPS（当前通过 `http://143.198.142.18/` 访问）。
 
 ## 之后（未排期）
 

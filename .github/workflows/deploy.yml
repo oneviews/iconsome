@@ -1,0 +1,68 @@
+name: deploy
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build site
+        run: pnpm build
+
+      - name: Deploy to done
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ]; then
+            echo "::error::DEPLOY_SSH_KEY / DEPLOY_HOST / DEPLOY_USER secrets are required" >&2
+            exit 1
+          fi
+
+          KEY_FILE="$HOME/.ssh/iconsome_deploy"
+          KNOWN_HOSTS="$HOME/.ssh/known_hosts"
+          umask 077
+          mkdir -p "$HOME/.ssh"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+          ssh-keyscan -H "$DEPLOY_HOST" >> "$KNOWN_HOSTS" 2>/dev/null
+          test -s "$KNOWN_HOSTS"
+
+          SSH_OPTS=(-i "$KEY_FILE" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$KNOWN_HOSTS")
+          RSYNC_RSH="ssh -i $KEY_FILE -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$KNOWN_HOSTS"
+          TARGET="/srv/iconsome/releases/$GITHUB_SHA"
+
+          ssh "${SSH_OPTS[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$TARGET'"
+          rsync -az --delete -e "$RSYNC_RSH" apps/site/dist/ "$DEPLOY_USER@$DEPLOY_HOST:$TARGET/"
+          ssh "${SSH_OPTS[@]}" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "ln -sfn '$TARGET' /srv/iconsome/current && sudo -n /usr/sbin/nginx -t && sudo -n /usr/bin/systemctl reload nginx"
+
+          curl -fsSI --max-time 15 "http://$DEPLOY_HOST/" | head -n 1
+          curl -fsS --max-time 15 "http://$DEPLOY_HOST/" | grep -q '<div id="app">'
+          echo "Deployed $GITHUB_SHA to /srv/iconsome/current on $DEPLOY_HOST"
