@@ -1,5 +1,13 @@
 # @iconsome/compose
 
+## 0.1.2
+
+### Patch Changes
+
+- Updated dependencies [5f50c30]
+  - @iconsome/iconify@0.3.0
+  - @iconsome/weave@0.1.2
+
 ## 0.1.1
 
 ### Patch Changes
