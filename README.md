@@ -65,7 +65,7 @@ pnpm build:sets
 
 pnpm --filter @iconsome/draw dev      # 单图标编辑器
 pnpm --filter @iconsome/compose dev   # 命名空间组合编辑器
-pnpm --filter @iconsome/site dev      # 命名空间预览站点
+pnpm --filter @iconsome/site dev      # 命名空间预览站点（支持 #/<prefix>/<icon-name> 深链）
 pnpm --filter @iconsome/site build    # 构建静态站点到 apps/site/dist/
 
 pnpm changeset                        # 创建 changeset（版本与 CHANGELOG）
