@@ -1,7 +1,7 @@
 import type { IconifyJSON, PreviewIndex, PreviewNamespace } from '../src/index.ts'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -200,6 +200,154 @@ test('cli build --write syncs the source manifest and reports build errors', () 
     const help = runCli(['build', '--help'])
     assert.equal(help.status, 0)
     assert.match(help.stdout, /用法：iconify build/)
+  }
+  finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('cli init creates a namespace scaffold and rejects duplicates', () => {
+  const root = mkdtempSync(join(tmpdir(), 'iconsome-cli-init-'))
+  try {
+    const setsRoot = join(root, 'sets')
+    const result = runCli([
+      'init',
+      'acme',
+      '--sets',
+      setsRoot,
+      '--name',
+      'Acme Icons',
+      '--author',
+      'Alice',
+      '--license',
+      'MIT',
+      '--category',
+      'General',
+      '--tag',
+      'demo',
+      '--tag',
+      'test',
+      '--palette',
+    ])
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stdout, /\[INIT\] acme -> /)
+    assert.match(result.stdout, /下一步：iconify add acme/)
+
+    const manifest = JSON.parse(readFileSync(join(setsRoot, 'acme', 'iconify.json'), 'utf8')) as IconifyJSON
+    assert.equal(manifest.prefix, 'acme')
+    assert.equal(manifest.info?.name, 'Acme Icons')
+    const author = Array.isArray(manifest.info?.author)
+      ? manifest.info.author[0]
+      : manifest.info?.author
+    const license = Array.isArray(manifest.info?.license)
+      ? manifest.info.license[0]
+      : manifest.info?.license
+    assert.equal(author?.name, 'Alice')
+    assert.equal(license?.spdx, 'MIT')
+    assert.equal(manifest.info?.category, 'General')
+    assert.deepEqual(manifest.info?.tags, ['demo', 'test'])
+    assert.equal(manifest.info?.palette, true)
+    assert.deepEqual(manifest.icons, {})
+    assert.ok(existsSync(join(setsRoot, 'acme', 'icons')))
+
+    const duplicate = runCli(['init', 'acme', '--sets', setsRoot])
+    assert.equal(duplicate.status, 1)
+    assert.match(duplicate.stderr, /namespace-exists/)
+
+    const help = runCli(['init', '--help'])
+    assert.equal(help.status, 0)
+    assert.match(help.stdout, /用法：iconify init/)
+
+    const missing = runCli(['init'])
+    assert.equal(missing.status, 2)
+    const bad = runCli(['init', 'acme', '--unknown'])
+    assert.equal(bad.status, 2)
+  }
+  finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('cli add normalizes a source SVG, syncs the manifest and supports --force', () => {
+  const root = mkdtempSync(join(tmpdir(), 'iconsome-cli-add-'))
+  try {
+    const setsRoot = join(root, 'sets')
+    const init = runCli(['init', 'acme', '--sets', setsRoot])
+    assert.equal(init.status, 0, init.stderr)
+
+    const sourceSvg = join(root, 'circle.svg')
+    writeFileSync(sourceSvg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor"/></svg>')
+    const added = runCli([
+      'add',
+      'acme',
+      'circle',
+      sourceSvg,
+      '--sets',
+      setsRoot,
+    ])
+    assert.equal(added.status, 0, added.stderr)
+    assert.match(added.stdout, /\[ADDED\] acme:circle -> /)
+    assert.match(added.stdout, /icons: 1, total: 1/)
+
+    const manifestPath = join(setsRoot, 'acme', 'iconify.json')
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as IconifyJSON
+    assert.ok(manifest.icons.circle?.body.includes('cx="12"'))
+    assert.ok(manifest.icons.circle?.body.includes('r="8"'))
+    assert.equal(manifest.info?.total, 1)
+    assert.match(manifest.info?.version ?? '', /^0\.1\.0\+[0-9a-f]{8}$/)
+    const sourceText = readFileSync(join(setsRoot, 'acme', 'icons', 'circle.svg'), 'utf8')
+    assert.match(sourceText, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 24 24">/)
+
+    const validated = runCli([
+      join(setsRoot, 'acme'),
+    ])
+    assert.equal(validated.status, 0, validated.stdout)
+    assert.match(validated.stdout, /\[OK\]/)
+    assert.match(validated.stdout, /icons: 1/)
+
+    const duplicate = runCli([
+      'add',
+      'acme',
+      'circle',
+      sourceSvg,
+      '--sets',
+      setsRoot,
+    ])
+    assert.equal(duplicate.status, 1)
+    assert.match(duplicate.stderr, /icon-exists/)
+
+    const replacementSvg = join(root, 'circle-new.svg')
+    writeFileSync(replacementSvg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="4" cy="4" r="2" fill="currentColor"/></svg>')
+    const updated = runCli([
+      'add',
+      'acme',
+      'circle',
+      replacementSvg,
+      '--sets',
+      setsRoot,
+      '--force',
+    ])
+    assert.equal(updated.status, 0, updated.stderr)
+    assert.match(updated.stdout, /\[UPDATED\] acme:circle -> /)
+    const updatedManifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as IconifyJSON
+    assert.ok(updatedManifest.icons.circle?.body.includes('cx="4"'))
+    assert.ok(updatedManifest.icons.circle?.body.includes('r="2"'))
+
+    const help = runCli(['add', '--help'])
+    assert.equal(help.status, 0)
+    assert.match(help.stdout, /用法：iconify add/)
+    const missingArgs = runCli(['add', 'acme', 'circle'])
+    assert.equal(missingArgs.status, 2)
+    const missingSource = runCli([
+      'add',
+      'acme',
+      'ghost',
+      join(root, 'missing.svg'),
+      '--sets',
+      setsRoot,
+    ])
+    assert.equal(missingSource.status, 1)
+    assert.match(missingSource.stderr, /source-not-found/)
   }
   finally {
     rmSync(root, { recursive: true, force: true })
