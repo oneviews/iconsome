@@ -1,7 +1,7 @@
 import type { GroupLayer, IconLayer } from '@iconsome/weave'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createGroupLayer, createIconLayer, findLayer, serializeComposition } from '@iconsome/weave'
+import { createGroupLayer, createIconLayer, createInlineLayer, findLayer, layerWorldMatrix, NamespaceRegistry, serializeComposition } from '@iconsome/weave'
 import { ComposeState } from '../src/state.ts'
 
 function createState(): ComposeState {
@@ -165,4 +165,196 @@ test('duplicate clones nested groups with fresh ids and selection pruning on und
   assert.equal(clone.children[0]!.id, 'icon-1')
   assert.equal((clone.children[0] as IconLayer).reference, 'example:check')
   assert.ok(state.editor.document.layers.length === 2)
+})
+
+test('supports additive multi-selection, toggling and multi-layer transforms', () => {
+  const state = createState()
+  state.addIcon('example:check', { id: 'a', x: 1, y: 2 })
+  state.addIcon('example:arrow-right', { id: 'b', x: 5, y: 6 })
+  state.addIcon('other:dot', { id: 'c', x: 10, y: 12 })
+
+  assert.equal(state.select('a'), true)
+  assert.equal(state.select('b', { additive: true }), true)
+  assert.equal(state.select('c', { additive: true }), true)
+  assert.deepEqual(state.selectedIds, ['a', 'b', 'c'])
+  assert.equal(state.selectedId, 'c')
+  assert.equal(state.isSelected('a'), true)
+
+  state.select('b', { additive: true })
+  assert.deepEqual(state.selectedIds, ['a', 'c'])
+  assert.equal(state.selectedId, 'c')
+  assert.equal(state.isSelected('b'), false)
+
+  assert.equal(state.moveSelectedBy(2, 3), true)
+  assert.deepEqual(state.selectedLayers.map(layer => layer.transform.x), [3, 12])
+  assert.deepEqual(state.selectedLayers.map(layer => layer.transform.y), [5, 15])
+
+  // applyLayerOffsets batches offsets in one undoable edit.
+  const depth = state.editor.undoDepth
+  assert.equal(state.applyLayerOffsets([
+    { id: 'a', dx: 1, dy: 0 },
+    { id: 'c', dx: 0, dy: -2 },
+  ]), true)
+  assert.equal(state.editor.undoDepth, depth + 1)
+  assert.equal(findLayer(state.document, 'a')!.transform.x, 4)
+  assert.equal(findLayer(state.document, 'c')!.transform.y, 13)
+  assert.equal(state.applyLayerOffsets([
+    { id: 'a', dx: 0, dy: 0 },
+  ]), false)
+  assert.equal(state.applyLayerOffsets([
+    { id: 'missing', dx: 1, dy: 1 },
+  ]), false)
+
+  // Rotate/scale/flip apply to every selected layer.
+  assert.equal(state.rotateSelectedBy(90), true)
+  assert.equal(findLayer(state.document, 'a')!.transform.rotation, 90)
+  assert.equal(findLayer(state.document, 'c')!.transform.rotation, 90)
+  assert.equal(state.scaleSelectedBy(2), true)
+  assert.equal(findLayer(state.document, 'a')!.transform.scaleX, 2)
+  assert.equal(state.flipSelected('horizontal'), true)
+  assert.equal(findLayer(state.document, 'c')!.transform.scaleX, -2)
+
+  // Deleting a multi-selection is one undo step and clears selection.
+  assert.equal(state.deleteSelected(), true)
+  assert.deepEqual(state.document.layers.map(layer => layer.id), ['b'])
+  assert.deepEqual(state.selectedIds, [])
+  assert.equal(state.selectedId, null)
+  assert.equal(state.undo(), true)
+  assert.deepEqual(state.document.layers.map(layer => layer.id), ['a', 'b', 'c'])
+
+  // Plain selection replaces the selection.
+  state.select('a')
+  state.select('b', { additive: true })
+  state.select('a')
+  assert.deepEqual(state.selectedIds, ['a'])
+  assert.equal(state.selectedId, 'a')
+  assert.equal(state.select('missing', { additive: true }), false)
+  assert.equal(state.select(null), true)
+  assert.deepEqual(state.selectedIds, [])
+})
+
+test('duplicates multiple selected layers as one undoable edit', () => {
+  const state = createState()
+  state.addIcon('example:check', { id: 'a', x: 1, y: 2 })
+  state.addIcon('other:dot', { id: 'b', x: 3, y: 4 })
+  state.select('a')
+  state.select('b', { additive: true })
+  const depth = state.editor.undoDepth
+  const cloneId = state.duplicateSelected()
+  assert.equal(cloneId, 'icon-2')
+  assert.equal(state.editor.undoDepth, depth + 1)
+  assert.deepEqual(state.document.layers.map(layer => layer.id), ['a', 'icon-1', 'b', 'icon-2'])
+  assert.deepEqual(state.selectedIds, ['icon-1', 'icon-2'])
+  assert.equal(state.selectedId, 'icon-2')
+  assert.equal((findLayer(state.document, 'icon-1') as IconLayer).transform.x, 3)
+  assert.equal((findLayer(state.document, 'icon-2') as IconLayer).transform.x, 5)
+  assert.equal(state.undo(), true)
+  assert.deepEqual(state.document.layers.map(layer => layer.id), ['a', 'b'])
+})
+
+test('groups and ungroups sibling layers as single undo steps and bakes group transforms', () => {
+  const state = createState()
+  state.addIcon('example:check', { id: 'a', x: 1, y: 2 })
+  state.addIcon('other:dot', { id: 'b', x: 4, y: 6 })
+  state.addIcon('example:check', { id: 'c', x: 10, y: 10 })
+  state.select('a')
+  state.select('b', { additive: true })
+  const depth = state.editor.undoDepth
+  const groupId = state.groupSelected()
+  assert.equal(groupId, 'group-1')
+  assert.equal(state.editor.undoDepth, depth + 1)
+  assert.deepEqual(state.document.layers.map(layer => layer.id), ['group-1', 'c'])
+  const group = findLayer(state.document, 'group-1') as GroupLayer
+  assert.deepEqual(group.children.map(child => child.id), ['a', 'b'])
+  assert.deepEqual(state.selectedIds, ['group-1'])
+  assert.equal(state.groupSelected(), null)
+
+  // Move and rotate the group, then ungroup: child world transforms must be preserved.
+  state.updateSelectedTransform({
+    x: 5,
+    y: 6,
+    rotation: 90,
+    scaleX: 2,
+    scaleY: 2,
+  })
+  const beforeWorld = new Map([
+    [
+      'a',
+      layerWorldMatrix(state.document, 'a'),
+    ],
+    [
+      'b',
+      layerWorldMatrix(state.document, 'b'),
+    ],
+  ])
+  assert.equal(state.ungroupSelected(), true)
+  assert.deepEqual(state.document.layers.map(layer => layer.id), ['a', 'b', 'c'])
+  assert.deepEqual(state.selectedIds, ['a', 'b'])
+  for (const id of ['a', 'b']) {
+    const after = layerWorldMatrix(state.document, id)
+    const before = beforeWorld.get(id)!
+    for (let index = 0; index < 6; index++)
+      assert.ok(Math.abs(after[index]! - before[index]!) < 1e-4, `${id} matrix component ${index}`)
+  }
+  assert.equal(state.undo(), true)
+  assert.deepEqual(state.document.layers.map(layer => layer.id), ['group-1', 'c'])
+  assert.equal(state.undo(), true)
+  assert.deepEqual(state.document.layers.map(layer => layer.id), ['group-1', 'c'])
+  assert.equal(state.undo(), true)
+  assert.deepEqual(state.document.layers.map(layer => layer.id), ['a', 'b', 'c'])
+
+  // Layers with different parents cannot be grouped together, and non-groups cannot be ungrouped.
+  state.editor.addLayer(createGroupLayer({
+    id: 'nested',
+    children: [
+      createIconLayer({ id: 'inner', reference: 'example:check' }),
+    ],
+  }))
+  state.select('a')
+  state.select('inner', { additive: true })
+  assert.equal(state.groupSelected(), null)
+  state.select('a')
+  assert.equal(state.ungroupSelected(), false)
+})
+
+test('applies boolean operations to selected inline path layers', () => {
+  const state = createState()
+  const registry = new NamespaceRegistry([])
+  state.editor.addLayer(createInlineLayer({
+    id: 'a',
+    body: '<path d="M0 0 H10 V10 H0 Z"/>',
+    width: 48,
+    height: 48,
+  }))
+  state.editor.addLayer(createInlineLayer({
+    id: 'b',
+    body: '<path d="M5 5 H15 V15 H5 Z"/>',
+    width: 48,
+    height: 48,
+    transform: { x: 0, y: 0 },
+  }))
+  state.select('a')
+  state.select('b', { additive: true })
+  const depth = state.editor.undoDepth
+  const layerId = state.booleanSelected('union', registry)
+  assert.equal(layerId, 'shape-1')
+  assert.equal(state.editor.undoDepth, depth + 1)
+  assert.equal(state.document.layers.length, 1)
+  const result = findLayer(state.document, 'shape-1')
+  assert.equal(result?.type, 'inline')
+  if (result?.type === 'inline') {
+    assert.match(result.body, /<path d="[^"]+" fill="currentColor" fill-rule="evenodd"\/>/)
+  }
+  assert.deepEqual(state.selectedIds, ['shape-1'])
+  assert.equal(state.undo(), true)
+  assert.deepEqual(state.document.layers.map(layer => layer.id), ['a', 'b'])
+
+  // Non-overlapping intersection returns null without changing the document.
+  state.select('a')
+  state.editor.moveLayer('b', { index: 1 })
+  state.editor.setLayerTransform('b', { x: 30, y: 30 })
+  state.select('a', { additive: true })
+  assert.equal(state.booleanSelected('intersect', registry), null)
+  assert.equal(state.document.layers.length, 2)
+  assert.equal(state.booleanSelected('subtract', registry), null)
 })
