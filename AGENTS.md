@@ -154,12 +154,21 @@ gh label create "priority: p2" --description "低优先级" --color ededed
 
 ## 部署规则（done 主机）
 
-- 部署主机：`done`（SSH 别名已在本机 `~/.ssh/config` 配置：`one@143.198.142.18`，Ubuntu x86_64，仅开放 22 端口；部署专用 key 为 `~/.ssh/iconsome_deploy`，不复用个人 key）。
-- 目录约定：`/srv/iconsome/releases/<sha>/` 存放每次发布产物，`/srv/iconsome/shared/` 存放共享内容，`/srv/iconsome/current` 为指向当前 release 的软链接（由初始化脚本 [scripts/init-done.sh](scripts/init-done.sh) 幂等创建）。
-- 服务：由 `scripts/init-done.sh` 安装并配置静态 web 服务（优先 caddy 自动 HTTPS；无域名时使用 nginx 静态，站点根为 `/srv/iconsome/current`），健康检查文件 `/srv/iconsome/current/index.html`。
-- **只允许通过 [.github/workflows/deploy.yml](.github/workflows/deploy.yml) 部署**（`workflow_dispatch` 或推送 `v*` tag 触发；PR 不触发）。**禁止在本机手工修改服务器文件 / 服务配置**；服务器初始化只允许在人工门批准后执行一次 `scripts/init-done.sh`。
-- 部署密钥只存放在 GitHub Secrets：`DEPLOY_SSH_KEY`（私钥）、`DEPLOY_HOST`（`143.198.142.18`）、`DEPLOY_USER`（`one`）。禁止把任何 secret 值写入仓库、PR、Issue 或日志。
-- 部署流程：CI 构建 → rsync 到 `releases/<sha>/` → `ln -sfn` 切换 `current` → reload 服务 → 校验 `curl -sI http://143.198.142.18/` 返回 200；回滚时将 `current` 指回上一个 release 目录并 reload。
+- 部署主机：`done`（本机 SSH 别名 `done` → `one@143.198.142.18`，Ubuntu 26.04 x86_64；部署专用 key 为 macOS 本机 `~/.ssh/iconsome_deploy`，不复用个人 key；服务器 `authorized_keys` 已加入对应公钥）。
+- 目录约定：`/srv/iconsome/releases/<sha>/` 存放每次发布产物，`/srv/iconsome/shared/` 存放共享内容与初始占位页，`/srv/iconsome/current` 为指向当前 release 的软链接（由 [scripts/init-done.sh](scripts/init-done.sh) 幂等创建）；目录归属 `one:one`。
+- 服务：`scripts/init-done.sh` 在 `done` 上安装并配置 `nginx 1.28.3`（Ubuntu 包）静态站点，`root /srv/iconsome/current`，监听 80（无域名阶段使用 `http://143.198.142.18/`），提供 `/healthz` 健康检查；`ufw` 未启用。
+- 受限 sudo：`/etc/sudoers.d/iconsome-deploy` 仅允许 `one` 无密码执行 `sudo -n /usr/sbin/nginx -t` 与 `sudo -n /usr/bin/systemctl reload nginx`（供部署 workflow 使用，不授予其它 root 权限）。
+- 远程控制台：该 Droplet 的 `sshd` 仅允许 publickey（`ssh root` 密码登录不可用），DigitalOcean Web Console（SSH 模式）会失败；需要 out-of-band root 访问时使用 DigitalOcean Droplet 的 **Settings → Recovery console → Launch Console**（VNC）。root 密码仅在密码管理器 / 用户处保存，禁止写入仓库或文档。
+- **只允许通过 [.github/workflows/deploy.yml](.github/workflows/deploy.yml) 部署**：触发为 `workflow_dispatch` 与 `push tags: ['v*']`（PR 不触发）。**禁止在本机手工修改服务器文件 / nginx 配置**；主机初始化仅在人工门批准后执行 `scripts/init-done.sh`。
+- 部署密钥只存放在 GitHub Secrets：`DEPLOY_SSH_KEY`（私钥）、`DEPLOY_HOST`（`143.198.142.18`）、`DEPLOY_USER`（`one`）；仅部署 job 的部署步骤注入，日志不打印私钥。禁止把任何 secret 值写入仓库、PR、Issue 或日志。
+- 部署流程：Checkout → `pnpm install --frozen-lockfile` → `pnpm build`（当前为构建 `apps/site/dist`）→ rsync 到 `/srv/iconsome/releases/<GITHUB_SHA>/` → `ln -sfn` 原子切换 `/srv/iconsome/current` → `sudo -n nginx -t && sudo -n systemctl reload nginx` → `curl -fsSI http://$DEPLOY_HOST/` 校验 200。
+- 回滚方式（保留历史 `releases/`，无需重建）：
+  ```sh
+  ssh done 'ls -1t /srv/iconsome/releases'
+  ssh done 'ln -sfn /srv/iconsome/releases/<previous-sha> /srv/iconsome/current && sudo -n /usr/sbin/nginx -t && sudo -n /usr/bin/systemctl reload nginx'
+  curl -sI http://143.198.142.18/
+  ```
+- 待办：绑定正式域名并启用 HTTPS（当前使用 `http://143.198.142.18/`；域名确定后需更新 nginx/caddy 配置与 workflow 校验地址）。
 
 ## 安全与协作
 
