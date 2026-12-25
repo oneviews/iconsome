@@ -1,7 +1,7 @@
 {
   "name": "@iconsome/iconify",
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Iconify icon set (namespace) schema, validation, build, export and submission pipeline.",
   "exports": {
