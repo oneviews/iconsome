@@ -10,6 +10,13 @@ import {
   listSiteTags,
   searchSiteIcons,
 } from './site-data.ts'
+import {
+  loadSiteThemePreference,
+  nextSiteThemePreference,
+  resolveSiteTheme,
+  saveSiteThemePreference,
+  siteThemeLabel,
+} from './theme.ts'
 
 export interface SiteAppOptions {
   namespaces: PreviewNamespace[]
@@ -30,6 +37,7 @@ const SHELL_HTML = `
       <a href="#/" data-role="nav-home">命名空间</a>
     </nav>
     <span class="site-tagline">Iconify 命名空间预览</span>
+    <button type="button" class="ghost-button theme-toggle" data-action="cycle-theme" aria-label="切换主题">主题：跟随系统</button>
   </header>
   <main class="site-main" data-role="view"></main>
   <footer class="site-footer">
@@ -80,6 +88,11 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   const dialogAlias = queryElement<HTMLElement>(root, '[data-role="dialog-alias"]')
   const dialogSvg = queryElement<HTMLElement>(root, '[data-role="dialog-svg"]')
   const toast = queryElement<HTMLElement>(root, '[data-role="toast"]')
+  const themeToggle = queryElement<HTMLButtonElement>(root, '[data-action="cycle-theme"]')
+  const prefersDarkQuery = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-color-scheme: dark)')
+    : null
+  let themePreference = loadSiteThemePreference(readThemeStorage())
 
   let route: SiteRoute = { view: 'home' }
   let renderedViewKey: string | null = null
@@ -90,6 +103,27 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   let namespaceKind: SiteIconKind = 'all'
   let currentIcon: SiteIcon | null = null
   let toastTimer: number | undefined
+
+  function readThemeStorage(): Storage | null {
+    try {
+      return window.localStorage
+    }
+    catch {
+      return null
+    }
+  }
+
+  function applyTheme(): void {
+    const resolved = resolveSiteTheme(themePreference, prefersDarkQuery?.matches ?? false)
+    const rootElement = document.documentElement
+    rootElement.dataset.theme = resolved
+    rootElement.style.colorScheme = resolved
+    const label = siteThemeLabel(themePreference)
+    themeToggle.textContent = label
+    themeToggle.setAttribute('aria-label', `${label}，点击切换主题`)
+    themeToggle.setAttribute('aria-pressed', String(themePreference !== 'system'))
+    themeToggle.title = '切换主题（跟随系统 / 浅色 / 深色）'
+  }
 
   function showToast(message: string): void {
     toast.textContent = message
@@ -551,6 +585,21 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     event.preventDefault()
     closeDialog()
   })
+  themeToggle.addEventListener('click', () => {
+    themePreference = nextSiteThemePreference(themePreference)
+    saveSiteThemePreference(themePreference, readThemeStorage())
+    applyTheme()
+  })
+  if (prefersDarkQuery) {
+    const handleSystemThemeChange = (): void => {
+      if (themePreference === 'system')
+        applyTheme()
+    }
+    if (typeof prefersDarkQuery.addEventListener === 'function')
+      prefersDarkQuery.addEventListener('change', handleSystemThemeChange)
+    else if (typeof prefersDarkQuery.addListener === 'function')
+      prefersDarkQuery.addListener(handleSystemThemeChange)
+  }
   window.addEventListener('hashchange', renderRoute)
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
@@ -571,6 +620,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     input.focus()
     input.select()
   })
+  applyTheme()
   renderRoute()
 
   return { data }
