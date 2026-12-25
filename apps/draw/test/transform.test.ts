@@ -1,0 +1,172 @@
+import type { SvgDocument } from '@iconsome/svg'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { getAttribute, getRootElement, parseSvg } from '@iconsome/svg'
+import { alignSelection, getSelectionBBox, transformSelection } from '../src/transform.ts'
+import { findElementByPath, getElementBBoxInRoot } from '../src/tree.ts'
+
+function bboxOf(document: SvgDocument, path: number[]) {
+  const root = getRootElement(document)
+  const element = findElementByPath(root, path)!
+  return getElementBBoxInRoot(root, element, path, document)!
+}
+
+function closeTo(actual: number, expected: number, epsilon = 1e-4): void {
+  assert.ok(Math.abs(actual - expected) <= epsilon, `expected ${expected}, got ${actual}`)
+}
+
+function closeBBox(actual: { x: number, y: number, width: number, height: number }, expected: { x: number, y: number, width: number, height: number }): void {
+  closeTo(actual.x, expected.x)
+  closeTo(actual.y, expected.y)
+  closeTo(actual.width, expected.width)
+  closeTo(actual.height, expected.height)
+}
+
+const TWO_RECTS = parseSvg('<svg viewBox="0 0 24 24"><rect id="a" x="2" y="4" width="4" height="2"/><rect id="b" x="10" y="4" width="4" height="2"/></svg>')
+
+test('computes combined selection bbox and ignores missing paths', () => {
+  assert.deepEqual(getSelectionBBox(TWO_RECTS, [
+    [0],
+    [1],
+  ]), { x: 2, y: 4, width: 12, height: 2 })
+  assert.deepEqual(getSelectionBBox(TWO_RECTS, [
+    [0],
+    [9],
+  ]), { x: 2, y: 4, width: 4, height: 2 })
+  assert.equal(getSelectionBBox(TWO_RECTS, [
+    [9],
+  ]), null)
+})
+
+test('rotates selected elements around their combined bbox center', () => {
+  const rotated = transformSelection(TWO_RECTS, [
+    [0],
+  ], { type: 'rotate', angle: 90 })!
+  closeBBox(bboxOf(rotated, [0]), { x: 3, y: 3, width: 2, height: 4 })
+  const root = getRootElement(rotated)
+  assert.match(getAttribute(findElementByPath(root, [0])!, 'transform') ?? '', /^matrix\(/)
+
+  // Rotating the multi-selection rotates both elements around the combined center (8, 5).
+  const multi = transformSelection(TWO_RECTS, [
+    [0],
+    [1],
+  ], { type: 'rotate', angle: 90 })!
+  closeBBox(bboxOf(multi, [0]), { x: 7, y: -1, width: 2, height: 4 })
+  closeBBox(bboxOf(multi, [1]), { x: 7, y: 7, width: 2, height: 4 })
+})
+
+test('flips selected elements around selection center and composes existing transforms', () => {
+  // Flip both rects horizontally around x=8: positions swap.
+  const flipped = transformSelection(TWO_RECTS, [
+    [0],
+    [1],
+  ], { type: 'flip', axis: 'horizontal' })!
+  closeBBox(bboxOf(flipped, [0]), { x: 10, y: 4, width: 4, height: 2 })
+  closeBBox(bboxOf(flipped, [1]), { x: 2, y: 4, width: 4, height: 2 })
+
+  // Vertical flip around y=5 leaves the single rect at the same bbox.
+  const vertical = transformSelection(TWO_RECTS, [
+    [0],
+  ], { type: 'flip', axis: 'vertical' })!
+  closeBBox(bboxOf(vertical, [0]), { x: 2, y: 4, width: 4, height: 2 })
+
+  const withTransform = parseSvg('<svg viewBox="0 0 24 24"><rect x="0" y="0" width="2" height="2" transform="translate(4 4)"/></svg>')
+  closeBBox(bboxOf(withTransform, [0]), { x: 4, y: 4, width: 2, height: 2 })
+  const moved = transformSelection(withTransform, [
+    [0],
+  ], { type: 'move', dx: 3, dy: -1 })!
+  closeBBox(bboxOf(moved, [0]), { x: 7, y: 3, width: 2, height: 2 })
+  const composed = getAttribute(findElementByPath(getRootElement(moved), [0])!, 'transform') ?? ''
+  assert.match(composed, /^matrix\(1 0 0 1 7 3\)$/)
+})
+
+test('scales and moves selected elements around their bbox center', () => {
+  const scaled = transformSelection(TWO_RECTS, [
+    [0],
+  ], { type: 'scale', factor: 2 })!
+  closeBBox(bboxOf(scaled, [0]), { x: 0, y: 3, width: 8, height: 4 })
+
+  const moved = transformSelection(TWO_RECTS, [
+    [0],
+    [1],
+  ], { type: 'move', dx: 1.5, dy: -2 })!
+  closeBBox(bboxOf(moved, [0]), { x: 3.5, y: 2, width: 4, height: 2 })
+  closeBBox(bboxOf(moved, [1]), { x: 11.5, y: 2, width: 4, height: 2 })
+
+  assert.equal(transformSelection(TWO_RECTS, [], { type: 'move', dx: 1, dy: 1 }), null)
+  assert.equal(transformSelection(TWO_RECTS, [
+    [0],
+  ], { type: 'scale', factor: 0 }), null)
+  assert.equal(transformSelection(TWO_RECTS, [
+    [0],
+  ], { type: 'rotate', angle: Number.NaN }), null)
+  assert.equal(transformSelection(TWO_RECTS, [
+    [9],
+  ], { type: 'move', dx: 1, dy: 1 }), null)
+})
+
+test('composes transforms through ancestor transforms in nested elements', () => {
+  const nested = parseSvg('<svg viewBox="0 0 24 24"><g transform="translate(10 0)"><rect x="0" y="0" width="2" height="2"/></g></svg>')
+  closeBBox(bboxOf(nested, [0, 0]), { x: 10, y: 0, width: 2, height: 2 })
+  const moved = transformSelection(nested, [
+    [0, 0],
+  ], { type: 'move', dx: 1, dy: 2 })!
+  closeBBox(bboxOf(moved, [0, 0]), { x: 11, y: 2, width: 2, height: 2 })
+  const transform = getAttribute(findElementByPath(getRootElement(moved), [0, 0])!, 'transform') ?? ''
+  assert.match(transform, /^matrix\(1 0 0 1 1 2\)$/)
+
+  // Selecting both group and child transforms only once.
+  const both = transformSelection(nested, [
+    [0],
+    [0, 0],
+  ], { type: 'move', dx: 1, dy: 2 })!
+  closeBBox(bboxOf(both, [0, 0]), { x: 11, y: 2, width: 2, height: 2 })
+})
+
+test('aligns selected elements to their selection bounds', () => {
+  const alignedLeft = alignSelection(TWO_RECTS, [
+    [0],
+    [1],
+  ], 'left')!
+  closeBBox(bboxOf(alignedLeft, [0]), { x: 2, y: 4, width: 4, height: 2 })
+  closeBBox(bboxOf(alignedLeft, [1]), { x: 2, y: 4, width: 4, height: 2 })
+
+  const alignedCenter = alignSelection(TWO_RECTS, [
+    [0],
+    [1],
+  ], 'center-x')!
+  closeBBox(bboxOf(alignedCenter, [0]), { x: 6, y: 4, width: 4, height: 2 })
+  closeBBox(bboxOf(alignedCenter, [1]), { x: 6, y: 4, width: 4, height: 2 })
+
+  const alignedRight = alignSelection(TWO_RECTS, [
+    [0],
+    [1],
+  ], 'right')!
+  closeBBox(bboxOf(alignedRight, [0]), { x: 10, y: 4, width: 4, height: 2 })
+  closeBBox(bboxOf(alignedRight, [1]), { x: 10, y: 4, width: 4, height: 2 })
+
+  const tall = parseSvg('<svg viewBox="0 0 24 24"><rect x="2" y="4" width="4" height="2"/><rect x="10" y="10" width="4" height="6"/></svg>')
+  const alignedTop = alignSelection(tall, [
+    [0],
+    [1],
+  ], 'top')!
+  closeBBox(bboxOf(alignedTop, [0]), { x: 2, y: 4, width: 4, height: 2 })
+  closeBBox(bboxOf(alignedTop, [1]), { x: 10, y: 4, width: 4, height: 6 })
+  const alignedBottom = alignSelection(tall, [
+    [0],
+    [1],
+  ], 'bottom')!
+  closeBBox(bboxOf(alignedBottom, [0]), { x: 2, y: 14, width: 4, height: 2 })
+  closeBBox(bboxOf(alignedBottom, [1]), { x: 10, y: 10, width: 4, height: 6 })
+  const alignedMiddle = alignSelection(tall, [
+    [0],
+    [1],
+  ], 'middle')!
+  closeBBox(bboxOf(alignedMiddle, [0]), { x: 2, y: 9, width: 4, height: 2 })
+  closeBBox(bboxOf(alignedMiddle, [1]), { x: 10, y: 7, width: 4, height: 6 })
+
+  assert.equal(alignSelection(TWO_RECTS, [], 'left'), null)
+  assert.equal(alignSelection(TWO_RECTS, [
+    [9],
+  ], 'left'), null)
+})

@@ -3,8 +3,8 @@ import { SVG_PACKAGE_NAME } from '@iconsome/svg'
 export const DRAW_APP_NAME = '@iconsome/draw' as const
 export const DRAW_DEPENDS_ON = [SVG_PACKAGE_NAME] as const
 
-export { buildSvgExport, buildSvgExportContent } from './export.ts'
-export type { SvgExport } from './export.ts'
+export { applySvgExportOptions, buildSvgExport, buildSvgExportContent, computeContentBBox, EXPORT_SIZE_PRESETS } from './export.ts'
+export type { ExportSizePreset, SvgExport, SvgExportOptions } from './export.ts'
 
 export {
   canRedo,
@@ -31,6 +31,9 @@ export type { PathAnchorKind, PathAnchorNode, PathControlHandle, PathControlKind
 
 export { EDITABLE_PROPERTIES, getCommonPropertyValue, isValidColorValue, validatePropertyValue } from './properties.ts'
 export type { CommonPropertyValue, PropertyDefinition, PropertyValidation, SelectOption } from './properties.ts'
+export { alignSelection, getSelectionBBox, transformSelection } from './transform.ts'
+export type { DrawAlignMode, DrawTransformOperation } from './transform.ts'
+
 export {
   elementPathId,
   findElementByPath,
@@ -41,7 +44,6 @@ export {
   updateElementsAttributes,
 } from './tree.ts'
 export type { ElementPath } from './tree.ts'
-
 export {
   clampZoom,
   createViewState,
@@ -58,6 +60,7 @@ export {
   zoomViewAt,
 } from './view.ts'
 export type { ViewSize, ViewState } from './view.ts'
+
 export {
   BLANK_VIEW_BOX,
   createBlankIconDocument,
