@@ -3,9 +3,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   buildSiteData,
+  filterSiteNamespaces,
   findNamespace,
   findSiteIcon,
+  listSiteCategories,
+  listSiteTags,
   searchSiteIcons,
+  tokenizeSiteSearch,
 } from '../src/site-data.ts'
 
 const EXAMPLE_NAMESPACE: PreviewNamespace = {
@@ -175,4 +179,92 @@ test('searches icons and aliases globally and per namespace', () => {
     [],
   )
   assert.deepEqual(searchSiteIcons(data, 'nothing-matches'), [])
+})
+
+test('exposes namespace metadata and filter lists', () => {
+  const data = createData()
+  const example = findNamespace(data, 'example')!
+  assert.equal(example.category, 'General')
+  assert.deepEqual(example.tags, ['demo', 'sample'])
+  assert.deepEqual(example.authors, ['iconsome'])
+  const other = findNamespace(data, 'other')!
+  assert.equal(other.category, 'Interface')
+  assert.deepEqual(other.tags, [])
+  assert.deepEqual(other.authors, ['Alice', 'Bob'])
+  assert.deepEqual(listSiteCategories(data), ['General', 'Interface'])
+  assert.deepEqual(listSiteTags(data), ['demo', 'sample'])
+})
+
+test('tokenizes queries with quoted phrases and exclusions', () => {
+  assert.deepEqual(tokenizeSiteSearch('  arrow -tick "right arrow"  '), [
+    { value: 'arrow', exclude: false, phrase: false },
+    { value: 'tick', exclude: true, phrase: false },
+    { value: 'right arrow', exclude: false, phrase: true },
+  ])
+  assert.deepEqual(tokenizeSiteSearch(''), [])
+  assert.deepEqual(tokenizeSiteSearch('-'), [])
+})
+
+test('searches namespace metadata and supports category/tag/kind filters', () => {
+  const data = createData()
+  // category, tags and authors are searchable
+  assert.deepEqual(
+    searchSiteIcons(data, 'General').map(icon => icon.reference),
+    ['example:arrow-right', 'example:check', 'example:tick'],
+  )
+  assert.deepEqual(
+    searchSiteIcons(data, 'sample').map(icon => icon.reference),
+    ['example:arrow-right', 'example:check', 'example:tick'],
+  )
+  assert.deepEqual(
+    searchSiteIcons(data, 'Alice').map(icon => icon.reference),
+    ['other:dot', 'other:point'],
+  )
+  // exclusion and quoted phrase
+  assert.deepEqual(
+    searchSiteIcons(data, 'example -tick').map(icon => icon.reference),
+    ['example:arrow-right', 'example:check'],
+  )
+  assert.deepEqual(
+    searchSiteIcons(data, '"arrow-right"').map(icon => icon.reference),
+    ['example:arrow-right'],
+  )
+  assert.deepEqual(
+    searchSiteIcons(data, '"alice bob"').map(icon => icon.reference),
+    ['other:dot', 'other:point'],
+  )
+  // category/tag filters
+  assert.deepEqual(
+    searchSiteIcons(data, '', { category: 'interface' }).map(icon => icon.reference),
+    ['other:dot', 'other:point'],
+  )
+  assert.deepEqual(
+    searchSiteIcons(data, '', { tag: 'DEMO' }).map(icon => icon.reference),
+    ['example:arrow-right', 'example:check', 'example:tick'],
+  )
+  assert.deepEqual(searchSiteIcons(data, '', { category: 'General', tag: 'missing' }), [])
+  // kind filters
+  assert.deepEqual(
+    searchSiteIcons(data, '', { kind: 'icons' }).map(icon => icon.reference),
+    ['example:arrow-right', 'example:check', 'other:dot'],
+  )
+  assert.deepEqual(
+    searchSiteIcons(data, '', { kind: 'aliases' }).map(icon => icon.reference),
+    ['example:tick', 'other:point'],
+  )
+  assert.deepEqual(
+    searchSiteIcons(data, 'point', { namespace: 'other', kind: 'aliases' }).map(icon => icon.reference),
+    ['other:point'],
+  )
+})
+
+test('filters namespaces by query, category and tag', () => {
+  const data = createData()
+  assert.deepEqual(filterSiteNamespaces(data).map(ns => ns.prefix), ['example', 'other'])
+  assert.deepEqual(filterSiteNamespaces(data, { category: 'general' }).map(ns => ns.prefix), ['example'])
+  assert.deepEqual(filterSiteNamespaces(data, { tag: 'demo' }).map(ns => ns.prefix), ['example'])
+  assert.deepEqual(filterSiteNamespaces(data, { query: 'bob' }).map(ns => ns.prefix), ['other'])
+  assert.deepEqual(filterSiteNamespaces(data, { query: 'other -alice' }), [])
+  assert.deepEqual(filterSiteNamespaces(data, { query: 'interface', tag: 'demo' }), [])
+  assert.deepEqual(filterSiteNamespaces(data, { query: '"other"' }).map(ns => ns.prefix), ['other'])
 })
