@@ -43,7 +43,7 @@ Iconify 命名空间（icon set / `prefix`）的 schema、校验、构建、导�
 
 `IconNormalizeError` 带 `code`（`empty` / `invalid-svg` / `invalid-root` / `missing-viewbox` / `invalid-viewbox` / `empty-body`）与可读中文消息，适用于 CLI / CI 直接定位问题。
 
-## 贡献工具（`iconify init` / `iconify add`）
+## 贡献工具（`iconify init` / `add` / `alias` / `remove` / `list`）
 
 在仓库内快速创建命名空间与添加图标（独立命令行，不依赖 UI；实现位于 `src/contribute.ts` 与 `src/cli.ts`）：
 
@@ -59,13 +59,27 @@ node packages/iconify/src/cli.ts add acme circle path/to/circle.svg
 
 # 覆盖同名图标（保留 iconify.json 中已有的图标元数据，如 hidden/rotate）
 node packages/iconify/src/cli.ts add acme circle path/to/new.svg --force
+
+# 添加/更新别名（可带变换/尺寸/hidden 选项）
+node packages/iconify/src/cli.ts alias acme tick circle --rotate 1 --h-flip --hidden
+
+# 移除别名或图标；图标被别名引用时需 --force（级联移除别名），不能移除最后一个图标
+node packages/iconify/src/cli.ts remove acme tick
+node packages/iconify/src/cli.ts remove acme circle --force
+
+# 列出命名空间概览；指定 prefix 时列出图标与别名（--json 机器可读）
+node packages/iconify/src/cli.ts list
+node packages/iconify/src/cli.ts list acme
 ```
 
 - `init <prefix>`：选项 `--sets <dir>`（默认 `sets`）、`--name`、`--author`、`--license`、`--category`、`--tag`（可重复）、`--palette`、`-h/--help`。创建 `iconify.json`（`width`/`height` 默认 24、空 `icons`）与 `icons/` 目录；目标命名空间已存在时报 `namespace-exists` 且不覆盖。创建后需至少添加一个图标再通过 `validate`（空 `icons` 会被校验拒绝）。
 - `add <prefix> <icon-name> <svg-file>`：选项 `--sets <dir>`（默认 `sets`）、`--force`、`-h/--help`。读取 SVG → `normalizeIconSvg` 规范化 → 写入规范源文件 `icons/<name>.svg` → 调用 `buildNamespace` 同步 `iconify.json`（`body`、图标尺寸覆盖、`info.total`、`info.version`）；若构建失败会回滚源文件并报错，不留下半成品。
-- 退出码：`0` 成功；`1` 失败（prefix/图标名非法、命名空间/清单/源文件缺失或无效、图标/别名冲突、构建失败等）；`2` 参数错误。
-- 错误类型：`IconifyContributeError`（`code`：`invalid-prefix`、`namespace-exists`、`namespace-not-found`、`missing-manifest`、`invalid-manifest`、`invalid-icon-name`、`icon-exists`、`alias-conflict`、`source-not-found`、`invalid-source`、`build-failed`）。
-- 程序 API：`createNamespaceScaffold(options)`、`addIconToNamespace(options)`；类型 `NamespaceScaffoldOptions`、`NamespaceScaffoldResult`、`AddIconOptions`、`AddIconResult`、`IconifyContributeErrorCode`。
+- `alias <prefix> <alias-name> <parent>`：选项 `--sets <dir>`、`--rotate <0-3>`、`--h-flip`、`--v-flip`、`--hidden`、`--width <n>`、`--height <n>`、`-h/--help`；添加或更新 `iconify.json` 的 `aliases`，通过构建同步 `info.total`/`info.version`，构建失败时回滚 manifest。
+- `remove <prefix> <name>`：选项 `--sets <dir>`、`--force`、`-h/--help`；移除别名或图标（同时删除 `icons/<name>.svg`），图标被其它别名引用时需 `--force` 一并移除依赖别名；不允许移除最后一个图标；构建失败时回滚源文件与 manifest。
+- `list [prefix]`：选项 `--sets <dir>`、`--json`、`-h/--help`；输出命名空间概览（prefix/name/icons/aliases/version），指定 `prefix` 时列出该命名空间的图标与别名。
+- 退出码：`0` 成功；`1` 失败（prefix/图标名非法、命名空间/清单/源文件缺失或无效、图标/别名冲突、非法 aliases 选项、依赖别名、最后一个图标、构建失败等）；`2` 参数错误。
+- 错误类型：`IconifyContributeError`（`code`：`invalid-prefix`、`sets-not-found`、`namespace-exists`、`namespace-not-found`、`missing-manifest`、`invalid-manifest`、`invalid-icon-name`、`invalid-alias`、`icon-exists`、`icon-conflict`、`alias-conflict`、`parent-not-found`、`alias-dependency`、`last-icon`、`entry-not-found`、`source-not-found`、`invalid-source`、`build-failed`）。
+- 程序 API：`createNamespaceScaffold(options)`、`addIconToNamespace(options)`、`upsertIconAlias(options)`、`removeFromNamespace(options)`、`listNamespaces(options)`；类型 `NamespaceScaffoldOptions`、`NamespaceScaffoldResult`、`AddIconOptions`、`AddIconResult`、`IconAliasOptions`、`IconAliasResult`、`RemoveFromNamespaceOptions`、`RemoveFromNamespaceResult`、`ListNamespacesOptions`、`NamespaceListing`、`NamespaceListingAlias`、`IconifyContributeErrorCode`。
 
 ## 校验（`iconify validate`）
 

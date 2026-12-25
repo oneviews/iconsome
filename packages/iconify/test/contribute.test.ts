@@ -1,6 +1,6 @@
 import type { IconifyJSON } from '../src/index.ts'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -8,7 +8,10 @@ import {
   addIconToNamespace,
   createNamespaceScaffold,
   IconifyContributeError,
+  listNamespaces,
   normalizeIconSvg,
+  removeFromNamespace,
+  upsertIconAlias,
   validateNamespaceDirectory,
 } from '../src/index.ts'
 
@@ -318,6 +321,324 @@ test('addIconToNamespace handles malformed manifests and missing manifests', () 
         setsRoot,
       }),
       (error: unknown) => error instanceof IconifyContributeError && error.code === 'missing-manifest',
+    )
+  })
+})
+
+test('upsertIconAlias adds, updates and validates aliases with options', () => {
+  withTempRoot((root) => {
+    const setsRoot = join(root, 'sets')
+    const scaffold = createNamespaceScaffold({ prefix: 'acme', setsRoot })
+    addIconToNamespace({
+      prefix: 'acme',
+      iconName: 'circle',
+      svgPath: writeSvg(root, 'circle.svg', CIRCLE_SVG),
+      setsRoot,
+    })
+    addIconToNamespace({
+      prefix: 'acme',
+      iconName: 'wide',
+      svgPath: writeSvg(root, 'wide.svg', WIDE_SVG),
+      setsRoot,
+    })
+
+    const added = upsertIconAlias({
+      prefix: 'acme',
+      setsRoot,
+      aliasName: 'tick',
+      parent: 'circle',
+      rotate: 1,
+      hFlip: true,
+      vFlip: true,
+      hidden: true,
+      width: 20,
+      height: 20,
+    })
+    assert.equal(added.updated, false)
+    assert.equal(added.parent, 'circle')
+    assert.deepEqual(added.manifest.aliases?.tick, {
+      parent: 'circle',
+      rotate: 1,
+      hFlip: true,
+      vFlip: true,
+      hidden: true,
+      width: 20,
+      height: 20,
+    })
+    assert.equal(added.manifest.info?.total, 3)
+    assert.deepEqual(validateNamespaceDirectory(scaffold.directory).issues, [])
+
+    const updated = upsertIconAlias({
+      prefix: 'acme',
+      setsRoot,
+      aliasName: 'tick',
+      parent: 'wide',
+    })
+    assert.equal(updated.updated, true)
+    assert.deepEqual(updated.manifest.aliases?.tick, { parent: 'wide' })
+    assert.equal(updated.manifest.info?.total, 3)
+    assert.equal(updated.manifest.info?.version, added.manifest.info?.version)
+    assert.deepEqual(validateNamespaceDirectory(scaffold.directory).issues, [])
+
+    assert.throws(
+      () => upsertIconAlias({
+        prefix: 'acme',
+        setsRoot,
+        aliasName: 'circle',
+        parent: 'wide',
+      }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'icon-conflict',
+    )
+    assert.throws(
+      () => upsertIconAlias({
+        prefix: 'acme',
+        setsRoot,
+        aliasName: 'ghost',
+        parent: 'missing',
+      }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'parent-not-found',
+    )
+    assert.throws(
+      () => upsertIconAlias({
+        prefix: 'acme',
+        setsRoot,
+        aliasName: 'self',
+        parent: 'self',
+      }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'invalid-alias',
+    )
+    assert.throws(
+      () => upsertIconAlias({
+        prefix: 'acme',
+        setsRoot,
+        aliasName: 'Bad_Alias',
+        parent: 'wide',
+      }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'invalid-icon-name',
+    )
+    assert.throws(
+      () => upsertIconAlias({
+        prefix: 'acme',
+        setsRoot,
+        aliasName: 'rot',
+        parent: 'wide',
+        rotate: 4,
+      }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'invalid-alias',
+    )
+    assert.throws(
+      () => upsertIconAlias({
+        prefix: 'acme',
+        setsRoot,
+        aliasName: 'sized',
+        parent: 'wide',
+        width: 0,
+      }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'invalid-alias',
+    )
+    assert.throws(
+      () => upsertIconAlias({
+        prefix: 'missing',
+        setsRoot,
+        aliasName: 'tick',
+        parent: 'circle',
+      }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'namespace-not-found',
+    )
+  })
+})
+
+test('upsertIconAlias rolls back the manifest when the build fails', () => {
+  withTempRoot((root) => {
+    const setsRoot = join(root, 'sets')
+    const scaffold = createNamespaceScaffold({ prefix: 'acme', setsRoot })
+    addIconToNamespace({
+      prefix: 'acme',
+      iconName: 'circle',
+      svgPath: writeSvg(root, 'circle.svg', CIRCLE_SVG),
+      setsRoot,
+    })
+    const manifest = JSON.parse(readFileSync(scaffold.manifestPath, 'utf8')) as IconifyJSON
+    manifest.aliases = {
+      broken: { parent: 'missing' },
+    }
+    writeFileSync(scaffold.manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+    const before = readFileSync(scaffold.manifestPath, 'utf8')
+
+    assert.throws(
+      () => upsertIconAlias({
+        prefix: 'acme',
+        setsRoot,
+        aliasName: 'tick',
+        parent: 'circle',
+      }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'build-failed',
+    )
+    assert.equal(readFileSync(scaffold.manifestPath, 'utf8'), before)
+  })
+})
+
+test('removeFromNamespace removes aliases, icons and dependent aliases safely', () => {
+  withTempRoot((root) => {
+    const setsRoot = join(root, 'sets')
+    const scaffold = createNamespaceScaffold({ prefix: 'acme', setsRoot })
+    const circle = addIconToNamespace({
+      prefix: 'acme',
+      iconName: 'circle',
+      svgPath: writeSvg(root, 'circle.svg', CIRCLE_SVG),
+      setsRoot,
+    })
+    addIconToNamespace({
+      prefix: 'acme',
+      iconName: 'wide',
+      svgPath: writeSvg(root, 'wide.svg', WIDE_SVG),
+      setsRoot,
+    })
+    upsertIconAlias({
+      prefix: 'acme',
+      setsRoot,
+      aliasName: 'tick',
+      parent: 'circle',
+    })
+    upsertIconAlias({
+      prefix: 'acme',
+      setsRoot,
+      aliasName: 'dot',
+      parent: 'circle',
+    })
+
+    const removedAlias = removeFromNamespace({ prefix: 'acme', setsRoot, name: 'tick' })
+    assert.equal(removedAlias.kind, 'alias')
+    assert.deepEqual(Object.keys(removedAlias.manifest.aliases ?? {}), ['dot'])
+    assert.equal(removedAlias.manifest.info?.total, 3)
+    assert.deepEqual(validateNamespaceDirectory(scaffold.directory).issues, [])
+
+    assert.throws(
+      () => removeFromNamespace({ prefix: 'acme', setsRoot, name: 'circle' }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'alias-dependency',
+    )
+    assert.ok(existsSync(circle.sourcePath))
+
+    const removedIcon = removeFromNamespace({
+      prefix: 'acme',
+      setsRoot,
+      name: 'circle',
+      force: true,
+    })
+    assert.equal(removedIcon.kind, 'icon')
+    assert.deepEqual(removedIcon.removedAliases, ['dot'])
+    assert.equal(existsSync(circle.sourcePath), false)
+    assert.deepEqual(Object.keys(removedIcon.manifest.icons ?? {}), ['wide'])
+    assert.equal(removedIcon.manifest.aliases, undefined)
+    assert.equal(removedIcon.manifest.info?.total, 1)
+    assert.deepEqual(validateNamespaceDirectory(scaffold.directory).issues, [])
+
+    assert.throws(
+      () => removeFromNamespace({ prefix: 'acme', setsRoot, name: 'wide' }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'last-icon',
+    )
+    assert.ok(existsSync(join(scaffold.iconsDirectory, 'wide.svg')))
+    assert.throws(
+      () => removeFromNamespace({ prefix: 'acme', setsRoot, name: 'ghost' }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'entry-not-found',
+    )
+    assert.throws(
+      () => removeFromNamespace({ prefix: 'missing', setsRoot, name: 'wide' }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'namespace-not-found',
+    )
+  })
+})
+
+test('removeFromNamespace rolls back source and manifest when the build fails', () => {
+  withTempRoot((root) => {
+    const setsRoot = join(root, 'sets')
+    const scaffold = createNamespaceScaffold({ prefix: 'acme', setsRoot })
+    const circle = addIconToNamespace({
+      prefix: 'acme',
+      iconName: 'circle',
+      svgPath: writeSvg(root, 'circle.svg', CIRCLE_SVG),
+      setsRoot,
+    })
+    addIconToNamespace({
+      prefix: 'acme',
+      iconName: 'wide',
+      svgPath: writeSvg(root, 'wide.svg', WIDE_SVG),
+      setsRoot,
+    })
+    // Add an invalid orphan source so the next build fails.
+    writeFileSync(join(scaffold.iconsDirectory, 'broken.svg'), '<svg xmlns="http://www.w3.org/2000/svg"></svg>')
+    const beforeManifest = readFileSync(scaffold.manifestPath, 'utf8')
+    const beforeSource = readFileSync(circle.sourcePath, 'utf8')
+
+    assert.throws(
+      () => removeFromNamespace({ prefix: 'acme', setsRoot, name: 'circle' }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'build-failed',
+    )
+    assert.equal(readFileSync(scaffold.manifestPath, 'utf8'), beforeManifest)
+    assert.ok(existsSync(circle.sourcePath))
+    assert.equal(readFileSync(circle.sourcePath, 'utf8'), beforeSource)
+  })
+})
+
+test('listNamespaces summarizes namespaces and optional entries', () => {
+  withTempRoot((root) => {
+    const setsRoot = join(root, 'sets')
+    assert.throws(
+      () => listNamespaces({ setsRoot }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'sets-not-found',
+    )
+    mkdirSync(setsRoot, { recursive: true })
+    mkdirSync(join(setsRoot, 'ignored'), { recursive: true })
+    assert.deepEqual(listNamespaces({ setsRoot }), [])
+
+    const scaffold = createNamespaceScaffold({ prefix: 'acme', name: 'Acme Icons', setsRoot })
+    addIconToNamespace({
+      prefix: 'acme',
+      iconName: 'circle',
+      svgPath: writeSvg(root, 'circle.svg', CIRCLE_SVG),
+      setsRoot,
+    })
+    upsertIconAlias({
+      prefix: 'acme',
+      setsRoot,
+      aliasName: 'tick',
+      parent: 'circle',
+    })
+    const manifest = JSON.parse(readFileSync(scaffold.manifestPath, 'utf8')) as IconifyJSON
+
+    const all = listNamespaces({ setsRoot })
+    assert.equal(all.length, 1)
+    assert.deepEqual(all[0], {
+      prefix: 'acme',
+      directory: scaffold.directory,
+      name: 'Acme Icons',
+      version: manifest.info?.version ?? null,
+      width: 24,
+      height: 24,
+      icons: ['circle'],
+      aliases: [
+        { name: 'tick', parent: 'circle' },
+      ],
+      iconCount: 1,
+      aliasCount: 1,
+      total: 2,
+    })
+
+    const single = listNamespaces({ setsRoot, prefix: 'acme' })
+    assert.equal(single.length, 1)
+    assert.equal(single[0]?.prefix, 'acme')
+    assert.throws(
+      () => listNamespaces({ setsRoot, prefix: 'missing' }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'namespace-not-found',
+    )
+    assert.throws(
+      () => listNamespaces({ setsRoot, prefix: 'Bad_Prefix' }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'invalid-prefix',
+    )
+    writeFileSync(scaffold.manifestPath, '{broken')
+    assert.throws(
+      () => listNamespaces({ setsRoot, prefix: 'acme' }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'invalid-manifest',
     )
   })
 })

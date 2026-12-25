@@ -20,13 +20,23 @@ export {
   addIconToNamespace,
   createNamespaceScaffold,
   IconifyContributeError,
+  listNamespaces,
+  removeFromNamespace,
+  upsertIconAlias,
 } from './contribute.ts'
 export type {
   AddIconOptions,
   AddIconResult,
+  IconAliasOptions,
+  IconAliasResult,
   IconifyContributeErrorCode,
+  ListNamespacesOptions,
+  NamespaceListing,
+  NamespaceListingAlias,
   NamespaceScaffoldOptions,
   NamespaceScaffoldResult,
+  RemoveFromNamespaceOptions,
+  RemoveFromNamespaceResult,
 } from './contribute.ts'
 export { EXAMPLE_ICONIFY_JSON } from './example.ts'
 export { ICONIFY_DEPENDS_ON, ICONIFY_PACKAGE_NAME } from './meta.ts'

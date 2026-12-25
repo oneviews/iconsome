@@ -1,5 +1,5 @@
 import type { IconifyJSON } from './schema.ts'
-import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { buildNamespace, IconifyBuildError } from './build.ts'
 import { IconNormalizeError, normalizedIconToSvg, normalizeIconSvg } from './normalize.ts'
@@ -7,13 +7,20 @@ import { ICONIFY_JSON_FILENAME, ICONS_DIRECTORY_NAME, validateIconName, validate
 
 export type IconifyContributeErrorCode
   = | 'invalid-prefix'
+    | 'sets-not-found'
     | 'namespace-exists'
     | 'namespace-not-found'
     | 'missing-manifest'
     | 'invalid-manifest'
     | 'invalid-icon-name'
+    | 'invalid-alias'
     | 'icon-exists'
+    | 'icon-conflict'
     | 'alias-conflict'
+    | 'parent-not-found'
+    | 'alias-dependency'
+    | 'last-icon'
+    | 'entry-not-found'
     | 'source-not-found'
     | 'invalid-source'
     | 'build-failed'
@@ -28,6 +35,75 @@ export class IconifyContributeError extends Error {
     this.code = code
     this.path = path
   }
+}
+
+export interface IconAliasOptions {
+  prefix: string
+  setsRoot: string
+  aliasName: string
+  /** Target icon name in the same namespace. */
+  parent: string
+  /** Rotation as quarter turns (0-3). */
+  rotate?: number
+  hFlip?: boolean
+  vFlip?: boolean
+  hidden?: boolean
+  width?: number
+  height?: number
+}
+
+export interface IconAliasResult {
+  prefix: string
+  aliasName: string
+  parent: string
+  directory: string
+  manifestPath: string
+  manifest: IconifyJSON
+  updated: boolean
+}
+
+export interface RemoveFromNamespaceOptions {
+  prefix: string
+  setsRoot: string
+  /** Icon or alias name to remove. */
+  name: string
+  /** Also remove aliases that reference a removed icon. */
+  force?: boolean
+}
+
+export interface RemoveFromNamespaceResult {
+  prefix: string
+  name: string
+  kind: 'icon' | 'alias'
+  directory: string
+  manifestPath: string
+  removedAliases: string[]
+  manifest: IconifyJSON
+}
+
+export interface ListNamespacesOptions {
+  setsRoot: string
+  /** Restrict to one namespace prefix. */
+  prefix?: string
+}
+
+export interface NamespaceListingAlias {
+  name: string
+  parent: string
+}
+
+export interface NamespaceListing {
+  prefix: string
+  directory: string
+  name: string
+  version: string | null
+  width: number
+  height: number
+  icons: string[]
+  aliases: NamespaceListingAlias[]
+  iconCount: number
+  aliasCount: number
+  total: number
 }
 
 export interface NamespaceScaffoldOptions {
@@ -228,6 +304,300 @@ export function addIconToNamespace(options: AddIconOptions): AddIconResult {
       throw new IconifyContributeError('build-failed', `构建失败：${error.message}`, error.path)
     throw new IconifyContributeError('build-failed', `构建失败：${errorMessage(error)}`, directory)
   }
+}
+
+/**
+ * Adds or updates an alias in a namespace manifest and rebuilds it through the canonical
+ * build pipeline. Restores the previous manifest when the build fails.
+ */
+export function upsertIconAlias(options: IconAliasOptions): IconAliasResult {
+  const prefixErrors = validatePrefixName(options.prefix)
+  if (prefixErrors.length > 0)
+    throw new IconifyContributeError('invalid-prefix', `prefix "${options.prefix}" 不合法：${prefixErrors[0]}`, options.prefix)
+  const aliasErrors = validateIconName(options.aliasName)
+  if (aliasErrors.length > 0)
+    throw new IconifyContributeError('invalid-icon-name', `别名 "${options.aliasName}" 不合法：${aliasErrors[0]}`, options.aliasName)
+  const parentErrors = validateIconName(options.parent)
+  if (parentErrors.length > 0)
+    throw new IconifyContributeError('invalid-icon-name', `parent "${options.parent}" 不合法：${parentErrors[0]}`, options.parent)
+  if (options.aliasName === options.parent)
+    throw new IconifyContributeError('invalid-alias', `别名 "${options.aliasName}" 不能指向自身`, options.aliasName)
+
+  const alias = buildAliasEntry(options)
+  const { directory, manifestPath } = resolveNamespaceManifest(options.prefix, options.setsRoot)
+  const originalManifest = readFileSync(manifestPath, 'utf8')
+  const manifestData = readManifest(manifestPath)
+  const icons = isRecord(manifestData.icons)
+    ? manifestData.icons
+    : {}
+  if (Object.hasOwn(icons, options.aliasName))
+    throw new IconifyContributeError('icon-conflict', `名称 "${options.aliasName}" 已被图标（icon）占用`, manifestPath)
+  if (!Object.hasOwn(icons, options.parent))
+    throw new IconifyContributeError('parent-not-found', `别名 "${options.aliasName}" 的 parent "${options.parent}" 不存在于 icons 中`, manifestPath)
+
+  const aliases = isRecord(manifestData.aliases)
+    ? { ...manifestData.aliases }
+    : {}
+  const updated = Object.hasOwn(aliases, options.aliasName)
+  aliases[options.aliasName] = alias
+  manifestData.aliases = aliases
+
+  writeFileSync(manifestPath, `${JSON.stringify(manifestData, null, 2)}\n`)
+  const manifest = buildAndPersistManifest(directory, manifestPath, () => {
+    writeFileSync(manifestPath, originalManifest)
+  })
+  return {
+    prefix: options.prefix,
+    aliasName: options.aliasName,
+    parent: options.parent,
+    directory,
+    manifestPath,
+    manifest,
+    updated,
+  }
+}
+
+/**
+ * Removes an icon or alias from a namespace. Removing an icon also removes its source SVG and,
+ * with `force`, any aliases referencing it; the last icon cannot be removed.
+ */
+export function removeFromNamespace(options: RemoveFromNamespaceOptions): RemoveFromNamespaceResult {
+  const prefixErrors = validatePrefixName(options.prefix)
+  if (prefixErrors.length > 0)
+    throw new IconifyContributeError('invalid-prefix', `prefix "${options.prefix}" 不合法：${prefixErrors[0]}`, options.prefix)
+  const nameErrors = validateIconName(options.name)
+  if (nameErrors.length > 0)
+    throw new IconifyContributeError('invalid-icon-name', `名称 "${options.name}" 不合法：${nameErrors[0]}`, options.name)
+
+  const { directory, manifestPath } = resolveNamespaceManifest(options.prefix, options.setsRoot)
+  const originalManifest = readFileSync(manifestPath, 'utf8')
+  const manifestData = readManifest(manifestPath)
+  const icons = isRecord(manifestData.icons)
+    ? { ...manifestData.icons }
+    : {}
+  const aliases = isRecord(manifestData.aliases)
+    ? { ...manifestData.aliases }
+    : {}
+
+  if (Object.hasOwn(aliases, options.name)) {
+    delete aliases[options.name]
+    if (Object.keys(aliases).length > 0)
+      manifestData.aliases = aliases
+    else
+      delete manifestData.aliases
+    writeFileSync(manifestPath, `${JSON.stringify(manifestData, null, 2)}\n`)
+    const manifest = buildAndPersistManifest(directory, manifestPath, () => {
+      writeFileSync(manifestPath, originalManifest)
+    })
+    return {
+      prefix: options.prefix,
+      name: options.name,
+      kind: 'alias',
+      directory,
+      manifestPath,
+      removedAliases: [],
+      manifest,
+    }
+  }
+
+  if (!Object.hasOwn(icons, options.name))
+    throw new IconifyContributeError('entry-not-found', `命名空间 "${options.prefix}" 中不存在图标或别名 "${options.name}"`, manifestPath)
+
+  if (Object.keys(icons).length === 1)
+    throw new IconifyContributeError('last-icon', `不能移除命名空间 "${options.prefix}" 的最后一个图标 "${options.name}"`, manifestPath)
+
+  const dependents = Object.keys(aliases)
+    .filter(aliasName => isRecord(aliases[aliasName]) && aliases[aliasName].parent === options.name)
+    .sort()
+  if (dependents.length > 0 && !options.force) {
+    throw new IconifyContributeError(
+      'alias-dependency',
+      `图标 "${options.name}" 被别名 ${dependents.map(name => `"${name}"`).join(', ')} 引用；使用 --force 一并移除这些别名`,
+      manifestPath,
+    )
+  }
+
+  const sourcePath = join(directory, ICONS_DIRECTORY_NAME, `${options.name}.svg`)
+  const previousSource = existsSync(sourcePath)
+    ? readFileSync(sourcePath, 'utf8')
+    : null
+  delete icons[options.name]
+  manifestData.icons = icons
+  for (const aliasName of dependents)
+    delete aliases[aliasName]
+  if (Object.keys(aliases).length > 0)
+    manifestData.aliases = aliases
+  else
+    delete manifestData.aliases
+
+  writeFileSync(manifestPath, `${JSON.stringify(manifestData, null, 2)}\n`)
+  if (existsSync(sourcePath)) {
+    try {
+      unlinkSync(sourcePath)
+    }
+    catch {
+      writeFileSync(manifestPath, originalManifest)
+      throw new IconifyContributeError('build-failed', `无法删除源文件：${sourcePath}`, sourcePath)
+    }
+  }
+
+  const manifest = buildAndPersistManifest(directory, manifestPath, () => {
+    writeFileSync(manifestPath, originalManifest)
+    if (previousSource !== null) {
+      try {
+        writeFileSync(sourcePath, previousSource)
+      }
+      catch {
+        // Best effort rollback.
+      }
+    }
+  })
+  return {
+    prefix: options.prefix,
+    name: options.name,
+    kind: 'icon',
+    directory,
+    manifestPath,
+    removedAliases: dependents,
+    manifest,
+  }
+}
+
+/** Lists namespace summaries (and icon/alias entries) from a sets root. */
+export function listNamespaces(options: ListNamespacesOptions): NamespaceListing[] {
+  const setsRoot = resolve(options.setsRoot)
+  if (!existsSync(setsRoot) || !statSync(setsRoot).isDirectory())
+    throw new IconifyContributeError('sets-not-found', `sets 目录不存在：${setsRoot}`, setsRoot)
+
+  if (options.prefix !== undefined) {
+    const prefixErrors = validatePrefixName(options.prefix)
+    if (prefixErrors.length > 0)
+      throw new IconifyContributeError('invalid-prefix', `prefix "${options.prefix}" 不合法：${prefixErrors[0]}`, options.prefix)
+    const directory = join(setsRoot, options.prefix)
+    if (!existsSync(directory) || !statSync(directory).isDirectory())
+      throw new IconifyContributeError('namespace-not-found', `命名空间不存在：${options.prefix}（${directory}）`, directory)
+    const manifestPath = join(directory, ICONIFY_JSON_FILENAME)
+    if (!existsSync(manifestPath) || !statSync(manifestPath).isFile())
+      throw new IconifyContributeError('missing-manifest', `缺少 ${ICONIFY_JSON_FILENAME}`, manifestPath)
+    return [
+      readNamespaceListing(options.prefix, directory, manifestPath),
+    ]
+  }
+
+  const listings: NamespaceListing[] = []
+  const entries = readdirSync(setsRoot, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== 'node_modules')
+    .sort((a, b) => compareStrings(a.name, b.name))
+  for (const entry of entries) {
+    const directory = join(setsRoot, entry.name)
+    const manifestPath = join(directory, ICONIFY_JSON_FILENAME)
+    if (!existsSync(manifestPath) || !statSync(manifestPath).isFile())
+      continue
+    listings.push(readNamespaceListing(entry.name, directory, manifestPath))
+  }
+  return listings
+}
+
+function readNamespaceListing(prefix: string, directory: string, manifestPath: string): NamespaceListing {
+  const manifestData = readManifest(manifestPath)
+  const info = isRecord(manifestData.info)
+    ? manifestData.info
+    : undefined
+  const name = typeof info?.name === 'string' && info.name.trim() !== ''
+    ? info.name
+    : prefix
+  const version = typeof info?.version === 'string' && info.version.trim() !== ''
+    ? info.version
+    : null
+  const icons = isRecord(manifestData.icons)
+    ? Object.keys(manifestData.icons).sort(compareStrings)
+    : []
+  const aliasesRaw = isRecord(manifestData.aliases)
+    ? manifestData.aliases
+    : {}
+  const aliases = Object.keys(aliasesRaw).sort(compareStrings).map((aliasName) => {
+    const rawAlias = aliasesRaw[aliasName]
+    const parent = isRecord(rawAlias) && typeof rawAlias.parent === 'string'
+      ? rawAlias.parent
+      : ''
+    return { name: aliasName, parent }
+  })
+  return {
+    prefix,
+    directory,
+    name,
+    version,
+    width: typeof manifestData.width === 'number'
+      ? manifestData.width
+      : 0,
+    height: typeof manifestData.height === 'number'
+      ? manifestData.height
+      : 0,
+    icons,
+    aliases,
+    iconCount: icons.length,
+    aliasCount: aliases.length,
+    total: icons.length + aliases.length,
+  }
+}
+
+function buildAliasEntry(options: IconAliasOptions): Record<string, unknown> {
+  const entry: Record<string, unknown> = { parent: options.parent }
+  if (options.rotate !== undefined) {
+    if (!Number.isInteger(options.rotate) || options.rotate < 0 || options.rotate > 3)
+      throw new IconifyContributeError('invalid-alias', `别名 rotate 必须是 0-3 的整数，收到 "${String(options.rotate)}"`, options.aliasName)
+    entry.rotate = options.rotate
+  }
+  if (options.hFlip !== undefined)
+    entry.hFlip = options.hFlip
+  if (options.vFlip !== undefined)
+    entry.vFlip = options.vFlip
+  if (options.hidden !== undefined)
+    entry.hidden = options.hidden
+  if (options.width !== undefined) {
+    if (typeof options.width !== 'number' || !Number.isFinite(options.width) || options.width <= 0)
+      throw new IconifyContributeError('invalid-alias', `别名 width 必须是大于 0 的数字，收到 "${String(options.width)}"`, options.aliasName)
+    entry.width = options.width
+  }
+  if (options.height !== undefined) {
+    if (typeof options.height !== 'number' || !Number.isFinite(options.height) || options.height <= 0)
+      throw new IconifyContributeError('invalid-alias', `别名 height 必须是大于 0 的数字，收到 "${String(options.height)}"`, options.aliasName)
+    entry.height = options.height
+  }
+  return entry
+}
+
+function resolveNamespaceManifest(prefix: string, setsRootInput: string): { directory: string, manifestPath: string } {
+  const setsRoot = resolve(setsRootInput)
+  const directory = join(setsRoot, prefix)
+  if (!existsSync(directory) || !statSync(directory).isDirectory())
+    throw new IconifyContributeError('namespace-not-found', `命名空间不存在：${prefix}（${directory}）`, directory)
+  const manifestPath = join(directory, ICONIFY_JSON_FILENAME)
+  if (!existsSync(manifestPath) || !statSync(manifestPath).isFile())
+    throw new IconifyContributeError('missing-manifest', `缺少 ${ICONIFY_JSON_FILENAME}`, manifestPath)
+  return { directory, manifestPath }
+}
+
+function buildAndPersistManifest(directory: string, manifestPath: string, rollback: () => void): IconifyJSON {
+  try {
+    const built = buildNamespace(directory)
+    writeFileSync(manifestPath, built.iconifyJson)
+    return JSON.parse(built.iconifyJson) as IconifyJSON
+  }
+  catch (error) {
+    rollback()
+    if (error instanceof IconifyBuildError)
+      throw new IconifyContributeError('build-failed', `构建失败：${error.message}`, error.path)
+    throw new IconifyContributeError('build-failed', `构建失败：${errorMessage(error)}`, directory)
+  }
+}
+
+function compareStrings(a: string, b: string): number {
+  if (a === b)
+    return 0
+  return a < b
+    ? -1
+    : 1
 }
 
 function readManifest(manifestPath: string): Record<string, unknown> {

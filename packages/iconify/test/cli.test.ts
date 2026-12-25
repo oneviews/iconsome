@@ -353,3 +353,299 @@ test('cli add normalizes a source SVG, syncs the manifest and supports --force',
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('cli alias adds and updates aliases with options and validates results', () => {
+  const root = mkdtempSync(join(tmpdir(), 'iconsome-cli-alias-'))
+  try {
+    const setsRoot = join(root, 'sets')
+    assert.equal(runCli(['init', 'acme', '--sets', setsRoot]).status, 0)
+    const circleSvg = join(root, 'circle.svg')
+    const squareSvg = join(root, 'square.svg')
+    writeFileSync(circleSvg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor"/></svg>')
+    writeFileSync(squareSvg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" fill="none" stroke="currentColor"/></svg>')
+    assert.equal(runCli([
+      'add',
+      'acme',
+      'circle',
+      circleSvg,
+      '--sets',
+      setsRoot,
+    ]).status, 0)
+    assert.equal(runCli([
+      'add',
+      'acme',
+      'square',
+      squareSvg,
+      '--sets',
+      setsRoot,
+    ]).status, 0)
+
+    const added = runCli([
+      'alias',
+      'acme',
+      'tick',
+      'circle',
+      '--sets',
+      setsRoot,
+      '--rotate',
+      '1',
+      '--h-flip',
+      '--v-flip',
+      '--hidden',
+      '--width',
+      '20',
+      '--height',
+      '20',
+    ])
+    assert.equal(added.status, 0, added.stderr)
+    assert.match(added.stdout, /\[ALIAS\] acme:tick -> circle \(added, aliases: 1, total: 3/)
+
+    const manifestPath = join(setsRoot, 'acme', 'iconify.json')
+    let manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as IconifyJSON
+    assert.deepEqual(manifest.aliases?.tick, {
+      parent: 'circle',
+      rotate: 1,
+      hFlip: true,
+      vFlip: true,
+      hidden: true,
+      width: 20,
+      height: 20,
+    })
+    assert.equal(runCli([
+      join(setsRoot, 'acme'),
+    ]).status, 0)
+
+    const updated = runCli([
+      'alias',
+      'acme',
+      'tick',
+      'square',
+      '--sets',
+      setsRoot,
+    ])
+    assert.equal(updated.status, 0, updated.stderr)
+    assert.match(updated.stdout, /\[ALIAS\] acme:tick -> square \(updated, aliases: 1, total: 3/)
+    manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as IconifyJSON
+    assert.deepEqual(manifest.aliases?.tick, { parent: 'square' })
+
+    const conflict = runCli([
+      'alias',
+      'acme',
+      'circle',
+      'square',
+      '--sets',
+      setsRoot,
+    ])
+    assert.equal(conflict.status, 1)
+    assert.match(conflict.stderr, /icon-conflict/)
+    const missingParent = runCli([
+      'alias',
+      'acme',
+      'ghost',
+      'missing',
+      '--sets',
+      setsRoot,
+    ])
+    assert.equal(missingParent.status, 1)
+    assert.match(missingParent.stderr, /parent-not-found/)
+    assert.equal(runCli(['alias', '--help']).status, 0)
+    assert.equal(runCli(['alias', 'acme', 'a']).status, 2)
+    assert.equal(runCli([
+      'alias',
+      'acme',
+      'a',
+      'circle',
+      '--rotate',
+      '9',
+      '--sets',
+      setsRoot,
+    ]).status, 2)
+    assert.equal(runCli([
+      'alias',
+      'acme',
+      'a',
+      'circle',
+      '--width',
+      '0',
+      '--sets',
+      setsRoot,
+    ]).status, 2)
+  }
+  finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('cli list renders namespace summaries, entries and JSON', () => {
+  const root = mkdtempSync(join(tmpdir(), 'iconsome-cli-list-'))
+  try {
+    const setsRoot = join(root, 'sets')
+    assert.equal(runCli([
+      'init',
+      'acme',
+      '--name',
+      'Acme',
+      '--sets',
+      setsRoot,
+    ]).status, 0)
+    const circleSvg = join(root, 'circle.svg')
+    writeFileSync(circleSvg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor"/></svg>')
+    assert.equal(runCli([
+      'add',
+      'acme',
+      'circle',
+      circleSvg,
+      '--sets',
+      setsRoot,
+    ]).status, 0)
+    assert.equal(runCli([
+      'alias',
+      'acme',
+      'tick',
+      'circle',
+      '--sets',
+      setsRoot,
+    ]).status, 0)
+
+    const summary = runCli(['list', '--sets', setsRoot])
+    assert.equal(summary.status, 0, summary.stderr)
+    assert.match(summary.stdout, /\[LIST\] acme — Acme \(icons: 1, aliases: 1, version: 0\.1\.0\+[0-9a-f]{8}\)/)
+    assert.doesNotMatch(summary.stdout, / {2}circle/)
+
+    const detail = runCli(['list', 'acme', '--sets', setsRoot])
+    assert.equal(detail.status, 0, detail.stderr)
+    assert.match(detail.stdout, / {2}circle\n {2}tick -> circle \(alias\)/)
+
+    const json = runCli([
+      'list',
+      'acme',
+      '--sets',
+      setsRoot,
+      '--json',
+    ])
+    assert.equal(json.status, 0, json.stderr)
+    const parsed = JSON.parse(json.stdout) as { namespaces: Array<{ prefix: string, icons: string[], aliases: Array<{ name: string, parent: string }> }> }
+    assert.equal(parsed.namespaces.length, 1)
+    assert.equal(parsed.namespaces[0]?.prefix, 'acme')
+    assert.deepEqual(parsed.namespaces[0]?.icons, ['circle'])
+    assert.deepEqual(parsed.namespaces[0]?.aliases, [
+      { name: 'tick', parent: 'circle' },
+    ])
+
+    const missing = runCli(['list', 'ghost', '--sets', setsRoot])
+    assert.equal(missing.status, 1)
+    assert.match(missing.stderr, /namespace-not-found/)
+    assert.equal(runCli(['list', '--help']).status, 0)
+    assert.equal(runCli(['list', 'a', 'b', '--sets', setsRoot]).status, 2)
+  }
+  finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('cli remove handles aliases, icon dependencies and last icon protection', () => {
+  const root = mkdtempSync(join(tmpdir(), 'iconsome-cli-remove-'))
+  try {
+    const setsRoot = join(root, 'sets')
+    assert.equal(runCli(['init', 'acme', '--sets', setsRoot]).status, 0)
+    const circleSvg = join(root, 'circle.svg')
+    const squareSvg = join(root, 'square.svg')
+    writeFileSync(circleSvg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor"/></svg>')
+    writeFileSync(squareSvg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" fill="none" stroke="currentColor"/></svg>')
+    assert.equal(runCli([
+      'add',
+      'acme',
+      'circle',
+      circleSvg,
+      '--sets',
+      setsRoot,
+    ]).status, 0)
+    assert.equal(runCli([
+      'add',
+      'acme',
+      'square',
+      squareSvg,
+      '--sets',
+      setsRoot,
+    ]).status, 0)
+    assert.equal(runCli([
+      'alias',
+      'acme',
+      'tick',
+      'circle',
+      '--sets',
+      setsRoot,
+    ]).status, 0)
+
+    const removeAlias = runCli([
+      'remove',
+      'acme',
+      'tick',
+      '--sets',
+      setsRoot,
+    ])
+    assert.equal(removeAlias.status, 0, removeAlias.stderr)
+    assert.match(removeAlias.stdout, /\[REMOVED\] acme:tick \(alias\)/)
+    assert.equal(runCli([
+      'alias',
+      'acme',
+      'tick',
+      'circle',
+      '--sets',
+      setsRoot,
+    ]).status, 0)
+
+    const dependency = runCli([
+      'remove',
+      'acme',
+      'circle',
+      '--sets',
+      setsRoot,
+    ])
+    assert.equal(dependency.status, 1)
+    assert.match(dependency.stderr, /alias-dependency/)
+    assert.match(dependency.stderr, /tick/)
+
+    const forced = runCli([
+      'remove',
+      'acme',
+      'circle',
+      '--sets',
+      setsRoot,
+      '--force',
+    ])
+    assert.equal(forced.status, 0, forced.stderr)
+    assert.match(forced.stdout, /\[REMOVED\] acme:circle \(icon; removed aliases: tick\)/)
+    assert.equal(existsSync(join(setsRoot, 'acme', 'icons', 'circle.svg')), false)
+    const manifest = JSON.parse(readFileSync(join(setsRoot, 'acme', 'iconify.json'), 'utf8')) as IconifyJSON
+    assert.deepEqual(Object.keys(manifest.icons), ['square'])
+    assert.equal(manifest.aliases, undefined)
+    assert.equal(runCli([
+      join(setsRoot, 'acme'),
+    ]).status, 0)
+
+    const lastIcon = runCli([
+      'remove',
+      'acme',
+      'square',
+      '--sets',
+      setsRoot,
+    ])
+    assert.equal(lastIcon.status, 1)
+    assert.match(lastIcon.stderr, /last-icon/)
+    const missingEntry = runCli([
+      'remove',
+      'acme',
+      'ghost',
+      '--sets',
+      setsRoot,
+    ])
+    assert.equal(missingEntry.status, 1)
+    assert.match(missingEntry.stderr, /entry-not-found/)
+    assert.equal(runCli(['remove', '--help']).status, 0)
+    assert.equal(runCli(['remove', 'acme']).status, 2)
+  }
+  finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
