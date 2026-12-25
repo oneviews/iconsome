@@ -185,6 +185,7 @@ gh label create "priority: p2" --description "低优先级" --color ededed
   - 若存在 changeset，创建/更新分支 `changeset-release/main` 的版本 PR（标题 `chore(release): version packages`）；
   - 该 PR 合并后（无 changeset）执行 `pnpm changeset publish` 并打 git tag（包级 tag 形如 `@iconsome/svg@0.1.0`，不同于部署用的 `v*` tag）；
   - CI 的 PR 规范检查对 `changeset-release/*` 分支跳过（标题/正文由 changesets 生成，不包含 `Closes #N`），其余 `check`（lint / typecheck / test）照常运行；
+  - 版本 PR 由 `github-actions[bot]` 创建时，其 CI run 可能处于 `action_required`（等待维护者批准）；由维护者在 Actions 页面批准，或执行 `gh api -X POST repos/oneviews/iconsome/actions/runs/<run_id>/approve` 后等待检查通过再合并；
   - 需仓库 Actions 设置允许 GitHub Actions 创建 PR（`can_approve_pull_request_reviews=true`，同时保持默认 token 权限为 read，由 workflow 内显式 `permissions` 授权）。
 - 部署与版本发布解耦：部署 workflow 由 `v*` tag 或 `workflow_dispatch` 触发，与 changesets 包版本 tag 互不影响；正式发布前确认 CI 全绿且需要时手动触发部署。
 
