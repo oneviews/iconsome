@@ -2,7 +2,7 @@
 
 里程碑对应 GitHub Milestones 与 Project 看板；详细任务在 Issues 中跟踪。
 
-> 状态：**M0–M6 已完成**。
+> 状态：**M0–M7 已完成**。
 
 ## M0 工程基座（Epic #1）· ✅ 已完成
 
@@ -85,6 +85,17 @@
 - 文档更新：sets/README、docs/CONTRIBUTING-ICONS、README、AGENTS、packages/iconify/README（构建任务 #71 / #72）
 
 退出条件：贡献者可通过 `pnpm iconify init/add` + `pnpm validate:sets` 完成新增命名空间/图标并通过 CI。
+
+## M7 贡献工具链增强（Epic #76）· ✅ 已完成
+
+目标：在 M6 贡献 CLI 基础上补齐命名空间日常维护能力。
+
+- `iconify alias <prefix> <alias-name> <parent>`：添加/更新别名（rotate/hFlip/vFlip/hidden/width/height），构建同步与失败回滚
+- `iconify remove <prefix> <name>`：移除图标或别名（删除源 SVG；`--force` 级联移除依赖别名；禁止移除最后一个图标；失败回滚）
+- `iconify list [prefix] [--json]`：命名空间概览与条目列表
+- 库 API `upsertIconAlias` / `removeFromNamespace` / `listNamespaces`、错误码与文档更新（#77 / #78）
+
+退出条件：贡献者可通过 CLI 完成命名空间的新增、添加/覆盖、别名维护、移除与查看，并通过构建/校验与 CI。
 
 ## 之后（未排期）
 

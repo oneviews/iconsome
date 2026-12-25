@@ -14,11 +14,18 @@ pnpm iconify init acme --name "Acme" --author "<name>" --license MIT --category 
 pnpm iconify add acme circle path/to/circle.svg
 pnpm iconify add acme circle path/to/new.svg --force
 
+# 别名与维护
+pnpm iconify alias acme tick circle --rotate 1 --h-flip --hidden
+pnpm iconify remove acme tick
+pnpm iconify remove acme circle --force   # 图标被别名引用时需 --force 级联移除
+pnpm iconify list acme                    # 列出命名空间图标与别名（--json 可用）
+
 pnpm validate:sets
 ```
 
 - `pnpm iconify init <prefix>` 支持 `--sets <dir>`、`--name`、`--author`、`--license`、`--category`、`--tag`（可重复）、`--palette`；不覆盖已存在的命名空间。
 - `pnpm iconify add <prefix> <icon-name> <svg-file>` 支持 `--sets <dir>` 与 `--force`；`--force` 覆盖同名图标并保留 `iconify.json` 中已有的图标元数据（如 `hidden`/`rotate`）。
+- `pnpm iconify alias <prefix> <alias-name> <parent>` 支持 `--rotate <0-3>`、`--h-flip`、`--v-flip`、`--hidden`、`--width`、`--height`、`--sets`；`pnpm iconify remove <prefix> <name>` 支持 `--force`（级联移除依赖别名，禁止移除最后一个图标）；`pnpm iconify list [prefix] [--json]` 查看概览与条目。
 - 也可继续手动编辑 `sets/<prefix>/icons/*.svg` 与 `iconify.json` 后执行 `pnpm sync:sets`；CLI 细节见 [packages/iconify/README.md](../packages/iconify/README.md)。
 
 ## 目录结构

@@ -74,6 +74,9 @@ pnpm changeset status                 # 查看待发布 changeset
 pnpm iconify --help                   # iconify CLI（validate / build / init / add）
 pnpm iconify init acme --name "Acme"  # 新建命名空间脚手架（sets/acme）
 pnpm iconify add acme circle icon.svg # 添加图标并同步 iconify.json
+pnpm iconify alias acme tick circle   # 添加/更新别名
+pnpm iconify remove acme circle       # 移除图标或别名（--force 级联）
+pnpm iconify list acme                # 列出命名空间条目
 ```
 
 编辑器推荐扩展见 `.vscode/extensions.json`；保存时由 ESLint 自动修复，格式约定由 `.editorconfig` 统一。
