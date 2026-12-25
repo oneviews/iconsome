@@ -105,6 +105,19 @@ else
   systemctl start nginx
 fi
 
+echo "==> Configuring limited sudoers for deploy reload"
+SUDOERS_FILE="/etc/sudoers.d/iconsome-deploy"
+TMP_SUDOERS="$(mktemp)"
+cat >"$TMP_SUDOERS" <<SUDOERS
+# Managed by iconsome scripts/init-done.sh
+${APP_USER} ALL=(root) NOPASSWD: /usr/bin/systemctl reload nginx, /usr/sbin/nginx -t
+SUDOERS
+if [ ! -f "$SUDOERS_FILE" ] || ! cmp -s "$TMP_SUDOERS" "$SUDOERS_FILE"; then
+  install -m 440 -o root -g root "$TMP_SUDOERS" "$SUDOERS_FILE"
+fi
+rm -f "$TMP_SUDOERS"
+visudo -cf "$SUDOERS_FILE" >/dev/null
+
 echo "==> Configuring firewall (ufw, only when active)"
 if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | head -n 1 | grep -q "Status: active"; then
   ufw allow 80/tcp
