@@ -1,7 +1,9 @@
 import type { IconifyJSON } from '@iconsome/iconify/schema'
-import type { CompositionDocument, CompositionReferenceReport, IconLayer, Layer, LayerTransform, ReferenceSnapshot } from '@iconsome/weave'
+import type { BooleanOperation, CompositionDocument, CompositionReferenceReport, IconLayer, Layer, LayerTransform, ReferenceSnapshot } from '@iconsome/weave'
+import type { AlignMode, ArrangeBox, DistributeAxis, LayerOffset } from './arrange.ts'
 import type { FileHandleLike } from './browser-files.ts'
 import type { IconEntry } from './catalog.ts'
+import type { SnapGuide } from './guides.ts'
 import { applyMatrix } from '@iconsome/svg'
 import {
   createReferenceSnapshots,
@@ -15,6 +17,7 @@ import {
   synthesizeComposition,
   updateLayer,
 } from '@iconsome/weave'
+import { alignBoxes, distributeBoxes } from './arrange.ts'
 import {
   COMPOSE_FILE_TYPE,
   copyTextToClipboard,
@@ -32,6 +35,7 @@ import {
   suggestComposeFileName,
   suggestSvgFileName,
 } from './file.ts'
+import { computeGuideSnap } from './guides.ts'
 import { ComposeState } from './state.ts'
 import {
   clampComposeView,
@@ -59,9 +63,7 @@ export interface ComposeAppHandle {
 }
 
 interface DragPreview {
-  layerId: string
-  x: number
-  y: number
+  updates: Array<{ layerId: string, x: number, y: number }>
 }
 
 interface CanvasBox {
@@ -147,6 +149,12 @@ const SHELL_HTML = `
     <aside class="panel inspector-panel" aria-label="图层与属性">
       <div class="panel-header">
         <div class="panel-heading"><h1 class="panel-title">图层</h1></div>
+        <div class="layer-actions" data-role="layer-actions" role="group" aria-label="图层排序">
+          <button type="button" class="mini-button" data-layer-action="up" title="上移一层">↑</button>
+          <button type="button" class="mini-button" data-layer-action="down" title="下移一层">↓</button>
+          <button type="button" class="mini-button" data-layer-action="top" title="置于顶层">⤒</button>
+          <button type="button" class="mini-button" data-layer-action="bottom" title="置于底层">⤓</button>
+        </div>
       </div>
       <div class="layer-list" data-role="layer-list"></div>
       <div class="inspector-section">
@@ -164,8 +172,32 @@ const SHELL_HTML = `
           <button type="button" class="mini-button" data-action="rotate-right" title="顺时针旋转 90°">↻ 90°</button>
           <button type="button" class="mini-button" data-action="flip-h" title="水平翻转">水平翻转</button>
           <button type="button" class="mini-button" data-action="flip-v" title="垂直翻转">垂直翻转</button>
-          <button type="button" class="mini-button" data-action="duplicate" title="复制图层">复制</button>
+          <button type="button" class="mini-button" data-action="duplicate" title="复制图层（Ctrl/Cmd+D）">复制</button>
+          <button type="button" class="mini-button" data-action="ungroup" title="取消分组（Ctrl/Cmd+Shift+G）" hidden>取消分组</button>
           <button type="button" class="mini-button danger" data-action="delete-selected" title="删除图层（Delete）">删除</button>
+        </div>
+        <div class="multi-actions" data-role="multi-actions" hidden>
+          <div class="action-group" role="group" aria-label="对齐">
+            <span class="action-label">对齐</span>
+            <button type="button" class="mini-button" data-align="left" title="左对齐">左</button>
+            <button type="button" class="mini-button" data-align="center-x" title="水平居中">中</button>
+            <button type="button" class="mini-button" data-align="right" title="右对齐">右</button>
+            <button type="button" class="mini-button" data-align="top" title="顶对齐">上</button>
+            <button type="button" class="mini-button" data-align="middle" title="垂直居中">中</button>
+            <button type="button" class="mini-button" data-align="bottom" title="底对齐">下</button>
+          </div>
+          <div class="action-group" role="group" aria-label="分布与组合">
+            <span class="action-label">分布</span>
+            <button type="button" class="mini-button" data-distribute="horizontal" title="水平等距分布（需 3+ 图层）">水平</button>
+            <button type="button" class="mini-button" data-distribute="vertical" title="垂直等距分布（需 3+ 图层）">垂直</button>
+            <button type="button" class="mini-button" data-action="group" title="分组（Ctrl/Cmd+G）">分组</button>
+          </div>
+          <div class="action-group" role="group" aria-label="布尔运算">
+            <span class="action-label">布尔</span>
+            <button type="button" class="mini-button" data-action="boolean-union" title="并集">并集</button>
+            <button type="button" class="mini-button" data-action="boolean-subtract" title="减去（底层减上层）">减去</button>
+            <button type="button" class="mini-button" data-action="boolean-intersect" title="交集">交集</button>
+          </div>
         </div>
         <div class="selected-meta" data-role="selected-meta"></div>
       </div>
@@ -205,6 +237,9 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   const inspectorEmpty = queryElement<HTMLElement>(root, '[data-role="inspector-empty"]')
   const transformControls = queryElement<HTMLElement>(root, '[data-role="transform-controls"]')
   const transformActions = queryElement<HTMLElement>(root, '[data-role="transform-actions"]')
+  const multiActions = queryElement<HTMLElement>(root, '[data-role="multi-actions"]')
+  const layerActions = queryElement<HTMLElement>(root, '[data-role="layer-actions"]')
+  const ungroupButton = queryElement<HTMLButtonElement>(root, '[data-action="ungroup"]')
   const selectedMeta = queryElement<HTMLElement>(root, '[data-role="selected-meta"]')
 
   let catalog: NamespaceCatalog
@@ -235,6 +270,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   let dragCleanup: (() => void) | null = null
   let view = createComposeView()
   let snapEnabled = true
+  let dragGuides: SnapGuide[] = []
   let fileHandle: FileHandleLike | null = null
   let savedSnapshot: string | null = null
   let referenceSnapshots: Record<string, ReferenceSnapshot> = {}
@@ -346,20 +382,23 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   }
 
   function previewDocument(): CompositionDocument {
-    const document = state.document
+    let document = state.document
     if (!dragPreview)
       return document
-    try {
-      return updateLayer(document, dragPreview.layerId, {
-        transform: {
-          x: dragPreview.x,
-          y: dragPreview.y,
-        },
-      })
+    for (const update of dragPreview.updates) {
+      try {
+        document = updateLayer(document, update.layerId, {
+          transform: {
+            x: update.x,
+            y: update.y,
+          },
+        })
+      }
+      catch {
+        // Keep rendering the rest of the preview when a layer cannot be updated.
+      }
     }
-    catch {
-      return document
-    }
+    return document
   }
 
   function renderCanvas(): void {
@@ -380,8 +419,9 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     fitCanvasSize(svg, document)
     applyCanvasView(svg, document)
     appendIssueOverlays(svg, document)
-    if (state.selectedId)
-      appendSelectionOverlay(svg, document, state.selectedId)
+    for (const layerId of state.selectedIds)
+      appendSelectionOverlay(svg, document, layerId, layerId === state.selectedId)
+    appendGuideOverlays(svg, document)
   }
 
   function omitUnresolvedLayers(composition: CompositionDocument): CompositionDocument {
@@ -530,7 +570,35 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     }
   }
 
-  function appendSelectionOverlay(svg: SVGSVGElement, composition: CompositionDocument, layerId: string): void {
+  function appendGuideOverlays(svg: SVGSVGElement, composition: CompositionDocument): void {
+    if (dragGuides.length === 0)
+      return
+    const rect = visibleRect(view, composition.width, composition.height)
+    const overlay = document.createElementNS(SVG_NS, 'g')
+    overlay.setAttribute('class', 'guide-overlay')
+    overlay.setAttribute('pointer-events', 'none')
+    for (const guide of dragGuides) {
+      const line = document.createElementNS(SVG_NS, 'line')
+      line.setAttribute('class', 'snap-guide')
+      if (guide.axis === 'x') {
+        line.setAttribute('x1', String(guide.position))
+        line.setAttribute('y1', String(rect.y))
+        line.setAttribute('x2', String(guide.position))
+        line.setAttribute('y2', String(rect.y + rect.height))
+      }
+      else {
+        line.setAttribute('x1', String(rect.x))
+        line.setAttribute('y1', String(guide.position))
+        line.setAttribute('x2', String(rect.x + rect.width))
+        line.setAttribute('y2', String(guide.position))
+      }
+      overlay.append(line)
+    }
+    if (overlay.childElementCount > 0)
+      svg.append(overlay)
+  }
+
+  function appendSelectionOverlay(svg: SVGSVGElement, composition: CompositionDocument, layerId: string, primary: boolean): void {
     const box = layerCanvasBBox(svg, composition, layerId)
     if (!box)
       return
@@ -561,15 +629,17 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     outline.setAttribute('height', String(height + 1.5))
     overlay.append(outline)
 
-    const handleSize = Math.max(Math.min(width, height) * 0.12, 1.5)
-    for (const corner of corners) {
-      const handle = document.createElementNS(SVG_NS, 'rect')
-      handle.setAttribute('class', 'selection-handle')
-      handle.setAttribute('x', String(corner.x - handleSize / 2))
-      handle.setAttribute('y', String(corner.y - handleSize / 2))
-      handle.setAttribute('width', String(handleSize))
-      handle.setAttribute('height', String(handleSize))
-      overlay.append(handle)
+    if (primary) {
+      const handleSize = Math.max(Math.min(width, height) * 0.12, 1.5)
+      for (const corner of corners) {
+        const handle = document.createElementNS(SVG_NS, 'rect')
+        handle.setAttribute('class', 'selection-handle')
+        handle.setAttribute('x', String(corner.x - handleSize / 2))
+        handle.setAttribute('y', String(corner.y - handleSize / 2))
+        handle.setAttribute('width', String(handleSize))
+        handle.setAttribute('height', String(handleSize))
+        overlay.append(handle)
+      }
     }
     svg.append(overlay)
   }
@@ -585,7 +655,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   }
 
   function renderLayerRow(layer: Layer): string {
-    const selected = layer.id === state.selectedId
+    const selected = state.isSelected(layer.id)
     const issue = referenceReport.entries.find(entry => entry.layerId === layer.id && entry.stale)
     const issueClass = issue
       ? issueClassOf(issue.status)
@@ -620,18 +690,36 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     </div>`
   }
 
+  function renderLayerActions(): void {
+    for (const button of layerActions.querySelectorAll<HTMLButtonElement>('button[data-layer-action]')) {
+      const action = button.getAttribute('data-layer-action')
+      const direction = action === 'up' || action === 'down' || action === 'top' || action === 'bottom'
+        ? action
+        : null
+      button.disabled = direction === null
+        ? true
+        : !state.canReorderSelected(direction)
+    }
+  }
+
   function renderInspector(): void {
     const layer = state.selectedLayer
     if (!layer) {
       inspectorEmpty.hidden = false
       transformControls.hidden = true
       transformActions.hidden = true
+      multiActions.hidden = true
       selectedMeta.textContent = ''
       return
     }
     inspectorEmpty.hidden = true
     transformControls.hidden = false
     transformActions.hidden = false
+    ungroupButton.hidden = layer.type !== 'group'
+    const selectedCount = state.selectedIds.length
+    multiActions.hidden = selectedCount < 2
+    for (const button of multiActions.querySelectorAll<HTMLButtonElement>('[data-distribute]'))
+      button.disabled = selectedCount < 3
     const transform = layer.transform
     for (const field of [
       'x',
@@ -649,7 +737,9 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       : layer.type === 'group'
         ? ` · ${layer.children.length} 个子图层`
         : ` · ${formatNumber(layer.width)}×${formatNumber(layer.height)}`
-    selectedMeta.textContent = `图层 ${layer.id}${detail}`
+    selectedMeta.textContent = selectedCount > 1
+      ? `已选 ${selectedCount} 个图层 · 主选 ${layer.id}${detail}`
+      : `图层 ${layer.id}${detail}`
   }
 
   function renderStatePanels(): void {
@@ -659,6 +749,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     redoButton.disabled = !state.canRedo
     renderCanvas()
     renderLayerList()
+    renderLayerActions()
     renderInspector()
     updateDocState()
     const doc = state.document
@@ -695,33 +786,63 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     return { x: point.x, y: point.y }
   }
 
-  function startLayerDrag(event: PointerEvent, layerId: string): void {
-    const layer = findLayer(state.document, layerId)
-    if (!layer)
-      return
+  function startLayerDrag(event: PointerEvent, layerId: string, options: { collapseOnClick?: boolean } = {}): void {
     const startPoint = clientToCanvas(event.clientX, event.clientY)
     if (!startPoint)
       return
-    const startX = layer.transform.x
-    const startY = layer.transform.y
+    const activeIds = state.isSelected(layerId)
+      ? state.selectedIds
+      : [layerId]
+    const starts = activeIds
+      .map((id) => {
+        const layer = findLayer(state.document, id)
+        return layer
+          ? { layerId: id, x: layer.transform.x, y: layer.transform.y }
+          : null
+      })
+      .filter((entry): entry is { layerId: string, x: number, y: number } => entry !== null)
+    if (starts.length === 0)
+      return
+    const primary = starts.find(entry => entry.layerId === layerId) ?? starts[0]!
+    const svg = canvasHost.querySelector<SVGSVGElement>('svg')
+    const startBox = svg
+      ? layerCanvasBBox(svg, state.document, layerId)
+      : null
+    const staticBoxes = svg
+      ? state.document.layers
+          .filter(layer => !state.isSelected(layer.id))
+          .map(layer => layerCanvasBBox(svg, state.document, layer.id))
+          .filter((box): box is CanvasBox => box !== null)
+      : []
     let moved = false
 
     const handleMove = (moveEvent: PointerEvent): void => {
       const point = clientToCanvas(moveEvent.clientX, moveEvent.clientY)
       if (!point)
         return
-      const dx = point.x - startPoint.x
-      const dy = point.y - startPoint.y
+      let dx = point.x - startPoint.x
+      let dy = point.y - startPoint.y
       if (!moved && Math.hypot(dx, dy) < 0.15)
         return
       moved = true
-      const next = snapEnabled
-        ? snapPointToGrid({ x: startX + dx, y: startY + dy }, COMPOSE_GRID_SIZE)
-        : { x: startX + dx, y: startY + dy }
+      if (snapEnabled) {
+        const snapped = snapPointToGrid({
+          x: primary.x + dx,
+          y: primary.y + dy,
+        }, COMPOSE_GRID_SIZE)
+        dx = snapped.x - primary.x
+        dy = snapped.y - primary.y
+      }
+      const guideSnap = computeGuideSnap(startBox, staticBoxes, { dx, dy }, state.document.width, state.document.height)
+      dx += guideSnap.adjustmentX
+      dy += guideSnap.adjustmentY
+      dragGuides = guideSnap.guides
       dragPreview = {
-        layerId,
-        x: round(next.x, 3),
-        y: round(next.y, 3),
+        updates: starts.map(start => ({
+          layerId: start.layerId,
+          x: round(start.x + dx, 3),
+          y: round(start.y + dy, 3),
+        })),
       }
       renderCanvas()
     }
@@ -730,12 +851,24 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       cleanup()
       const preview = dragPreview
       dragPreview = null
+      dragGuides = []
       if (moved && preview) {
-        state.select(preview.layerId)
-        state.updateSelectedTransform({ x: preview.x, y: preview.y })
+        const offsets: LayerOffset[] = preview.updates.map((update, index) => {
+          const start = starts[index]!
+          return {
+            id: update.layerId,
+            dx: update.x - start.x,
+            dy: update.y - start.y,
+          }
+        })
+        if (!state.applyLayerOffsets(offsets))
+          renderCanvas()
       }
       else {
-        renderCanvas()
+        if (options.collapseOnClick && state.selectedIds.length > 1 && state.isSelected(layerId))
+          state.select(layerId)
+        else
+          renderCanvas()
       }
     }
 
@@ -905,6 +1038,53 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     }
   }
 
+  function selectedLayerBoxes(): ArrangeBox[] {
+    const svg = canvasHost.querySelector<SVGSVGElement>('svg')
+    if (!svg)
+      return []
+    const boxes: ArrangeBox[] = []
+    for (const layerId of state.selectedIds) {
+      const box = layerCanvasBBox(svg, state.document, layerId)
+      if (box) {
+        boxes.push({
+          id: layerId,
+          ...box,
+        })
+      }
+    }
+    return boxes
+  }
+
+  function applyAlign(mode: AlignMode): void {
+    const boxes = selectedLayerBoxes()
+    if (boxes.length < 2)
+      return
+    const offsets = alignBoxes(boxes, mode)
+    state.applyLayerOffsets(offsets)
+  }
+
+  function applyDistribute(axis: DistributeAxis): void {
+    const boxes = selectedLayerBoxes()
+    if (boxes.length < 3)
+      return
+    const offsets = distributeBoxes(boxes, axis)
+    state.applyLayerOffsets(offsets)
+  }
+
+  function runBoolean(operation: BooleanOperation): void {
+    try {
+      const layerId = state.booleanSelected(operation, catalog.registry)
+      if (!layerId) {
+        showBanner('无法计算布尔运算：请选择至少两个包含闭合路径的图层，且结果非空')
+        return
+      }
+      forgetSnapshot(layerId)
+    }
+    catch (error) {
+      showBanner(`布尔运算失败：${errorMessage(error)}`)
+    }
+  }
+
   // --- Event wiring ---
 
   namespaceSelect.addEventListener('change', () => {
@@ -970,15 +1150,23 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       startCanvasPan(event)
       return
     }
+    const additive = event.shiftKey || event.metaKey || event.ctrlKey
     if (!layerId) {
-      state.select(null)
+      if (!additive)
+        state.select(null)
       if (event.button === 0)
         startCanvasPan(event)
       return
     }
-    state.select(layerId)
+    if (additive) {
+      state.select(layerId, { additive: true })
+      return
+    }
+    const collapseOnClick = state.selectedIds.length > 1 && state.isSelected(layerId)
+    if (!state.isSelected(layerId))
+      state.select(layerId)
     if (event.button === 0)
-      startLayerDrag(event, layerId)
+      startLayerDrag(event, layerId, { collapseOnClick })
   })
 
   canvasStage.addEventListener('wheel', (event) => {
@@ -1015,8 +1203,10 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   layerList.addEventListener('click', (event) => {
     const row = (event.target as Element | null)?.closest('.layer-row')
     const layerId = row?.getAttribute('data-layer-id')
-    if (layerId)
-      state.select(layerId)
+    if (!layerId)
+      return
+    const additive = event.shiftKey || event.metaKey || event.ctrlKey
+    state.select(layerId, { additive })
   })
 
   layerList.addEventListener('keydown', (event) => {
@@ -1061,10 +1251,50 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
         }
         break
       }
+      case 'ungroup':
+        if (!state.ungroupSelected())
+          showBanner('请选择一个分组图层以取消分组')
+        break
       case 'delete-selected':
         state.deleteSelected()
         break
     }
+  })
+
+  multiActions.addEventListener('click', (event) => {
+    const target = event.target as Element | null
+    const button = target?.closest<HTMLElement>('button[data-align], button[data-distribute], button[data-action]')
+    if (!button)
+      return
+    const align = button.getAttribute('data-align')
+    if (align === 'left' || align === 'center-x' || align === 'right' || align === 'top' || align === 'middle' || align === 'bottom') {
+      applyAlign(align)
+      return
+    }
+    const distribute = button.getAttribute('data-distribute')
+    if (distribute === 'horizontal' || distribute === 'vertical') {
+      applyDistribute(distribute)
+      return
+    }
+    const action = button.getAttribute('data-action')
+    if (action === 'group') {
+      if (!state.groupSelected())
+        showBanner('请选择同一层级的至少两个图层以分组')
+      return
+    }
+    if (action === 'boolean-union')
+      runBoolean('union')
+    else if (action === 'boolean-subtract')
+      runBoolean('subtract')
+    else if (action === 'boolean-intersect')
+      runBoolean('intersect')
+  })
+
+  layerActions.addEventListener('click', (event) => {
+    const button = (event.target as Element | null)?.closest<HTMLElement>('button[data-layer-action]')
+    const action = button?.getAttribute('data-layer-action')
+    if (action === 'up' || action === 'down' || action === 'top' || action === 'bottom')
+      state.reorderSelected(action)
   })
 
   undoButton.addEventListener('click', () => {
@@ -1153,6 +1383,17 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       if (duplicatedId) {
         forgetSnapshot(duplicatedId)
         renderStatePanels()
+      }
+      return
+    }
+    if (mod && event.key.toLowerCase() === 'g') {
+      event.preventDefault()
+      if (event.shiftKey) {
+        if (!state.ungroupSelected())
+          showBanner('请选择一个分组图层以取消分组')
+      }
+      else if (!state.groupSelected()) {
+        showBanner('请选择同一层级的至少两个图层以分组')
       }
       return
     }

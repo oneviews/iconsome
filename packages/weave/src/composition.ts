@@ -549,6 +549,11 @@ export class CompositionEditor {
     return this.commit(moveLayer(this.current, layerId, options))
   }
 
+  /** Applies a complete document update as a single undoable step. */
+  applyDocument(next: CompositionDocument): CompositionDocument {
+    return this.commit(normalizeComposition(next))
+  }
+
   private commit(next: CompositionDocument): CompositionDocument {
     if (next === this.current)
       return this.current

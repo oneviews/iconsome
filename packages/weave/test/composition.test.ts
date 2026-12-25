@@ -457,3 +457,35 @@ test('generates deterministic unique layer ids', () => {
   assert.equal(generateLayerId(editor.document, 'icon'), 'icon-3')
   assert.equal(generateLayerId(editor.document, 'group'), 'group-1')
 })
+
+test('applyDocument applies a full document update as a single undo step', () => {
+  const editor = new CompositionEditor()
+  editor.addIconLayer('example:check', {
+    id: 'a',
+    transform: { x: 1, y: 2 },
+  })
+  editor.addIconLayer('other:dot', {
+    id: 'b',
+    transform: { x: 3, y: 4 },
+  })
+  const before = editor.document
+  const updated = updateLayer(
+    updateLayer(before, 'a', {
+      transform: { x: 10, y: 20 },
+    }),
+    'b',
+    {
+      transform: { x: 30, y: 40 },
+    },
+  )
+  const applied = editor.applyDocument(updated)
+  assert.equal(applied.layers.length, 2)
+  assert.deepEqual((findLayer(applied, 'a') as IconLayer).transform.x, 10)
+  assert.deepEqual((findLayer(applied, 'b') as IconLayer).transform.y, 40)
+  assert.equal(editor.undoDepth, 3)
+  editor.undo()
+  assert.deepEqual((findLayer(editor.document, 'a') as IconLayer).transform.x, 1)
+  assert.deepEqual((findLayer(editor.document, 'b') as IconLayer).transform.y, 4)
+  editor.redo()
+  assert.deepEqual((findLayer(editor.document, 'a') as IconLayer).transform.x, 10)
+})

@@ -656,3 +656,44 @@ select {
 .canvas-stage.panning * {
   cursor: grabbing !important;
 }
+
+.layer-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.layer-actions .mini-button {
+  padding: 3px 6px;
+  font-size: 11px;
+}
+
+.multi-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.action-label {
+  min-width: 28px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.guide-overlay {
+  pointer-events: none;
+}
+
+.snap-guide {
+  stroke: #ec4899;
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
