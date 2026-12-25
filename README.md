@@ -64,7 +64,7 @@ pnpm validate:sets
 pnpm build:sets
 
 pnpm --filter @iconsome/draw dev      # 单图标编辑器
-pnpm --filter @iconsome/compose dev   # 命名空间组合编辑器
+pnpm --filter @iconsome/compose dev   # 命名空间组合编辑器（Cmd/Ctrl+滚轮缩放、空白拖动平移、Cmd/Ctrl+0 适应）
 pnpm --filter @iconsome/site dev      # 命名空间预览站点（支持 #/<prefix>/<icon-name> 深链）
 pnpm --filter @iconsome/site build    # 构建静态站点到 apps/site/dist/
 
