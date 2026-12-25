@@ -23,6 +23,12 @@ export interface SiteNamespace {
   width: number
   height: number
   info: PreviewNamespace['info']
+  /** Normalized category from namespace info, if present. */
+  category: string | null
+  /** Unique non-empty tags from namespace info. */
+  tags: string[]
+  /** Author display names from namespace info. */
+  authors: string[]
   icons: SiteIcon[]
   aliases: SiteIcon[]
   /** All icons and aliases sorted by name. */
@@ -37,9 +43,30 @@ export interface SiteData {
   aliasCount: number
 }
 
+export type SiteIconKind = 'all' | 'icons' | 'aliases'
+
 export interface SiteSearchOptions {
   /** Restrict results to one namespace prefix. */
   namespace?: string
+  /** Restrict results to namespaces with this category (case-insensitive). */
+  category?: string
+  /** Restrict results to namespaces containing this tag (case-insensitive). */
+  tag?: string
+  /** Restrict results to canonical icons or aliases. */
+  kind?: SiteIconKind
+}
+
+export interface SiteNamespaceFilterOptions {
+  /** Search text matched against namespace metadata. */
+  query?: string
+  category?: string
+  tag?: string
+}
+
+export interface SiteSearchToken {
+  value: string
+  exclude: boolean
+  phrase: boolean
 }
 
 /** Aggregates namespace preview data into deterministic site data. */
@@ -68,24 +95,120 @@ export function findSiteIcon(data: SiteData, reference: string): SiteIcon | unde
   return findNamespace(data, prefix)?.entries.find(entry => entry.name === name)
 }
 
+/** Splits a search query into required / excluded terms, honoring double-quoted phrases. */
+export function tokenizeSiteSearch(query: string): SiteSearchToken[] {
+  const tokens: SiteSearchToken[] = []
+  let index = 0
+  const isSpace = (char: string | undefined): boolean => char !== undefined && /\s/.test(char)
+  while (index < query.length) {
+    while (index < query.length && isSpace(query[index]))
+      index++
+    if (index >= query.length)
+      break
+    let exclude = false
+    if (query[index] === '-' && index + 1 < query.length && !isSpace(query[index + 1])) {
+      exclude = true
+      index++
+    }
+    let value = ''
+    let phrase = false
+    if (query[index] === '"') {
+      phrase = true
+      index++
+      while (index < query.length && query[index] !== '"') {
+        value += query[index]
+        index++
+      }
+      if (query[index] === '"')
+        index++
+    }
+    else {
+      while (index < query.length && !isSpace(query[index])) {
+        value += query[index]
+        index++
+      }
+    }
+    value = value.trim().toLowerCase()
+    if (value.length > 0 && !(value === '-' && !phrase))
+      tokens.push({ value, exclude, phrase })
+  }
+  return tokens
+}
+
+export function listSiteCategories(data: SiteData): string[] {
+  const categories = new Set<string>()
+  for (const namespace of data.namespaces) {
+    if (namespace.category)
+      categories.add(namespace.category)
+  }
+  return [...categories].sort(compareStrings)
+}
+
+export function listSiteTags(data: SiteData): string[] {
+  const tags = new Set<string>()
+  for (const namespace of data.namespaces) {
+    for (const tag of namespace.tags)
+      tags.add(tag)
+  }
+  return [...tags].sort(compareStrings)
+}
+
+/** Filters namespaces by metadata query, category and tag. */
+export function filterSiteNamespaces(
+  data: SiteData,
+  options: SiteNamespaceFilterOptions = {},
+): SiteNamespace[] {
+  const tokens = tokenizeSiteSearch(options.query ?? '')
+  const category = normalizeFilterValue(options.category)
+  const tag = normalizeFilterValue(options.tag)
+  return data.namespaces.filter((namespace) => {
+    if (category && normalizeFilterValue(namespace.category) !== category)
+      return false
+    if (tag && !namespace.tags.some(item => normalizeFilterValue(item) === tag))
+      return false
+    if (tokens.length === 0)
+      return true
+    const haystack = namespaceHaystack(namespace)
+    return tokens.every(token => token.exclude
+      ? !haystack.includes(token.value)
+      : haystack.includes(token.value))
+  })
+}
+
 /**
  * Searches icons and aliases across namespaces (or within one namespace).
- * Every whitespace-separated token must match reference, name, canonical name or namespace.
+ * Supports required terms, `-excluded` terms, quoted phrases, plus category/tag/kind filters.
+ * Matching covers reference, name, canonical name and namespace metadata (name, prefix, category, tags, authors).
  */
 export function searchSiteIcons(
   data: SiteData,
   query = '',
   options: SiteSearchOptions = {},
 ): SiteIcon[] {
-  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const tokens = tokenizeSiteSearch(query)
+  const category = normalizeFilterValue(options.category)
+  const tag = normalizeFilterValue(options.tag)
+  const kind = options.kind ?? 'all'
   const results: SiteIcon[] = []
   for (const namespace of data.namespaces) {
     if (options.namespace !== undefined && namespace.prefix !== options.namespace)
       continue
+    if (category && normalizeFilterValue(namespace.category) !== category)
+      continue
+    if (tag && !namespace.tags.some(item => normalizeFilterValue(item) === tag))
+      continue
+    const metadataHaystack = namespaceHaystack(namespace)
     for (const entry of namespace.entries) {
+      if (kind === 'icons' && entry.isAlias)
+        continue
+      if (kind === 'aliases' && !entry.isAlias)
+        continue
       if (tokens.length > 0) {
-        const haystack = `${entry.reference} ${entry.name} ${entry.canonicalName} ${namespace.prefix} ${namespace.name}`.toLowerCase()
-        if (!tokens.every(token => haystack.includes(token)))
+        const haystack = `${entry.reference} ${entry.name} ${entry.canonicalName} ${metadataHaystack}`.toLowerCase()
+        const matches = tokens.every(token => token.exclude
+          ? !haystack.includes(token.value)
+          : haystack.includes(token.value))
+        if (!matches)
           continue
       }
       results.push(entry)
@@ -128,6 +251,11 @@ function buildNamespace(preview: PreviewNamespace): SiteNamespace {
     ...icons,
     ...aliases,
   ].sort((a, b) => compareStrings(a.name, b.name))
+  const category = preview.info.category?.trim() || null
+  const tags = [
+    ...new Set((preview.info.tags ?? []).map(tag => tag.trim()).filter(Boolean)),
+  ]
+  const authors = collectAuthorNames(preview.info)
   return {
     prefix: preview.prefix,
     name: preview.name,
@@ -136,12 +264,40 @@ function buildNamespace(preview: PreviewNamespace): SiteNamespace {
     width: preview.width,
     height: preview.height,
     info: preview.info,
+    category,
+    tags,
+    authors,
     icons,
     aliases,
     entries,
     iconCount: icons.length,
     aliasCount: aliases.length,
   }
+}
+
+function namespaceHaystack(namespace: SiteNamespace): string {
+  return [
+    namespace.prefix,
+    namespace.name,
+    namespace.category ?? '',
+    namespace.tags.join(' '),
+    namespace.authors.join(' '),
+  ].join(' ').toLowerCase()
+}
+
+function normalizeFilterValue(value: string | null | undefined): string {
+  return (value ?? '').trim().toLowerCase()
+}
+
+function collectAuthorNames(info: PreviewNamespace['info']): string[] {
+  const authors = Array.isArray(info.author)
+    ? info.author
+    : info.author
+      ? [info.author]
+      : []
+  return [
+    ...new Set(authors.map(author => author.name?.trim()).filter((name): name is string => Boolean(name))),
+  ]
 }
 
 function compareStrings(a: string, b: string): number {

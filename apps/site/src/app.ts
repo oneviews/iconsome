@@ -1,8 +1,15 @@
 import type { PreviewNamespace } from '@iconsome/iconify'
 import type { SiteRoute } from './routes.ts'
-import type { SiteData, SiteIcon, SiteNamespace } from './site-data.ts'
+import type { SiteData, SiteIcon, SiteIconKind, SiteNamespace } from './site-data.ts'
 import { buildSiteHash, parseSiteHash } from './routes.ts'
-import { buildSiteData, findNamespace, findSiteIcon, searchSiteIcons } from './site-data.ts'
+import {
+  buildSiteData,
+  findNamespace,
+  findSiteIcon,
+  listSiteCategories,
+  listSiteTags,
+  searchSiteIcons,
+} from './site-data.ts'
 
 export interface SiteAppOptions {
   namespaces: PreviewNamespace[]
@@ -75,7 +82,12 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   const toast = queryElement<HTMLElement>(root, '[data-role="toast"]')
 
   let route: SiteRoute = { view: 'home' }
-  let query = ''
+  let renderedViewKey: string | null = null
+  let homeQuery = ''
+  let homeCategory = ''
+  let homeTag = ''
+  let namespaceQuery = ''
+  let namespaceKind: SiteIconKind = 'all'
   let currentIcon: SiteIcon | null = null
   let toastTimer: number | undefined
 
@@ -100,13 +112,26 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     }
   }
 
+  function viewKey(next: SiteRoute): string {
+    return next.view === 'home'
+      ? 'home'
+      : `namespace:${next.prefix}`
+  }
+
   function renderRoute(): void {
-    route = parseSiteHash(window.location.hash)
-    query = ''
+    const next = parseSiteHash(window.location.hash)
+    const nextKey = viewKey(next)
+    const sameView = nextKey === renderedViewKey
+    route = next
     if (route.view === 'namespace') {
       const namespace = findNamespace(data, route.prefix)
       if (namespace) {
-        renderNamespaceView(namespace)
+        if (!sameView) {
+          namespaceQuery = ''
+          namespaceKind = 'all'
+          renderedViewKey = nextKey
+          renderNamespaceView(namespace)
+        }
         document.title = `${namespace.name} (${namespace.prefix}) · iconsome site`
         if (route.icon) {
           const icon = findSiteIcon(data, `${namespace.prefix}:${route.icon}`)
@@ -120,13 +145,19 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         }
       }
       else {
-        renderMissingNamespace(route.prefix)
+        if (!sameView) {
+          renderedViewKey = nextKey
+          renderMissingNamespace(route.prefix)
+        }
         document.title = '未找到命名空间 · iconsome site'
         closeDialogWithoutSync()
       }
     }
     else {
-      renderHomeView()
+      if (!sameView) {
+        renderedViewKey = 'home'
+        renderHomeView()
+      }
       document.title = 'iconsome site · 命名空间预览'
       closeDialogWithoutSync()
     }
@@ -150,23 +181,90 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         <span class="stat"><strong>${data.aliasCount}</strong> 个别名</span>
       </div>
       <div class="search-box">
-        <input type="search" data-role="site-search" placeholder="搜索全部图标（名称 / 别名 / prefix）" aria-label="搜索全部图标" autocomplete="off" />
+        <input type="search" data-role="site-search" value="${escapeHtml(homeQuery)}" placeholder="搜索全部图标（名称 / 别名 / 分类 / 标签；支持 -排除与 \"短语\"）" aria-label="搜索全部图标" autocomplete="off" />
       </div>
+      ${renderHomeFilters()}
     </section>
     <section class="home-content" data-role="home-content"></section>`
     renderHomeContent()
+  }
+
+  function renderHomeFilters(): string {
+    const categories = listSiteCategories(data)
+    const tags = listSiteTags(data)
+    const active = homeFiltersActive()
+    return `<div class="filter-bar" data-role="home-filters">
+      <label class="filter-field">
+        <span>分类</span>
+        <select data-filter="home-category" aria-label="按分类筛选">
+          <option value="">全部分类</option>
+          ${categories.map(category => `<option value="${escapeHtml(category)}"${category === homeCategory
+            ? ' selected'
+            : ''}>${escapeHtml(category)}</option>`).join('')}
+        </select>
+      </label>
+      <label class="filter-field">
+        <span>标签</span>
+        <select data-filter="home-tag" aria-label="按标签筛选">
+          <option value="">全部标签</option>
+          ${tags.map(tag => `<option value="${escapeHtml(tag)}"${tag === homeTag
+            ? ' selected'
+            : ''}>${escapeHtml(tag)}</option>`).join('')}
+        </select>
+      </label>
+      <button type="button" class="mini-button" data-action="clear-home-filters"${active
+        ? ''
+        : ' disabled'}>清除筛选</button>
+    </div>`
+  }
+
+  function homeFiltersActive(): boolean {
+    return homeQuery.trim() !== '' || homeCategory !== '' || homeTag !== ''
+  }
+
+  function syncHomeFilterControls(): void {
+    const clearButton = view.querySelector<HTMLButtonElement>('[data-action="clear-home-filters"]')
+    if (clearButton)
+      clearButton.disabled = !homeFiltersActive()
+    const categorySelect = view.querySelector<HTMLSelectElement>('[data-filter="home-category"]')
+    if (categorySelect && categorySelect.value !== homeCategory)
+      categorySelect.value = homeCategory
+    const tagSelect = view.querySelector<HTMLSelectElement>('[data-filter="home-tag"]')
+    if (tagSelect && tagSelect.value !== homeTag)
+      tagSelect.value = homeTag
   }
 
   function renderHomeContent(): void {
     const container = view.querySelector<HTMLElement>('[data-role="home-content"]')
     if (!container)
       return
-    if (query.trim() === '') {
+    syncHomeFilterControls()
+    if (!homeFiltersActive()) {
       container.innerHTML = `<h2 class="section-title">全部命名空间</h2><div class="namespace-grid">${data.namespaces.map(renderNamespaceCard).join('')}</div>`
       return
     }
-    const results = searchSiteIcons(data, query)
-    container.innerHTML = `<div class="results-meta">找到 ${results.length} 个图标</div>${renderIconGrid(results, true)}`
+    const results = searchSiteIcons(data, homeQuery, {
+      category: homeCategory || undefined,
+      tag: homeTag || undefined,
+    })
+    const filters = [
+      homeCategory
+        ? `分类：${homeCategory}`
+        : '',
+      homeTag
+        ? `标签：${homeTag}`
+        : '',
+    ].filter(Boolean)
+    const queryNote = homeQuery.trim() === ''
+      ? ''
+      : `搜索：「${homeQuery.trim()}」`
+    const details = [
+      queryNote,
+      ...filters,
+    ].filter(Boolean).join(' · ')
+    container.innerHTML = `<div class="results-meta" data-role="results-meta">找到 ${results.length} 个图标${details
+      ? ` · ${escapeHtml(details)}`
+      : ''}</div>${renderIconGrid(results, true)}`
   }
 
   function renderNamespaceView(namespace: SiteNamespace): void {
@@ -186,7 +284,12 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
           : ''}
       </section>
       <div class="search-box">
-        <input type="search" data-role="site-search" placeholder="在 ${escapeHtml(namespace.prefix)} 中搜索（名称 / 别名）" aria-label="在命名空间中搜索图标" autocomplete="off" />
+        <input type="search" data-role="site-search" value="${escapeHtml(namespaceQuery)}" placeholder="在 ${escapeHtml(namespace.prefix)} 中搜索（名称 / 别名 / 标签）" aria-label="在命名空间中搜索图标" autocomplete="off" />
+      </div>
+      <div class="collection-toolbar" data-role="namespace-filters" role="group" aria-label="图标集合筛选">
+        <button type="button" class="filter-chip" data-kind="all" aria-pressed="true">全部 (${namespace.entries.length})</button>
+        <button type="button" class="filter-chip" data-kind="icons" aria-pressed="false">图标 (${namespace.iconCount})</button>
+        <button type="button" class="filter-chip" data-kind="aliases" aria-pressed="false">别名 (${namespace.aliasCount})</button>
       </div>
       <div class="results-meta" data-role="results-meta"></div>
       <div data-role="namespace-results"></div>`
@@ -210,12 +313,27 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     const namespace = findNamespace(data, route.prefix)
     if (!namespace)
       return
-    const results = searchSiteIcons(data, query, { namespace: namespace.prefix })
+    const results = searchSiteIcons(data, namespaceQuery, {
+      namespace: namespace.prefix,
+      kind: namespaceKind,
+    })
+    for (const button of view.querySelectorAll<HTMLButtonElement>('[data-kind]')) {
+      const kind = button.getAttribute('data-kind')
+      button.setAttribute('aria-pressed', String(kind === namespaceKind))
+    }
     const meta = view.querySelector<HTMLElement>('[data-role="results-meta"]')
     if (meta) {
-      meta.textContent = query.trim() === ''
-        ? `共 ${namespace.entries.length} 个图标（${namespace.iconCount} 图标 + ${namespace.aliasCount} 别名）`
-        : `匹配 ${results.length} / ${namespace.entries.length} 个图标`
+      if (namespaceQuery.trim() === '' && namespaceKind === 'all') {
+        meta.textContent = `共 ${namespace.entries.length} 个图标（${namespace.iconCount} 图标 + ${namespace.aliasCount} 别名）`
+      }
+      else {
+        const kindLabel = namespaceKind === 'icons'
+          ? ' · 仅图标'
+          : namespaceKind === 'aliases'
+            ? ' · 仅别名'
+            : ''
+        meta.textContent = `匹配 ${results.length} / ${namespace.entries.length} 个图标${kindLabel}`
+      }
     }
     const container = view.querySelector<HTMLElement>('[data-role="namespace-results"]')
     if (container)
@@ -341,26 +459,61 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   }
 
   view.addEventListener('click', (event) => {
-    const tile = (event.target as Element | null)?.closest('.icon-tile')
+    const target = event.target as Element | null
+    const tile = target?.closest('.icon-tile')
     const reference = tile?.getAttribute('data-reference')
-    if (!reference)
+    if (reference) {
+      const icon = findSiteIcon(data, reference)
+      if (!icon)
+        return
+      const hash = buildSiteHash({ view: 'namespace', prefix: icon.namespace, icon: icon.name })
+      if (window.location.hash === hash)
+        openIconDialog(icon)
+      else
+        window.location.hash = hash
       return
-    const icon = findSiteIcon(data, reference)
-    if (!icon)
+    }
+    const action = target?.closest('[data-action]')?.getAttribute('data-action')
+    if (action === 'clear-home-filters') {
+      homeQuery = ''
+      homeCategory = ''
+      homeTag = ''
+      const searchInput = view.querySelector<HTMLInputElement>('[data-role="site-search"]')
+      if (searchInput)
+        searchInput.value = ''
+      refreshResults()
       return
-    const hash = buildSiteHash({ view: 'namespace', prefix: icon.namespace, icon: icon.name })
-    if (window.location.hash === hash)
-      openIconDialog(icon)
-    else
-      window.location.hash = hash
+    }
+    const kindButton = target?.closest<HTMLElement>('[data-kind]')
+    const kind = kindButton?.getAttribute('data-kind')
+    if (kind === 'all' || kind === 'icons' || kind === 'aliases') {
+      namespaceKind = kind
+      refreshResults()
+    }
   })
 
   view.addEventListener('input', (event) => {
     const input = event.target as HTMLInputElement | null
     if (!input || input.getAttribute('data-role') !== 'site-search')
       return
-    query = input.value
+    if (route.view === 'home')
+      homeQuery = input.value
+    else
+      namespaceQuery = input.value
     refreshResults()
+  })
+
+  view.addEventListener('change', (event) => {
+    const select = event.target as HTMLSelectElement | null
+    const filter = select?.getAttribute('data-filter')
+    if (filter === 'home-category') {
+      homeCategory = select!.value
+      refreshResults()
+    }
+    else if (filter === 'home-tag') {
+      homeTag = select!.value
+      refreshResults()
+    }
   })
 
   dialog.addEventListener('click', (event) => {
