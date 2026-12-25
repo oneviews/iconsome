@@ -46,6 +46,8 @@ const SHELL_HTML = `
         <p class="dialog-meta" data-role="dialog-meta"></p>
         <p class="dialog-alias" data-role="dialog-alias" hidden></p>
         <div class="dialog-actions">
+          <button type="button" class="mini-button" data-action="copy-link">复制链接</button>
+          <button type="button" class="mini-button" data-action="copy-iconify">复制 Iconify 用法</button>
           <button type="button" class="mini-button" data-action="copy-svg">复制 SVG 源码</button>
           <button type="button" class="mini-button" data-action="copy-body">复制 body</button>
         </div>
@@ -106,15 +108,27 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       if (namespace) {
         renderNamespaceView(namespace)
         document.title = `${namespace.name} (${namespace.prefix}) · iconsome site`
+        if (route.icon) {
+          const icon = findSiteIcon(data, `${namespace.prefix}:${route.icon}`)
+          if (icon)
+            openIconDialog(icon)
+          else
+            closeDialogWithoutSync()
+        }
+        else {
+          closeDialogWithoutSync()
+        }
       }
       else {
         renderMissingNamespace(route.prefix)
         document.title = '未找到命名空间 · iconsome site'
+        closeDialogWithoutSync()
       }
     }
     else {
       renderHomeView()
       document.title = 'iconsome site · 命名空间预览'
+      closeDialogWithoutSync()
     }
   }
 
@@ -271,6 +285,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
 
   function openIconDialog(icon: SiteIcon): void {
     currentIcon = icon
+    const namespace = findNamespace(data, icon.namespace)
+    document.title = `${icon.name} · ${namespace?.name ?? icon.namespace} · iconsome site`
     dialogPrefix.textContent = icon.namespace
     dialogName.textContent = icon.name
     dialogPreview.innerHTML = icon.svg
@@ -294,15 +310,34 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     }
   }
 
-  function closeDialog(): void {
+  function hideDialogElement(): void {
     if (typeof dialog.close === 'function') {
       if (dialog.open)
         dialog.close()
     }
-    else {
+    else if (dialog.hasAttribute('open')) {
       dialog.removeAttribute('open')
     }
+  }
+
+  function closeDialog(): void {
+    hideDialogElement()
     currentIcon = null
+    if (route.view === 'namespace' && route.icon) {
+      const target = buildSiteHash({ view: 'namespace', prefix: route.prefix })
+      if (window.location.hash !== target)
+        window.location.hash = target
+    }
+  }
+
+  function closeDialogWithoutSync(): void {
+    hideDialogElement()
+    currentIcon = null
+  }
+
+  function iconDeepLink(icon: SiteIcon): string {
+    const hash = buildSiteHash({ view: 'namespace', prefix: icon.namespace, icon: icon.name })
+    return `${window.location.origin}${window.location.pathname}${hash}`
   }
 
   view.addEventListener('click', (event) => {
@@ -311,8 +346,13 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     if (!reference)
       return
     const icon = findSiteIcon(data, reference)
-    if (icon)
+    if (!icon)
+      return
+    const hash = buildSiteHash({ view: 'namespace', prefix: icon.namespace, icon: icon.name })
+    if (window.location.hash === hash)
       openIconDialog(icon)
+    else
+      window.location.hash = hash
   })
 
   view.addEventListener('input', (event) => {
@@ -334,6 +374,14 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       void copyText(currentIcon.reference, `已复制引用 ${currentIcon.reference}`)
       return
     }
+    if (action === 'copy-link' && currentIcon) {
+      void copyText(iconDeepLink(currentIcon), '已复制图标链接')
+      return
+    }
+    if (action === 'copy-iconify' && currentIcon) {
+      void copyText(`<span class="iconify" data-icon="${currentIcon.reference}"></span>`, '已复制 Iconify 用法')
+      return
+    }
     if (action === 'copy-svg' && currentIcon) {
       void copyText(currentIcon.svg, '已复制 SVG 源码')
       return
@@ -346,10 +394,41 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       closeDialog()
   })
 
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault()
+    closeDialog()
+  })
   window.addEventListener('hashchange', renderRoute)
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      if (dialog.open) {
+        event.preventDefault()
+        closeDialog()
+      }
+      return
+    }
+    if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey)
+      return
+    if (isEditableTarget(event.target))
+      return
+    const input = view.querySelector<HTMLInputElement>('[data-role="site-search"]')
+    if (!input)
+      return
+    event.preventDefault()
+    input.focus()
+    input.select()
+  })
   renderRoute()
 
   return { data }
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  const element = target as HTMLElement | null
+  if (!element || typeof element.tagName !== 'string')
+    return false
+  const tag = element.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || element.isContentEditable
 }
 
 function queryElement<T extends Element>(root: ParentNode, selector: string): T {
