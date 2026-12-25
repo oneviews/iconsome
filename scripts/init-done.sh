@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# Idempotent initialization for the `done` deployment host (one@143.198.142.18).
+#
+# Usage (as root on the host, e.g. via the documented human gate):
+#   sudo bash /tmp/init-done.sh
+#
+# What it does:
+#   - installs nginx (static HTTP, no domain yet) + rsync + curl
+#   - creates /srv/iconsome/{releases,shared} owned by the app user
+#   - manages /srv/iconsome/current as a symlink and seeds a placeholder index.html
+#   - writes an nginx site serving /srv/iconsome/current on port 80
+#   - opens 80/443 in ufw when ufw is active
+#
+# Re-running is safe: existing releases, the current symlink target and non-empty
+# config files are preserved/updated in place.
+
+set -euo pipefail
+
+APP_USER="${APP_USER:-one}"
+APP_ROOT="${APP_ROOT:-/srv/iconsome}"
+WEB_ROOT="${APP_ROOT}/current"
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "error: this script must run as root (use sudo bash $0)" >&2
+  exit 1
+fi
+
+if ! id -u "$APP_USER" >/dev/null 2>&1; then
+  echo "error: user '$APP_USER' does not exist" >&2
+  exit 1
+fi
+APP_GROUP="$(id -gn "$APP_USER")"
+
+echo "==> Installing base packages (nginx, rsync, curl)"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y --no-install-recommends nginx rsync curl ca-certificates
+
+echo "==> Creating ${APP_ROOT} layout"
+mkdir -p "${APP_ROOT}/releases" "${APP_ROOT}/shared"
+chown -R "${APP_USER}:${APP_GROUP}" "${APP_ROOT}"
+chmod 755 "${APP_ROOT}" "${APP_ROOT}/releases" "${APP_ROOT}/shared"
+
+PLACEHOLDER="${APP_ROOT}/shared/index.html"
+if [ ! -f "$PLACEHOLDER" ]; then
+  cat >"$PLACEHOLDER" <<'HTML'
+<!doctype html>
+<html lang="zh-CN">
+  <head><meta charset="utf-8"><title>iconsome</title></head>
+  <body><h1>iconsome</h1><p>Deployment host is ready. Waiting for the first deploy workflow run.</p></body>
+</html>
+HTML
+  chown "${APP_USER}:${APP_GROUP}" "$PLACEHOLDER"
+  chmod 644 "$PLACEHOLDER"
+fi
+
+if [ ! -e "${WEB_ROOT}" ] && [ ! -L "${WEB_ROOT}" ]; then
+  ln -sfn "${APP_ROOT}/shared" "${WEB_ROOT}"
+fi
+chown -h "${APP_USER}:${APP_GROUP}" "${WEB_ROOT}" 2>/dev/null || true
+
+echo "==> Configuring nginx site"
+NGINX_SITE="/etc/nginx/sites-available/iconsome"
+TMP_SITE="$(mktemp)"
+cat >"$TMP_SITE" <<'NGINX'
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+
+    root /srv/iconsome/current;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+}
+NGINX
+
+if [ ! -f "$NGINX_SITE" ] || ! cmp -s "$TMP_SITE" "$NGINX_SITE"; then
+  install -m 644 "$TMP_SITE" "$NGINX_SITE"
+fi
+rm -f "$TMP_SITE"
+
+ln -sfn ../sites-available/iconsome /etc/nginx/sites-enabled/iconsome
+rm -f /etc/nginx/sites-enabled/default
+
+nginx -t
+systemctl enable nginx >/dev/null 2>&1 || true
+if systemctl is-active --quiet nginx; then
+  systemctl reload nginx
+else
+  systemctl start nginx
+fi
+
+echo "==> Configuring firewall (ufw, only when active)"
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | head -n 1 | grep -q "Status: active"; then
+  ufw allow 80/tcp
+  ufw allow 443/tcp
+else
+  echo "ufw is not active; skipped firewall rules"
+fi
+
+echo "==> Verifying"
+chown -R "${APP_USER}:${APP_GROUP}" "${APP_ROOT}"
+systemctl is-active --quiet nginx
+curl -fsSI http://127.0.0.1/ | head -n 1
+
+echo "done: ${WEB_ROOT} -> $(readlink -f "${WEB_ROOT}")"
+echo "nginx is active; /healthz and / should return 200."
