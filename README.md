@@ -63,7 +63,7 @@ pnpm test
 pnpm validate:sets
 pnpm build:sets
 
-pnpm --filter @iconsome/draw dev      # 单图标编辑器
+pnpm --filter @iconsome/draw dev      # 单图标编辑器（节点编辑、变换/对齐、导出预设）
 pnpm --filter @iconsome/compose dev   # 命名空间组合编辑器（多选/对齐分布/分组/布尔/参考线；Cmd/Ctrl+滚轮缩放）
 pnpm --filter @iconsome/site dev      # 命名空间预览站点（深链、分类/标签筛选、搜索增强、明暗主题）
 pnpm --filter @iconsome/site build    # 构建静态站点到 apps/site/dist/
