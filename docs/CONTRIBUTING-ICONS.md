@@ -52,11 +52,13 @@
    - 同步所有图标的 body / 尺寸并重算 `info.total`；`info.version` 缺失时生成确定性的 `0.1.0+<hash>`；
    - 保留已有 `info`、变换属性与 `aliases`。
 
-4. 校验与构建：
+4. 校验、构建与本地预览站点：
 
    ```sh
    pnpm validate:sets
    pnpm build:sets   # 可选：检查 dist/iconify/example/preview.json
+   pnpm --filter @iconsome/site dev    # 可选：启动本地站点预览新图标（sets/ 变更自动刷新）
+   pnpm --filter @iconsome/site build  # 可选：生成纯静态站点到 apps/site/dist/
    ```
 
 5. 提交并开 PR：
@@ -133,6 +135,7 @@
    pnpm sync:sets     # 填充 icons[].body、info.total、info.version
    pnpm validate:sets # 应输出 [OK] sets/acme
    pnpm build:sets    # 产出 dist/iconify/acme/{iconify.json,preview.json}
+   pnpm --filter @iconsome/site dev  # 可选：在预览站点查看新的命名空间
    ```
 
 4. 按通用 PR 流程提交：commit 信息如 `feat(iconify): add acme icon set`，PR 标题符合 Conventional Commits，正文关联 Issue。

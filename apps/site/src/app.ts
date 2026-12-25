@@ -1,0 +1,416 @@
+import type { PreviewNamespace } from '@iconsome/iconify'
+import type { SiteRoute } from './routes.ts'
+import type { SiteData, SiteIcon, SiteNamespace } from './site-data.ts'
+import { buildSiteHash, parseSiteHash } from './routes.ts'
+import { buildSiteData, findNamespace, findSiteIcon, searchSiteIcons } from './site-data.ts'
+
+export interface SiteAppOptions {
+  namespaces: PreviewNamespace[]
+}
+
+export interface SiteAppHandle {
+  data: SiteData
+}
+
+const SHELL_HTML = `
+<div class="site-app">
+  <header class="site-header">
+    <a class="brand" href="#/" aria-label="iconsome site 首页">
+      <span class="brand-mark" aria-hidden="true">◈</span>
+      <span class="brand-name">iconsome <strong>site</strong></span>
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="#/" data-role="nav-home">命名空间</a>
+    </nav>
+    <span class="site-tagline">Iconify 命名空间预览</span>
+  </header>
+  <main class="site-main" data-role="view"></main>
+  <footer class="site-footer">
+    <span>iconsome · 命名空间预览与文档</span>
+  </footer>
+  <dialog class="icon-dialog" data-role="icon-dialog" aria-label="图标详情">
+    <div class="dialog-head">
+      <div class="dialog-title">
+        <span class="badge prefix" data-role="dialog-prefix"></span>
+        <h2 data-role="dialog-name"></h2>
+      </div>
+      <button type="button" class="ghost-button" data-action="close-dialog">关闭</button>
+    </div>
+    <div class="dialog-body">
+      <div class="dialog-preview" data-role="dialog-preview"></div>
+      <div class="dialog-info">
+        <p class="dialog-reference">
+          <code data-role="dialog-reference"></code>
+          <button type="button" class="mini-button primary" data-action="copy-reference">复制引用</button>
+        </p>
+        <p class="dialog-meta" data-role="dialog-meta"></p>
+        <p class="dialog-alias" data-role="dialog-alias" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" class="mini-button" data-action="copy-svg">复制 SVG 源码</button>
+          <button type="button" class="mini-button" data-action="copy-body">复制 body</button>
+        </div>
+        <pre class="dialog-code"><code data-role="dialog-svg"></code></pre>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" data-role="toast" role="status" hidden></div>
+</div>
+`
+
+export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAppHandle {
+  root.innerHTML = SHELL_HTML
+
+  const data = buildSiteData(options.namespaces)
+  const view = queryElement<HTMLElement>(root, '[data-role="view"]')
+  const dialog = queryElement<HTMLDialogElement>(root, '[data-role="icon-dialog"]')
+  const dialogPrefix = queryElement<HTMLElement>(root, '[data-role="dialog-prefix"]')
+  const dialogName = queryElement<HTMLElement>(root, '[data-role="dialog-name"]')
+  const dialogPreview = queryElement<HTMLElement>(root, '[data-role="dialog-preview"]')
+  const dialogReference = queryElement<HTMLElement>(root, '[data-role="dialog-reference"]')
+  const dialogMeta = queryElement<HTMLElement>(root, '[data-role="dialog-meta"]')
+  const dialogAlias = queryElement<HTMLElement>(root, '[data-role="dialog-alias"]')
+  const dialogSvg = queryElement<HTMLElement>(root, '[data-role="dialog-svg"]')
+  const toast = queryElement<HTMLElement>(root, '[data-role="toast"]')
+
+  let route: SiteRoute = { view: 'home' }
+  let query = ''
+  let currentIcon: SiteIcon | null = null
+  let toastTimer: number | undefined
+
+  function showToast(message: string): void {
+    toast.textContent = message
+    toast.hidden = false
+    window.clearTimeout(toastTimer)
+    toastTimer = window.setTimeout(() => {
+      toast.hidden = true
+    }, 2200)
+  }
+
+  async function copyText(text: string, message: string): Promise<void> {
+    try {
+      await writeClipboard(text)
+      showToast(message)
+    }
+    catch (error) {
+      showToast(`复制失败：${error instanceof Error
+        ? error.message
+        : String(error)}`)
+    }
+  }
+
+  function renderRoute(): void {
+    route = parseSiteHash(window.location.hash)
+    query = ''
+    if (route.view === 'namespace') {
+      const namespace = findNamespace(data, route.prefix)
+      if (namespace) {
+        renderNamespaceView(namespace)
+        document.title = `${namespace.name} (${namespace.prefix}) · iconsome site`
+      }
+      else {
+        renderMissingNamespace(route.prefix)
+        document.title = '未找到命名空间 · iconsome site'
+      }
+    }
+    else {
+      renderHomeView()
+      document.title = 'iconsome site · 命名空间预览'
+    }
+  }
+
+  function renderHomeView(): void {
+    if (data.namespaces.length === 0) {
+      view.innerHTML = `<section class="hero">
+        <h1>命名空间</h1>
+        <p class="hero-lead">还没有可预览的命名空间。</p>
+        <p class="empty-hint">请在仓库 <code>sets/&lt;prefix&gt;/iconify.json</code> 添加命名空间后重新构建站点。</p>
+      </section>`
+      return
+    }
+    view.innerHTML = `<section class="hero">
+      <h1>命名空间</h1>
+      <p class="hero-lead">浏览 iconsome 的 Iconify 命名空间与图标，支持搜索、预览，并复制 <code>prefix:name</code> 引用或 SVG 源码。</p>
+      <div class="stats">
+        <span class="stat"><strong>${data.namespaces.length}</strong> 个命名空间</span>
+        <span class="stat"><strong>${data.iconCount}</strong> 个图标</span>
+        <span class="stat"><strong>${data.aliasCount}</strong> 个别名</span>
+      </div>
+      <div class="search-box">
+        <input type="search" data-role="site-search" placeholder="搜索全部图标（名称 / 别名 / prefix）" aria-label="搜索全部图标" autocomplete="off" />
+      </div>
+    </section>
+    <section class="home-content" data-role="home-content"></section>`
+    renderHomeContent()
+  }
+
+  function renderHomeContent(): void {
+    const container = view.querySelector<HTMLElement>('[data-role="home-content"]')
+    if (!container)
+      return
+    if (query.trim() === '') {
+      container.innerHTML = `<h2 class="section-title">全部命名空间</h2><div class="namespace-grid">${data.namespaces.map(renderNamespaceCard).join('')}</div>`
+      return
+    }
+    const results = searchSiteIcons(data, query)
+    container.innerHTML = `<div class="results-meta">找到 ${results.length} 个图标</div>${renderIconGrid(results, true)}`
+  }
+
+  function renderNamespaceView(namespace: SiteNamespace): void {
+    const meta = describeNamespace(namespace)
+    view.innerHTML = `<nav class="breadcrumb"><a href="#/">← 所有命名空间</a></nav>
+      <section class="namespace-header">
+        <div class="namespace-title">
+          <h1>${escapeHtml(namespace.name)}</h1>
+          <code class="prefix-chip">${escapeHtml(namespace.prefix)}</code>
+          <span class="version-chip">${escapeHtml(namespace.version ?? '未声明版本')}</span>
+        </div>
+        <dl class="namespace-meta">
+          ${meta.map(item => `<div><dt>${escapeHtml(item.label)}</dt><dd>${escapeHtml(item.value)}</dd></div>`).join('')}
+        </dl>
+        ${namespace.info.tags && namespace.info.tags.length > 0
+          ? `<div class="tag-list">${namespace.info.tags.map(tag => `<span class="tag">${escapeHtml(tag)}</span>`).join('')}</div>`
+          : ''}
+      </section>
+      <div class="search-box">
+        <input type="search" data-role="site-search" placeholder="在 ${escapeHtml(namespace.prefix)} 中搜索（名称 / 别名）" aria-label="在命名空间中搜索图标" autocomplete="off" />
+      </div>
+      <div class="results-meta" data-role="results-meta"></div>
+      <div data-role="namespace-results"></div>`
+    refreshResults()
+  }
+
+  function renderMissingNamespace(prefix: string): void {
+    view.innerHTML = `<nav class="breadcrumb"><a href="#/">← 所有命名空间</a></nav>
+      <section class="empty-panel">
+        <h1>未找到命名空间</h1>
+        <p>没有找到 prefix 为 <code>${escapeHtml(prefix)}</code> 的命名空间。</p>
+        <p><a class="mini-button" href="${buildSiteHash({ view: 'home' })}">返回命名空间列表</a></p>
+      </section>`
+  }
+
+  function refreshResults(): void {
+    if (route.view === 'home') {
+      renderHomeContent()
+      return
+    }
+    const namespace = findNamespace(data, route.prefix)
+    if (!namespace)
+      return
+    const results = searchSiteIcons(data, query, { namespace: namespace.prefix })
+    const meta = view.querySelector<HTMLElement>('[data-role="results-meta"]')
+    if (meta) {
+      meta.textContent = query.trim() === ''
+        ? `共 ${namespace.entries.length} 个图标（${namespace.iconCount} 图标 + ${namespace.aliasCount} 别名）`
+        : `匹配 ${results.length} / ${namespace.entries.length} 个图标`
+    }
+    const container = view.querySelector<HTMLElement>('[data-role="namespace-results"]')
+    if (container)
+      container.innerHTML = renderIconGrid(results, false)
+  }
+
+  function renderIconGrid(icons: SiteIcon[], showNamespace: boolean): string {
+    if (icons.length === 0)
+      return '<p class="empty-hint">没有匹配的图标</p>'
+    return `<div class="icon-grid">${icons.map(icon => renderIconTile(icon, showNamespace)).join('')}</div>`
+  }
+
+  function renderIconTile(icon: SiteIcon, showNamespace: boolean): string {
+    const badges: string[] = []
+    if (icon.isAlias)
+      badges.push(`<span class="badge alias" title="别名 → ${escapeHtml(icon.canonicalName)}">别名</span>`)
+    if (icon.hidden)
+      badges.push('<span class="badge hidden">隐藏</span>')
+    if (showNamespace)
+      badges.push(`<span class="badge prefix">${escapeHtml(icon.namespace)}</span>`)
+    return `<button type="button" class="icon-tile" data-reference="${escapeHtml(icon.reference)}" title="${escapeHtml(`${icon.reference}（${formatNumber(icon.width)}×${formatNumber(icon.height)}）`)}">
+      <span class="icon-preview" aria-hidden="true">${icon.svg}</span>
+      <span class="icon-name">${escapeHtml(icon.name)}</span>
+      <span class="icon-badges">${badges.join('')}</span>
+    </button>`
+  }
+
+  function renderNamespaceCard(namespace: SiteNamespace): string {
+    const meta = describeNamespace(namespace)
+    const previews = namespace.entries.slice(0, 6).map(icon => `<span class="card-icon" aria-hidden="true">${icon.svg}</span>`).join('')
+    const author = meta.find(item => item.label === '作者')?.value ?? ''
+    const license = meta.find(item => item.label === '许可')?.value ?? ''
+    const tags = namespace.info.tags && namespace.info.tags.length > 0
+      ? `<span class="card-tags">${namespace.info.tags.slice(0, 4).map(tag => `<span class="tag">${escapeHtml(tag)}</span>`).join('')}</span>`
+      : ''
+    return `<a class="namespace-card" href="${buildSiteHash({ view: 'namespace', prefix: namespace.prefix })}">
+      <span class="card-head">
+        <span class="prefix-chip">${escapeHtml(namespace.prefix)}</span>
+        <span class="version-chip">${escapeHtml(namespace.version ?? '未声明版本')}</span>
+      </span>
+      <span class="card-title">${escapeHtml(namespace.name)}</span>
+      <span class="card-meta">${namespace.iconCount} 图标 · ${namespace.aliasCount} 别名 · ${formatNumber(namespace.width)}×${formatNumber(namespace.height)}</span>
+      <span class="card-meta">${escapeHtml(author)}${author && license
+        ? ' · '
+        : ''}${escapeHtml(license)}</span>
+      <span class="card-previews">${previews}</span>
+      ${tags}
+    </a>`
+  }
+
+  function describeNamespace(namespace: SiteNamespace): { label: string, value: string }[] {
+    const info = namespace.info
+    const items: { label: string, value: string }[] = [
+      { label: '图标 / 别名', value: `${namespace.iconCount} 图标 · ${namespace.aliasCount} 别名` },
+      { label: '默认尺寸', value: `${formatNumber(namespace.width)}×${formatNumber(namespace.height)}` },
+    ]
+    const authors = formatAuthors(info)
+    if (authors)
+      items.push({ label: '作者', value: authors })
+    const licenses = formatLicenses(info)
+    if (licenses)
+      items.push({ label: '许可', value: licenses })
+    if (info.category)
+      items.push({ label: '分类', value: info.category })
+    return items
+  }
+
+  function openIconDialog(icon: SiteIcon): void {
+    currentIcon = icon
+    dialogPrefix.textContent = icon.namespace
+    dialogName.textContent = icon.name
+    dialogPreview.innerHTML = icon.svg
+    dialogReference.textContent = icon.reference
+    dialogMeta.textContent = `${formatNumber(icon.width)}×${formatNumber(icon.height)}${icon.hidden ? ' · 隐藏图标' : ''}`
+    if (icon.isAlias) {
+      dialogAlias.textContent = `别名指向 ${icon.namespace}:${icon.canonicalName}`
+      dialogAlias.hidden = false
+    }
+    else {
+      dialogAlias.textContent = ''
+      dialogAlias.hidden = true
+    }
+    dialogSvg.textContent = icon.svg
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open)
+        dialog.showModal()
+    }
+    else {
+      dialog.setAttribute('open', '')
+    }
+  }
+
+  function closeDialog(): void {
+    if (typeof dialog.close === 'function') {
+      if (dialog.open)
+        dialog.close()
+    }
+    else {
+      dialog.removeAttribute('open')
+    }
+    currentIcon = null
+  }
+
+  view.addEventListener('click', (event) => {
+    const tile = (event.target as Element | null)?.closest('.icon-tile')
+    const reference = tile?.getAttribute('data-reference')
+    if (!reference)
+      return
+    const icon = findSiteIcon(data, reference)
+    if (icon)
+      openIconDialog(icon)
+  })
+
+  view.addEventListener('input', (event) => {
+    const input = event.target as HTMLInputElement | null
+    if (!input || input.getAttribute('data-role') !== 'site-search')
+      return
+    query = input.value
+    refreshResults()
+  })
+
+  dialog.addEventListener('click', (event) => {
+    const target = event.target as Element | null
+    const action = target?.closest('[data-action]')?.getAttribute('data-action')
+    if (action === 'close-dialog') {
+      closeDialog()
+      return
+    }
+    if (action === 'copy-reference' && currentIcon) {
+      void copyText(currentIcon.reference, `已复制引用 ${currentIcon.reference}`)
+      return
+    }
+    if (action === 'copy-svg' && currentIcon) {
+      void copyText(currentIcon.svg, '已复制 SVG 源码')
+      return
+    }
+    if (action === 'copy-body' && currentIcon) {
+      void copyText(currentIcon.body, '已复制 body')
+      return
+    }
+    if (event.target === dialog)
+      closeDialog()
+  })
+
+  window.addEventListener('hashchange', renderRoute)
+  renderRoute()
+
+  return { data }
+}
+
+function queryElement<T extends Element>(root: ParentNode, selector: string): T {
+  const element = root.querySelector<T>(selector)
+  if (!element)
+    throw new Error(`Missing element ${selector}`)
+  return element
+}
+
+async function writeClipboard(text: string): Promise<void> {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text)
+      return
+    }
+    catch {
+      // Fall through to the textarea fallback below.
+    }
+  }
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.style.position = 'fixed'
+  textarea.style.opacity = '0'
+  document.body.append(textarea)
+  textarea.select()
+  const succeeded = document.execCommand('copy')
+  textarea.remove()
+  if (!succeeded)
+    throw new Error('当前浏览器不支持复制到剪贴板')
+}
+
+function formatAuthors(info: PreviewNamespace['info']): string {
+  const authors = Array.isArray(info.author)
+    ? info.author
+    : info.author
+      ? [info.author]
+      : []
+  return authors.map(author => author.name).filter(Boolean).join(', ')
+}
+
+function formatLicenses(info: PreviewNamespace['info']): string {
+  const licenses = Array.isArray(info.license)
+    ? info.license
+    : info.license
+      ? [info.license]
+      : []
+  return licenses.map(license => license.spdx ?? license.title).filter(Boolean).join(', ')
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function formatNumber(value: number): string {
+  const normalized = Object.is(value, -0)
+    ? 0
+    : value
+  return String(Number(normalized.toFixed(4)))
+}
