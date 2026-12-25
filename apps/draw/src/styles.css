@@ -663,3 +663,36 @@ select.prop-input {
   margin: 0 2px;
   background: var(--border);
 }
+
+.selection-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.selection-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.action-label {
+  min-width: 32px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.export-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.export-check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text);
+}

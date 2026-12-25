@@ -1,14 +1,16 @@
 import type { PathCommand, Point, SvgDocument, SvgElement, SvgNode } from '@iconsome/svg'
 import type { FileHandleLike } from './browser-files.ts'
+import type { ExportSizePreset, SvgExportOptions } from './export.ts'
 import type { HistoryState } from './history.ts'
 import type { PathControlKind } from './path-edit.ts'
 import type { PropertyDefinition } from './properties.ts'
+import type { DrawAlignMode, DrawTransformOperation } from './transform.ts'
 import type { ElementPath } from './tree.ts'
 import type { ViewSize, ViewState } from './view.ts'
 import type { DrawWorkspaceState, ViewBox } from './workspace.ts'
 import { getAttribute, getRootElement, parsePathData, serializePathData } from '@iconsome/svg'
 import { copyTextToClipboard, openSvgFile, saveSvgFile } from './browser-files.ts'
-import { buildSvgExport } from './export.ts'
+import { buildSvgExport, EXPORT_SIZE_PRESETS } from './export.ts'
 import {
   canRedo,
   canUndo,
@@ -30,6 +32,7 @@ import {
   splitPathSegmentAt,
 } from './path-edit.ts'
 import { EDITABLE_PROPERTIES, getCommonPropertyValue, validatePropertyValue } from './properties.ts'
+import { alignSelection, transformSelection } from './transform.ts'
 import { elementPathId, getElementBBoxInRoot, pruneSelection, toggleElementSelection, updateElementsAttributes } from './tree.ts'
 import {
   createViewState,
@@ -133,6 +136,26 @@ const SHELL_HTML = `
         <dl class="prop-list" data-role="doc-props"></dl>
       </section>
       <section class="panel-section">
+        <h2 class="panel-title">导出预设</h2>
+        <div class="export-options" data-role="export-options">
+          <label class="prop-field">
+            <span class="prop-field-label">尺寸</span>
+            <div class="prop-field-control">
+              <select class="prop-input" data-role="export-size" aria-label="导出尺寸预设">
+                <option value="original">原始尺寸</option>
+                <option value="16">16 × 16</option>
+                <option value="24">24 × 24</option>
+                <option value="32">32 × 32</option>
+                <option value="48">48 × 48</option>
+                <option value="64">64 × 64</option>
+              </select>
+            </div>
+          </label>
+          <label class="export-check"><input type="checkbox" data-role="export-fit" /> 裁剪 viewBox 到内容</label>
+          <label class="export-check"><input type="checkbox" data-role="export-optimize" checked /> 优化（移除注释/空白并排序属性）</label>
+        </div>
+      </section>
+      <section class="panel-section">
         <h2 class="panel-title">元素属性</h2>
         <div data-role="element-props"></div>
       </section>
@@ -176,6 +199,9 @@ export class DrawApp {
   private readonly pathEditorEl: HTMLElement
   private readonly undoButtonEl: HTMLButtonElement
   private readonly redoButtonEl: HTMLButtonElement
+  private readonly exportSizeEl: HTMLSelectElement
+  private readonly exportFitEl: HTMLInputElement
+  private readonly exportOptimizeEl: HTMLInputElement
 
   private state: DrawWorkspaceState = createNewWorkspaceState()
   private rootElement: SvgElement
@@ -218,6 +244,9 @@ export class DrawApp {
     this.pathEditorEl = this.query('[data-role="path-editor"]')
     this.undoButtonEl = this.query<HTMLButtonElement>('[data-action="undo"]')
     this.redoButtonEl = this.query<HTMLButtonElement>('[data-action="redo"]')
+    this.exportSizeEl = this.query<HTMLSelectElement>('[data-role="export-size"]')
+    this.exportFitEl = this.query<HTMLInputElement>('[data-role="export-fit"]')
+    this.exportOptimizeEl = this.query<HTMLInputElement>('[data-role="export-optimize"]')
 
     this.rootElement = getRootElement(this.state.document)
     this.currentViewBox = resolveDocumentViewBox(this.state.document)
@@ -339,9 +368,21 @@ export class DrawApp {
     }
   }
 
+  private currentExportOptions(): SvgExportOptions {
+    const rawSize = this.exportSizeEl.value
+    const sizePreset = (EXPORT_SIZE_PRESETS as readonly string[]).includes(rawSize)
+      ? rawSize as ExportSizePreset
+      : 'original'
+    return {
+      sizePreset,
+      fitContent: this.exportFitEl.checked,
+      optimize: this.exportOptimizeEl.checked,
+    }
+  }
+
   async handleExportSvg(): Promise<void> {
     try {
-      const exported = buildSvgExport(this.state.document, this.state.fileName)
+      const exported = buildSvgExport(this.state.document, this.state.fileName, this.currentExportOptions())
       const saved = await saveSvgFile({ text: exported.content, suggestedName: exported.fileName, handle: null })
       if (!saved)
         return
@@ -354,7 +395,7 @@ export class DrawApp {
 
   async handleCopySource(): Promise<void> {
     try {
-      const exported = buildSvgExport(this.state.document, this.state.fileName)
+      const exported = buildSvgExport(this.state.document, this.state.fileName, this.currentExportOptions())
       await copyTextToClipboard(exported.content)
       this.showBanner('已复制 SVG 源码', 'info')
     }
@@ -564,6 +605,33 @@ export class DrawApp {
         this.updateSelectionUi()
       }
       return
+    }
+    if (!typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      let dx = 0
+      let dy = 0
+      if (event.key === 'ArrowLeft')
+        dx = -1
+      else if (event.key === 'ArrowRight')
+        dx = 1
+      else if (event.key === 'ArrowUp')
+        dy = -1
+      else if (event.key === 'ArrowDown')
+        dy = 1
+      if (dx !== 0 || dy !== 0) {
+        const step = event.shiftKey
+          ? 10
+          : 1
+        if (this.activePathContext() && this.activeNodeIndex !== null) {
+          event.preventDefault()
+          this.nudgeActivePathNode(dx * step, dy * step)
+          return
+        }
+        if (this.selection.length > 0) {
+          event.preventDefault()
+          this.nudgeSelection(dx * step, dy * step)
+          return
+        }
+      }
     }
     if (!(event.metaKey || event.ctrlKey))
       return
@@ -873,9 +941,152 @@ export class DrawApp {
     container.append(list)
 
     const selectedElements = this.getSelectedElements()
+    container.append(this.createSelectionActions(selectedElements.length))
     if (selectedElements.length > 0)
       this.renderPropertyForm(container, selectedElements)
     this.renderPathEditor()
+  }
+
+  private createSelectionActions(selectedCount: number): HTMLElement {
+    const actions = document.createElement('div')
+    actions.className = 'selection-actions'
+
+    const transforms = document.createElement('div')
+    transforms.className = 'selection-action-group'
+    transforms.setAttribute('role', 'group')
+    transforms.setAttribute('aria-label', '变换')
+    const transformLabel = document.createElement('span')
+    transformLabel.className = 'action-label'
+    transformLabel.textContent = '变换'
+    transforms.append(transformLabel)
+    const transformButtons: Array<[string, string, string]> = [
+      ['rotate-left', '↺ 90°', '逆时针旋转 90°'],
+      ['rotate-right', '↻ 90°', '顺时针旋转 90°'],
+      ['flip-horizontal', '水平翻转', '水平翻转'],
+      ['flip-vertical', '垂直翻转', '垂直翻转'],
+      ['scale-down', '缩小', '缩小为 0.8 倍'],
+      ['scale-up', '放大', '放大为 1.25 倍'],
+    ]
+    for (const [action, label, title] of transformButtons) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'tool-button compact'
+      button.dataset.transformAction = action
+      button.textContent = label
+      button.title = title
+      button.addEventListener('click', () => this.handleTransformAction(action))
+      transforms.append(button)
+    }
+    actions.append(transforms)
+
+    if (selectedCount >= 2) {
+      const alignGroup = document.createElement('div')
+      alignGroup.className = 'selection-action-group'
+      alignGroup.setAttribute('role', 'group')
+      alignGroup.setAttribute('aria-label', '对齐')
+      const alignLabel = document.createElement('span')
+      alignLabel.className = 'action-label'
+      alignLabel.textContent = '对齐'
+      alignGroup.append(alignLabel)
+      const alignButtons: Array<[DrawAlignMode, string, string]> = [
+        ['left', '左', '左对齐'],
+        ['center-x', '水平居中', '水平居中对齐'],
+        ['right', '右', '右对齐'],
+        ['top', '上', '顶对齐'],
+        ['middle', '垂直居中', '垂直居中对齐'],
+        ['bottom', '下', '底对齐'],
+      ]
+      for (const [mode, label, title] of alignButtons) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'tool-button compact'
+        button.dataset.align = mode
+        button.textContent = label
+        button.title = title
+        button.addEventListener('click', () => this.handleAlignSelection(mode))
+        alignGroup.append(button)
+      }
+      actions.append(alignGroup)
+    }
+    return actions
+  }
+
+  private handleTransformAction(action: string): void {
+    const selected = this.getSelectedElements()
+    if (selected.length === 0)
+      return
+    let operation: DrawTransformOperation | null = null
+    switch (action) {
+      case 'rotate-left':
+        operation = { type: 'rotate', angle: -90 }
+        break
+      case 'rotate-right':
+        operation = { type: 'rotate', angle: 90 }
+        break
+      case 'flip-horizontal':
+        operation = { type: 'flip', axis: 'horizontal' }
+        break
+      case 'flip-vertical':
+        operation = { type: 'flip', axis: 'vertical' }
+        break
+      case 'scale-down':
+        operation = { type: 'scale', factor: 0.8 }
+        break
+      case 'scale-up':
+        operation = { type: 'scale', factor: 1.25 }
+        break
+    }
+    if (!operation)
+      return
+    const next = transformSelection(this.state.document, selected.map(item => item.path), operation)
+    if (!next) {
+      this.showBanner('无法变换选中的元素：缺少有效几何或无效的 transform', 'error')
+      return
+    }
+    if (next === this.state.document)
+      return
+    this.applyDocumentEdit(next, { rebuildPanel: true })
+  }
+
+  private handleAlignSelection(mode: DrawAlignMode): void {
+    const selected = this.getSelectedElements()
+    if (selected.length < 2)
+      return
+    const next = alignSelection(this.state.document, selected.map(item => item.path), mode)
+    if (!next) {
+      this.showBanner('无法对齐选中的元素：缺少有效几何或无效的 transform', 'error')
+      return
+    }
+    if (next === this.state.document)
+      return
+    this.applyDocumentEdit(next, { rebuildPanel: true })
+  }
+
+  private nudgeSelection(dx: number, dy: number): void {
+    const selected = this.getSelectedElements()
+    if (selected.length === 0)
+      return
+    const next = transformSelection(this.state.document, selected.map(item => item.path), { type: 'move', dx, dy })
+    if (!next)
+      return
+    this.applyDocumentEdit(next, {
+      rebuildPanel: true,
+      coalesceKey: `transform:nudge:${this.selection.join(',')}`,
+    })
+  }
+
+  private nudgeActivePathNode(dx: number, dy: number): void {
+    const context = this.activePathContext()
+    if (!context || this.activeNodeIndex === null)
+      return
+    const anchor = getPathAnchorNodes(context.commands).find(node => node.commandIndex === this.activeNodeIndex)
+    if (!anchor)
+      return
+    const next = movePathAnchor(context.commands, anchor.commandIndex, anchor.x + dx, anchor.y + dy)
+    this.commitPathCommands(context.selected.path, next, {
+      rebuildPanel: true,
+      coalesceKey: `node-nudge:${context.id}:${anchor.commandIndex}`,
+    })
   }
 
   private renderPropertyForm(container: HTMLElement, selectedElements: SelectedElement[]): void {
@@ -1179,7 +1390,11 @@ export class DrawApp {
     }
   }
 
-  private commitPathCommands(path: ElementPath, commands: PathCommand[], options: { rebuildPanel: boolean } = { rebuildPanel: true }): void {
+  private commitPathCommands(
+    path: ElementPath,
+    commands: PathCommand[],
+    options: { rebuildPanel: boolean, coalesceKey?: string } = { rebuildPanel: true },
+  ): void {
     const nextDocument = updateElementsAttributes(this.state.document, [path], {
       d: serializePathData(commands),
     })

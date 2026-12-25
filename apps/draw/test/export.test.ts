@@ -36,3 +36,56 @@ test('buildSvgExport returns normalized file name and svg metadata', () => {
   assert.equal(exported.content, buildSvgExportContent(doc))
   assert.equal(buildSvgExport(doc, 'star.SVG').fileName, 'star.SVG')
 })
+
+test('applies size presets without changing viewBox or source document', () => {
+  const doc = parseSvg('<svg viewBox="0 0 24 24" width="24" height="24"><path d="M0 0h24v24H0z"/></svg>')
+  const content = buildSvgExportContent(doc, { sizePreset: '64' })
+  const root = getRootElement(parseSvg(content))
+  assert.equal(getAttribute(root, 'width'), '64')
+  assert.equal(getAttribute(root, 'height'), '64')
+  assert.equal(getAttribute(root, 'viewBox'), '0 0 24 24')
+  // Source document is untouched.
+  assert.equal(getAttribute(getRootElement(doc), 'width'), '24')
+  assert.equal(getAttribute(getRootElement(doc), 'height'), '24')
+})
+
+test('crops the viewBox to content bounds when fitContent is enabled', () => {
+  const doc = parseSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="6"/></svg>')
+  const fitted = parseSvg(buildSvgExportContent(doc, { fitContent: true }))
+  const root = getRootElement(fitted)
+  const viewBox = (getAttribute(root, 'viewBox') ?? '').split(' ').map(Number)
+  assert.ok(Math.abs(viewBox[0]! - 6) < 1e-4)
+  assert.ok(Math.abs(viewBox[1]! - 6) < 1e-4)
+  assert.ok(Math.abs(viewBox[2]! - 12) < 1e-4)
+  assert.ok(Math.abs(viewBox[3]! - 12) < 1e-4)
+  assert.equal(getAttribute(root, 'width'), '12')
+  assert.equal(getAttribute(root, 'height'), '12')
+
+  const sized = parseSvg(buildSvgExportContent(doc, { fitContent: true, sizePreset: '32' }))
+  const sizedRoot = getRootElement(sized)
+  assert.equal(getAttribute(sizedRoot, 'width'), '32')
+  assert.equal(getAttribute(sizedRoot, 'height'), '32')
+  assert.equal(getAttribute(sizedRoot, 'viewBox'), getAttribute(root, 'viewBox'))
+
+  // Empty/defs-only content keeps the original viewBox.
+  const empty = parseSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs></defs></svg>')
+  assert.equal(getAttribute(getRootElement(parseSvg(buildSvgExportContent(empty, { fitContent: true }))), 'viewBox'), '0 0 24 24')
+})
+
+test('optimizes export by removing comments and whitespace', () => {
+  const doc = parseSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">\n  <!-- remove me -->\n  <path d="M0 0h24v24H0z" data-b="2" data-a="1"/>\n</svg>')
+  const plain = buildSvgExportContent(doc)
+  assert.ok(plain.includes('<!-- remove me -->'))
+  const optimized = buildSvgExportContent(doc, { optimize: true })
+  assert.equal(optimized.includes('<!-- remove me -->'), false)
+  assert.ok(optimized.includes('<path d="M0 0h24v24H0z" data-a="1" data-b="2"/>'))
+  assert.doesNotThrow(() => parseSvg(optimized))
+})
+
+test('buildSvgExport passes export preset options', () => {
+  const doc = parseSvg('<svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>')
+  const exported = buildSvgExport(doc, 'icon.svg', { sizePreset: '48', optimize: true })
+  assert.equal(exported.fileName, 'icon.svg')
+  assert.ok(exported.content.includes('width="48"'))
+  assert.ok(exported.content.includes('height="48"'))
+})
