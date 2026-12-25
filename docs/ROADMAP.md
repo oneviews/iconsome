@@ -2,7 +2,7 @@
 
 里程碑对应 GitHub Milestones 与 Project 看板；详细任务在 Issues 中跟踪。
 
-> 状态：**M0–M4 已完成**。
+> 状态：**M0–M4 已完成**；当前推进 **M5 域名与发布**。
 
 ## M0 工程基座（Epic #1）· ✅ 已完成
 
@@ -64,9 +64,17 @@
 
 退出条件：修改或新增图标后，启动站点即可本地预览最新命名空间，并可构建静态产物发布。
 
-待办：绑定正式域名并启用 HTTPS（当前通过 `http://143.198.142.18/` 访问）。
+
+## M5 域名与发布（Epic #62）
+
+目标：上线正式域名 HTTPS，并建立 changesets 版本发布流程。
+
+- 域名 `icon.thousandone.io` 绑定 done 主机：certbot/Let’s Encrypt 证书、HTTP→HTTPS、自动续期、deploy 校验 HTTPS
+- 接入 changesets：版本与 CHANGELOG 管理、初始 changeset、release 流程与 CI 适配
+- 文档更新（ROADMAP / AGENTS / README / CONTRIBUTING）
+
+退出条件：`https://icon.thousandone.io/` 可用且由自动部署校验；changeset 流程可生成版本 PR / 发布记录。
 
 ## 之后（未排期）
 
-- 版本发布（changesets）
 - 如需开放图标库贡献：拆分 `iconsome-set` 仓库

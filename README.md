@@ -49,6 +49,7 @@ site     ──▶ iconify
 - [贡献指南](CONTRIBUTING.md)
 - [图标与命名空间贡献指南](docs/CONTRIBUTING-ICONS.md)（新增图标 / 新建命名空间 / 校验与构建流程）
 - [站点预览](apps/site/README.md)（静态命名空间预览站点）
+- 线上站点：https://icon.thousandone.io/（由 `.github/workflows/deploy.yml` 自动部署）
 
 ## 开发
 

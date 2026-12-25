@@ -156,19 +156,20 @@ gh label create "priority: p2" --description "低优先级" --color ededed
 
 - 部署主机：`done`（本机 SSH 别名 `done` → `one@143.198.142.18`，Ubuntu 26.04 x86_64；部署专用 key 为 macOS 本机 `~/.ssh/iconsome_deploy`，不复用个人 key；服务器 `authorized_keys` 已加入对应公钥）。
 - 目录约定：`/srv/iconsome/releases/<sha>/` 存放每次发布产物，`/srv/iconsome/shared/` 存放共享内容与初始占位页，`/srv/iconsome/current` 为指向当前 release 的软链接（由 [scripts/init-done.sh](scripts/init-done.sh) 幂等创建）；目录归属 `one:one`。
-- 服务：`scripts/init-done.sh` 在 `done` 上安装并配置 `nginx 1.28.3`（Ubuntu 包）静态站点，`root /srv/iconsome/current`，监听 80（无域名阶段使用 `http://143.198.142.18/`），提供 `/healthz` 健康检查；`ufw` 未启用。
+- 服务：`scripts/init-done.sh` 在 `done` 上安装并配置 `nginx` 静态站点，`root /srv/iconsome/current`，提供 `/healthz` 健康检查；`ufw` 未启用。
+- 域名与 HTTPS：正式地址 **https://icon.thousandone.io**（A 记录指向 `143.198.142.18`）；nginx 80 端口对 `/.well-known/acme-challenge/` 保留 webroot 校验，其余请求 301 跳转 HTTPS；TLS 证书由 certbot（webroot，`/srv/iconsome/shared`）管理，续期 deploy hook `/etc/letsencrypt/renewal-hooks/deploy/iconsome-reload-nginx.sh` 执行 `nginx -t && systemctl reload nginx`，证书自动续期由 `certbot.timer` 负责。
 - 受限 sudo：`/etc/sudoers.d/iconsome-deploy` 仅允许 `one` 无密码执行 `sudo -n /usr/sbin/nginx -t` 与 `sudo -n /usr/bin/systemctl reload nginx`（供部署 workflow 使用，不授予其它 root 权限）。
 - 远程控制台：该 Droplet 的 `sshd` 仅允许 publickey（`ssh root` 密码登录不可用），DigitalOcean Web Console（SSH 模式）会失败；需要 out-of-band root 访问时使用 DigitalOcean Droplet 的 **Settings → Recovery console → Launch Console**（VNC）。root 密码仅在密码管理器 / 用户处保存，禁止写入仓库或文档。
 - **只允许通过 [.github/workflows/deploy.yml](.github/workflows/deploy.yml) 部署**：触发为 `workflow_dispatch` 与 `push tags: ['v*']`（PR 不触发）。**禁止在本机手工修改服务器文件 / nginx 配置**；主机初始化仅在人工门批准后执行 `scripts/init-done.sh`。
 - 部署密钥只存放在 GitHub Secrets：`DEPLOY_SSH_KEY`（私钥）、`DEPLOY_HOST`（`143.198.142.18`）、`DEPLOY_USER`（`one`）；仅部署 job 的部署步骤注入，日志不打印私钥。禁止把任何 secret 值写入仓库、PR、Issue 或日志。
-- 部署流程：Checkout → `pnpm install --frozen-lockfile` → `pnpm build`（当前为构建 `apps/site/dist`）→ rsync 到 `/srv/iconsome/releases/<GITHUB_SHA>/` → `ln -sfn` 原子切换 `/srv/iconsome/current` → `sudo -n nginx -t && sudo -n systemctl reload nginx` → `curl -fsSI http://$DEPLOY_HOST/` 校验 200。
+- 部署流程：Checkout → `pnpm install --frozen-lockfile` → `pnpm build`（当前为构建 `apps/site/dist`）→ rsync 到 `/srv/iconsome/releases/<GITHUB_SHA>/` → `ln -sfn` 原子切换 `/srv/iconsome/current` → `sudo -n nginx -t && sudo -n systemctl reload nginx` → `curl` 校验 `https://icon.thousandone.io/` 返回 200、页面包含 `<div id="app">` 且 `/healthz` 返回 `ok`。
 - 回滚方式（保留历史 `releases/`，无需重建）：
   ```sh
   ssh done 'ls -1t /srv/iconsome/releases'
   ssh done 'ln -sfn /srv/iconsome/releases/<previous-sha> /srv/iconsome/current && sudo -n /usr/sbin/nginx -t && sudo -n /usr/bin/systemctl reload nginx'
-  curl -sI http://143.198.142.18/
+  curl -sI https://icon.thousandone.io/
   ```
-- 待办：绑定正式域名并启用 HTTPS（当前使用 `http://143.198.142.18/`；域名确定后需更新 nginx/caddy 配置与 workflow 校验地址）。
+- 证书续期：`certbot.timer` 自动执行；手动检查 `ssh done 'systemctl list-timers certbot.timer'`，或在 Recovery Console 作为 root 执行 `certbot renew --dry-run`。
 
 ## 安全与协作
 
