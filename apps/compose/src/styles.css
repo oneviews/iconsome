@@ -428,7 +428,7 @@ select {
 .canvas-host svg {
   display: block;
   flex: none;
-  overflow: visible;
+  overflow: hidden;
   touch-action: none;
   user-select: none;
   background: #fff;
@@ -629,4 +629,30 @@ select {
   .inspector-panel {
     display: none;
   }
+}
+
+.canvas-view-controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex: none;
+}
+
+.zoom-level {
+  min-width: 44px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  text-align: center;
+}
+
+.snap-toggle.active {
+  color: #1d4ed8;
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.canvas-stage.panning,
+.canvas-stage.panning * {
+  cursor: grabbing !important;
 }

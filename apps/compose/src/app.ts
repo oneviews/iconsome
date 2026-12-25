@@ -33,6 +33,19 @@ import {
   suggestSvgFileName,
 } from './file.ts'
 import { ComposeState } from './state.ts'
+import {
+  clampComposeView,
+  COMPOSE_GRID_SIZE,
+  createComposeView,
+  formatZoomPercent,
+  MAX_COMPOSE_ZOOM,
+  MIN_COMPOSE_ZOOM,
+  panComposeViewBy,
+  snapPointToGrid,
+  snapToGrid,
+  visibleRect,
+  zoomComposeViewAt,
+} from './view.ts'
 
 export interface ComposeAppOptions {
   namespaces: IconifyJSON[]
@@ -62,6 +75,7 @@ type BannerKind = 'info' | 'error'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const REFERENCE_MIME = 'text/iconsome-reference'
+const VIEW_ZOOM_STEP = 1.25
 
 const SHELL_HTML = `
 <div class="compose-app">
@@ -116,7 +130,14 @@ const SHELL_HTML = `
       <div class="panel-header">
         <div class="panel-heading">
           <h1 class="panel-title">画布</h1>
-          <span class="panel-hint" data-role="canvas-hint">点击左侧图标或拖拽到画布放置；拖动图层可移动</span>
+          <span class="panel-hint" data-role="canvas-hint">点击图标或拖入画布放置；Cmd/Ctrl+滚轮缩放，拖空白处平移</span>
+        </div>
+        <div class="canvas-view-controls" role="group" aria-label="画布视图">
+          <button type="button" class="mini-button" data-view-action="zoom-out" title="缩小（Ctrl/Cmd+-）" aria-label="缩小">−</button>
+          <span class="zoom-level" data-role="zoom-level" aria-live="polite">100%</span>
+          <button type="button" class="mini-button" data-view-action="zoom-in" title="放大（Ctrl/Cmd++）" aria-label="放大">+</button>
+          <button type="button" class="mini-button" data-view-action="fit" title="适应画布（Ctrl/Cmd+0）">适应</button>
+          <button type="button" class="mini-button snap-toggle" data-view-action="toggle-snap" title="网格吸附（4 单位）" aria-pressed="true">吸附 4</button>
         </div>
       </div>
       <div class="canvas-stage" data-role="canvas-stage">
@@ -162,7 +183,13 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   const searchInput = queryElement<HTMLInputElement>(root, '[data-role="icon-search"]')
   const browserMeta = queryElement<HTMLElement>(root, '[data-role="browser-meta"]')
   const iconGrid = queryElement<HTMLElement>(root, '[data-role="icon-grid"]')
+  const canvasStage = queryElement<HTMLElement>(root, '[data-role="canvas-stage"]')
   const canvasHost = queryElement<HTMLElement>(root, '[data-role="canvas-host"]')
+  const viewControls = queryElement<HTMLElement>(root, '.canvas-view-controls')
+  const zoomLevel = queryElement<HTMLElement>(root, '[data-role="zoom-level"]')
+  const zoomInButton = queryElement<HTMLButtonElement>(root, '[data-view-action="zoom-in"]')
+  const zoomOutButton = queryElement<HTMLButtonElement>(root, '[data-view-action="zoom-out"]')
+  const snapToggle = queryElement<HTMLButtonElement>(root, '[data-view-action="toggle-snap"]')
   const layerList = queryElement<HTMLElement>(root, '[data-role="layer-list"]')
   const layerCount = queryElement<HTMLElement>(root, '[data-role="layer-count"]')
   const canvasWidthInput = queryElement<HTMLInputElement>(root, '[data-role="canvas-width"]')
@@ -206,6 +233,8 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
 
   let dragPreview: DragPreview | null = null
   let dragCleanup: (() => void) | null = null
+  let view = createComposeView()
+  let snapEnabled = true
   let fileHandle: FileHandleLike | null = null
   let savedSnapshot: string | null = null
   let referenceSnapshots: Record<string, ReferenceSnapshot> = {}
@@ -349,6 +378,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     if (!svg)
       return
     fitCanvasSize(svg, document)
+    applyCanvasView(svg, document)
     appendIssueOverlays(svg, document)
     if (state.selectedId)
       appendSelectionOverlay(svg, document, state.selectedId)
@@ -367,6 +397,44 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       }
     }
     return result
+  }
+
+  function applyCanvasView(svg: SVGSVGElement, composition: CompositionDocument): void {
+    view = clampComposeView(view, composition.width, composition.height)
+    const rect = visibleRect(view, composition.width, composition.height)
+    svg.setAttribute('viewBox', `${rect.x} ${rect.y} ${rect.width} ${rect.height}`)
+    updateViewControls()
+  }
+
+  function updateViewControls(): void {
+    zoomLevel.textContent = formatZoomPercent(view.zoom)
+    zoomInButton.disabled = view.zoom >= MAX_COMPOSE_ZOOM
+    zoomOutButton.disabled = view.zoom <= MIN_COMPOSE_ZOOM
+    snapToggle.setAttribute('aria-pressed', String(snapEnabled))
+    snapToggle.classList.toggle('active', snapEnabled)
+  }
+
+  function refreshCanvasView(): void {
+    const svg = canvasHost.querySelector<SVGSVGElement>('svg')
+    if (!svg)
+      return
+    applyCanvasView(svg, state.document)
+  }
+
+  function zoomViewAtAnchor(factor: number, anchor?: { x: number, y: number }): void {
+    const composition = state.document
+    const rect = visibleRect(view, composition.width, composition.height)
+    const point = anchor ?? {
+      x: rect.x + rect.width / 2,
+      y: rect.y + rect.height / 2,
+    }
+    view = zoomComposeViewAt(view, composition.width, composition.height, point, factor)
+    refreshCanvasView()
+  }
+
+  function resetCanvasView(): void {
+    view = createComposeView()
+    refreshCanvasView()
   }
 
   function fitCanvasSize(svg: SVGSVGElement, composition: CompositionDocument): void {
@@ -607,11 +675,14 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     const layer = state.selectedLayer
     if (!layer)
       return
-    const value = Number(rawValue)
-    if (!Number.isFinite(value) || ((field === 'scaleX' || field === 'scaleY') && value === 0)) {
+    const raw = Number(rawValue)
+    if (!Number.isFinite(raw) || ((field === 'scaleX' || field === 'scaleY') && raw === 0)) {
       renderInspector()
       return
     }
+    const value = snapEnabled && (field === 'x' || field === 'y')
+      ? snapToGrid(raw, COMPOSE_GRID_SIZE)
+      : raw
     state.updateSelectedTransform({ [field]: value })
   }
 
@@ -644,10 +715,13 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       if (!moved && Math.hypot(dx, dy) < 0.15)
         return
       moved = true
+      const next = snapEnabled
+        ? snapPointToGrid({ x: startX + dx, y: startY + dy }, COMPOSE_GRID_SIZE)
+        : { x: startX + dx, y: startY + dy }
       dragPreview = {
         layerId,
-        x: round(startX + dx, 3),
-        y: round(startY + dy, 3),
+        x: round(next.x, 3),
+        y: round(next.y, 3),
       }
       renderCanvas()
     }
@@ -666,6 +740,50 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     }
 
     function cleanup(): void {
+      window.removeEventListener('pointermove', handleMove)
+      window.removeEventListener('pointerup', handleUp)
+      window.removeEventListener('pointercancel', handleUp)
+      dragCleanup = null
+    }
+
+    dragCleanup?.()
+    dragCleanup = cleanup
+    window.addEventListener('pointermove', handleMove)
+    window.addEventListener('pointerup', handleUp)
+    window.addEventListener('pointercancel', handleUp)
+  }
+
+  function startCanvasPan(event: PointerEvent): void {
+    const svg = canvasHost.querySelector<SVGSVGElement>('svg')
+    if (!svg)
+      return
+    const bounds = svg.getBoundingClientRect()
+    const startRect = visibleRect(view, state.document.width, state.document.height)
+    if (bounds.width <= 0 || bounds.height <= 0)
+      return
+    const startClientX = event.clientX
+    const startClientY = event.clientY
+    const startView = view
+    let moved = false
+    event.preventDefault()
+    canvasStage.classList.add('panning')
+
+    const handleMove = (moveEvent: PointerEvent): void => {
+      if (!moved && Math.hypot(moveEvent.clientX - startClientX, moveEvent.clientY - startClientY) < 2)
+        return
+      moved = true
+      const dx = (moveEvent.clientX - startClientX) * (startRect.width / bounds.width)
+      const dy = (moveEvent.clientY - startClientY) * (startRect.height / bounds.height)
+      view = panComposeViewBy(startView, state.document.width, state.document.height, dx, dy)
+      applyCanvasView(svg, state.document)
+    }
+
+    const handleUp = (): void => {
+      cleanup()
+    }
+
+    function cleanup(): void {
+      canvasStage.classList.remove('panning')
       window.removeEventListener('pointermove', handleMove)
       window.removeEventListener('pointerup', handleUp)
       window.removeEventListener('pointercancel', handleUp)
@@ -733,6 +851,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       referenceSnapshots = references
       fileHandle = opened.handle
       state.load(file.composition, file.name)
+      view = createComposeView()
       savedSnapshot = serializeComposeFile(
         createComposeFile(file.name, file.composition, { references }),
         { pretty: false },
@@ -847,13 +966,50 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     const layerElement = target?.closest('[data-layer-id]')
     const dragElement = target?.closest('[data-drag-layer-id]')
     const layerId = layerElement?.getAttribute('data-layer-id') ?? dragElement?.getAttribute('data-drag-layer-id')
+    if (event.button === 1) {
+      startCanvasPan(event)
+      return
+    }
     if (!layerId) {
       state.select(null)
+      if (event.button === 0)
+        startCanvasPan(event)
       return
     }
     state.select(layerId)
     if (event.button === 0)
       startLayerDrag(event, layerId)
+  })
+
+  canvasStage.addEventListener('wheel', (event) => {
+    if (!event.ctrlKey && !event.metaKey)
+      return
+    event.preventDefault()
+    const point = clientToCanvas(event.clientX, event.clientY)
+    if (!point)
+      return
+    const factor = Math.exp(-event.deltaY * 0.0015)
+    zoomViewAtAnchor(factor, point)
+  }, { passive: false })
+
+  viewControls.addEventListener('click', (event) => {
+    const button = (event.target as Element | null)?.closest('button[data-view-action]')
+    const action = button?.getAttribute('data-view-action')
+    switch (action) {
+      case 'zoom-in':
+        zoomViewAtAnchor(VIEW_ZOOM_STEP)
+        break
+      case 'zoom-out':
+        zoomViewAtAnchor(1 / VIEW_ZOOM_STEP)
+        break
+      case 'fit':
+        resetCanvasView()
+        break
+      case 'toggle-snap':
+        snapEnabled = !snapEnabled
+        updateViewControls()
+        break
+    }
   })
 
   layerList.addEventListener('click', (event) => {
@@ -954,6 +1110,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       renderStatePanels()
       return
     }
+    view = createComposeView()
     state.setCanvasSize(width, height)
   }
   canvasWidthInput.addEventListener('change', commitCanvasSize)
@@ -975,6 +1132,30 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     }
     if (isEditing)
       return
+    if (mod && (event.key === '+' || event.key === '=')) {
+      event.preventDefault()
+      zoomViewAtAnchor(VIEW_ZOOM_STEP)
+      return
+    }
+    if (mod && (event.key === '-' || event.key === '_')) {
+      event.preventDefault()
+      zoomViewAtAnchor(1 / VIEW_ZOOM_STEP)
+      return
+    }
+    if (mod && event.key === '0') {
+      event.preventDefault()
+      resetCanvasView()
+      return
+    }
+    if (mod && event.key.toLowerCase() === 'd') {
+      event.preventDefault()
+      const duplicatedId = state.duplicateSelected()
+      if (duplicatedId) {
+        forgetSnapshot(duplicatedId)
+        renderStatePanels()
+      }
+      return
+    }
     if (mod && event.key.toLowerCase() === 'z') {
       event.preventDefault()
       if (event.shiftKey)
@@ -999,21 +1180,24 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       state.select(null)
       return
     }
+    const step = event.shiftKey
+      ? 10
+      : 1
     if (state.selectedId && event.key === 'ArrowLeft' && !mod) {
       event.preventDefault()
-      state.moveSelectedBy(-1, 0)
+      state.moveSelectedBy(-step, 0)
     }
     else if (state.selectedId && event.key === 'ArrowRight' && !mod) {
       event.preventDefault()
-      state.moveSelectedBy(1, 0)
+      state.moveSelectedBy(step, 0)
     }
     else if (state.selectedId && event.key === 'ArrowUp' && !mod) {
       event.preventDefault()
-      state.moveSelectedBy(0, -1)
+      state.moveSelectedBy(0, -step)
     }
     else if (state.selectedId && event.key === 'ArrowDown' && !mod) {
       event.preventDefault()
-      state.moveSelectedBy(0, 1)
+      state.moveSelectedBy(0, step)
     }
   })
 
