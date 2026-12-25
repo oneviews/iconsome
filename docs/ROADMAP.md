@@ -129,6 +129,14 @@
 
 退出条件：首页与命名空间页可按分类/标签/类型筛选并搜索，主题切换可持久化且暗色显示正常，`pnpm lint` / `typecheck` / `test` / `site build` 全绿。
 
-## 之后（未排期）
+## Todo 队列（按逻辑顺序逐个推进）
 
-- 如需开放图标库贡献：拆分 `iconsome-set` 仓库
+以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
+
+1. [compose-m10（Epic #102）](https://github.com/oneviews/iconsome/issues/102) → M11 组合编辑器深度增强（多选、对齐/分布、图层排序、组合/布尔 UI、参考线）
+2. [draw-m10（Epic #103）](https://github.com/oneviews/iconsome/issues/103) → M12 单图标编辑器增强（节点编辑、布尔/变换、导出预设）
+3. [contribute-m10 + m9-sets（Epic #104）](https://github.com/oneviews/iconsome/issues/104) → M13 图标库贡献工具链与示例扩展
+4. [site 后续体验（Epic #105）](https://github.com/oneviews/iconsome/issues/105) → M14 图标预览尺寸、复制 HTML/JSON 与集合页
+5. [split-set（Epic #106）](https://github.com/oneviews/iconsome/issues/106) → 拆分 iconsome-set 独立仓库（最后推进；需用户明确确认）
+
+> 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
