@@ -17,6 +17,12 @@
   - 破坏性变更在 type 后加 `!`，并在正文用 `BREAKING CHANGE:` 说明
   - 合并时使用 Squash merge，PR 标题即 `main` 上的最终提交信息；CI 会校验 PR 标题符合上述格式
 
+## 版本与变更记录（changesets）
+
+- 影响包代码/行为的 PR（`packages/*`、`apps/*`）请附带 changeset：`pnpm changeset`（或手写 `.changeset/*.md`），选择受影响包与 bump 级别（`patch` / `minor` / `major`）；仅文档/CI 改动可跳过。
+- 合并到 `main` 后由 `.github/workflows/release.yml` 使用 changesets 创建/更新 `changeset-release/main` 版本 PR（`chore(release): version packages`）；该 PR 的规范检查会跳过标题/`Closes` 校验，其余 lint / typecheck / test 照常运行。
+- 版本 PR 合并后自动执行 `pnpm changeset publish` 并打 git tag；本地可用 `pnpm changeset status` 检查待发布 changeset。详见 [AGENTS.md](AGENTS.md)。
+
 ## 改动边界
 
 - 每个 PR 尽量只影响一个 area；跨包改动请在描述里说明依赖关系。
