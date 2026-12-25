@@ -49,7 +49,7 @@ compose  ──▶ svg, iconify, weave
 
 ## 开发
 
-当前是 pnpm workspace 工程骨架，各包实现按 [路线图](docs/ROADMAP.md) 推进：
+三个核心能力均已实现，后续工作按 [路线图](docs/ROADMAP.md) 推进：
 
 ```sh
 pnpm install
@@ -58,6 +58,9 @@ pnpm typecheck
 pnpm test
 pnpm validate:sets
 pnpm build:sets
+
+pnpm --filter @iconsome/draw dev      # 单图标编辑器
+pnpm --filter @iconsome/compose dev   # 命名空间组合编辑器
 ```
 
 编辑器推荐扩展见 `.vscode/extensions.json`；保存时由 ESLint 自动修复，格式约定由 `.editorconfig` 统一。
@@ -69,7 +72,7 @@ pnpm build:sets
 ## GitHub 项目管理
 
 - **看板**：[iconsome Project](https://github.com/users/oneviews/projects/2/views/1)（列：`Todo / In Progress / Done`；字段：`Status`、`Area`、`Priority`）
-- **里程碑**：`M0 工程基座` → `M1 单图标编辑器` → `M2 Iconify 命名空间` → `M3 命名空间组合编辑器`
+- **里程碑**：`M0 工程基座` → `M1 单图标编辑器` → `M2 Iconify 命名空间` → `M3 命名空间组合编辑器` → `M4 站点与文档预览`
 - **标签**：
   - `type:` `epic` / `feat` / `task` / `bug` / `docs` / `chore`
   - `area:` `svg` / `iconify` / `weave` / `draw` / `compose` / `infra` / `docs`
