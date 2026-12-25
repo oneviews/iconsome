@@ -2,7 +2,7 @@
 
 里程碑对应 GitHub Milestones 与 Project 看板；详细任务在 Issues 中跟踪。
 
-> 状态：**M0–M7 已完成**。
+> 状态：**M0–M8 已完成**。
 
 ## M0 工程基座（Epic #1）· ✅ 已完成
 
@@ -96,6 +96,17 @@
 - 库 API `upsertIconAlias` / `removeFromNamespace` / `listNamespaces`、错误码与文档更新（#77 / #78）
 
 退出条件：贡献者可通过 CLI 完成命名空间的新增、添加/覆盖、别名维护、移除与查看，并通过构建/校验与 CI。
+
+## M8 站点体验增强（Epic #82）· ✅ 已完成
+
+目标：增强命名空间预览站点（`apps/site`）的日常浏览、分享与复制体验。
+
+- 图标深链 `#/<prefix>/<icon-name>`：直接打开详情弹窗，关闭弹窗同步回退命名空间路由，非法/不存在条目回退命名空间视图
+- 详情弹窗新增复制深链与复制 Iconify 用法（`span.iconify data-icon`）
+- 键盘 `/` 聚焦当前视图搜索框；`Esc` 关闭弹窗
+- 路由单测、文档与 changeset 发布（#83 / #84）
+
+退出条件：可通过深链分享任意图标并快速搜索/复制用法，`pnpm lint` / `typecheck` / `test` / `site build` 全绿。
 
 ## 之后（未排期）
 

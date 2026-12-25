@@ -52,7 +52,7 @@ pnpm iconify list [prefix] [--json]
 
 pnpm --filter @iconsome/draw dev
 pnpm --filter @iconsome/compose dev
-pnpm --filter @iconsome/site dev
+pnpm --filter @iconsome/site dev      # 站点支持 #/<prefix>/<icon-name> 图标深链；/ 聚焦搜索，Esc 关闭弹窗
 pnpm --filter @iconsome/site build
 ```
 
