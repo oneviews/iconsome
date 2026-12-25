@@ -50,7 +50,7 @@ pnpm iconify alias <prefix> <alias-name> <parent> [--rotate/--h-flip/--v-flip/--
 pnpm iconify remove <prefix> <name> [--force]
 pnpm iconify list [prefix] [--json]
 
-pnpm --filter @iconsome/draw dev
+pnpm --filter @iconsome/draw dev      # 支持节点编辑、变换/对齐、方向键微移与导出预设
 pnpm --filter @iconsome/compose dev    # 画布支持多选/对齐分布/分组/布尔/参考线与缩放平移快捷键
 pnpm --filter @iconsome/site dev      # 站点支持深链、分类/标签筛选、搜索增强与明暗主题；/ 聚焦搜索，Esc 关闭弹窗
 pnpm --filter @iconsome/site build
@@ -124,10 +124,9 @@ site     ──▶ iconify
 - **开始与收尾**：开始某方向时，将对应 Epic（及第一个任务）设为 `In Progress`；完成后关闭任务、Epic 与里程碑，卡片设为 `Done`，更新 `docs/ROADMAP.md` 与本节队列，再进入下一个 Todo。
 - **优先级字段**：`p1` 为当前有序队列中的待推进项，`p2` 为排在后面或需要用户确认的项；顺序以本节队列与 Todo 条目为准，调整顺序时同步更新 issue 与本文件。
 - **当前 Todo 波次（按序）**：
-  1. [draw-m10](../../../issues/103) → M12 单图标编辑器增强（节点编辑、布尔/变换、导出预设）
-  2. [contribute-m10 + m9-sets](../../../issues/104) → M13 图标库贡献工具链与示例扩展
-  3. [site 后续体验](../../../issues/105) → M14 图标预览尺寸、复制 HTML/JSON 与集合页
-  4. [split-set](../../../issues/106) → 拆分 iconsome-set 独立仓库（最后；⛔ 需用户明确确认）
+  1. [contribute-m10 + m9-sets](../../../issues/104) → M13 图标库贡献工具链与示例扩展
+  2. [site 后续体验](../../../issues/105) → M14 图标预览尺寸、复制 HTML/JSON 与集合页
+  3. [split-set](../../../issues/106) → 拆分 iconsome-set 独立仓库（最后；⛔ 需用户明确确认）
 
 ## 看板规则（Project #2）
 

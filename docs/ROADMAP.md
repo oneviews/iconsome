@@ -2,7 +2,7 @@
 
 里程碑对应 GitHub Milestones 与 Project 看板；详细任务在 Issues 中跟踪。
 
-> 状态：**M0–M11 已完成**。
+> 状态：**M0–M12 已完成**。
 
 ## M0 工程基座（Epic #1）· ✅ 已完成
 
@@ -143,13 +143,23 @@
 
 退出条件：可多选图层进行对齐分布、层级调整、分组与布尔操作，拖拽时显示并吸附参考线，`pnpm lint` / `typecheck` / `test` 全绿。
 
+## M12 单图标编辑器增强（Epic #103）· ✅ 已完成
+
+目标：在 M1 单图标编辑器基础上增强元素变换、对齐、节点微移与导出预设。
+
+- `draw`：元素变换（旋转 ±90°、水平/垂直翻转、缩小/放大，围绕选择包围盒中心，兼容现有/嵌套 transform）与 2+ 元素对齐（左/水平居中/右/顶/垂直居中/底）；新增 `transform` 模块与单测（#114）
+- `draw`：方向键微移选中元素（1 / Shift 10 单位）与激活路径节点微移（连续按键合并撤销）（#114）
+- `draw`：导出预设尺寸（原始 / 16 / 24 / 32 / 48 / 64）、裁剪 viewBox 到内容、优化（移除注释/空白并排序属性），导出/复制源码统一使用当前预设（#114）
+- 文档与 changeset 发布（#115）
+
+退出条件：可对选中元素进行变换/对齐与微移，导出预设生效且既有导出行为保持兼容，`pnpm lint` / `typecheck` / `test` 全绿。
+
 ## Todo 队列（按逻辑顺序逐个推进）
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. [draw-m10（Epic #103）](https://github.com/oneviews/iconsome/issues/103) → M12 单图标编辑器增强（节点编辑、布尔/变换、导出预设）
-2. [contribute-m10 + m9-sets（Epic #104）](https://github.com/oneviews/iconsome/issues/104) → M13 图标库贡献工具链与示例扩展
-3. [site 后续体验（Epic #105）](https://github.com/oneviews/iconsome/issues/105) → M14 图标预览尺寸、复制 HTML/JSON 与集合页
-4. [split-set（Epic #106）](https://github.com/oneviews/iconsome/issues/106) → 拆分 iconsome-set 独立仓库（最后推进；需用户明确确认）
+1. [contribute-m10 + m9-sets（Epic #104）](https://github.com/oneviews/iconsome/issues/104) → M13 图标库贡献工具链与示例扩展
+2. [site 后续体验（Epic #105）](https://github.com/oneviews/iconsome/issues/105) → M14 图标预览尺寸、复制 HTML/JSON 与集合页
+3. [split-set（Epic #106）](https://github.com/oneviews/iconsome/issues/106) → 拆分 iconsome-set 独立仓库（最后推进；需用户明确确认）
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
