@@ -1,8 +1,8 @@
-import { validatePrefixName } from '@iconsome/iconify/schema'
+import { validateIconName, validatePrefixName } from '@iconsome/iconify/schema'
 
 export type SiteRoute
   = | { view: 'home' }
-    | { view: 'namespace', prefix: string }
+    | { view: 'namespace', prefix: string, icon?: string }
 
 /** Parses a location hash into a route; unknown or malformed paths fall back to home. */
 export function parseSiteHash(hash: string): SiteRoute {
@@ -13,7 +13,7 @@ export function parseSiteHash(hash: string): SiteRoute {
   if (normalized === '')
     return { view: 'home' }
   const segments = normalized.split('/')
-  if (segments.length !== 1)
+  if (segments.length < 1 || segments.length > 2)
     return { view: 'home' }
   let prefix: string
   try {
@@ -24,12 +24,26 @@ export function parseSiteHash(hash: string): SiteRoute {
   }
   if (validatePrefixName(prefix).length > 0)
     return { view: 'home' }
-  return { view: 'namespace', prefix }
+  if (segments.length === 1)
+    return { view: 'namespace', prefix }
+  let icon: string
+  try {
+    icon = decodeURIComponent(segments[1]!)
+  }
+  catch {
+    return { view: 'namespace', prefix }
+  }
+  if (validateIconName(icon).length > 0)
+    return { view: 'namespace', prefix }
+  return { view: 'namespace', prefix, icon }
 }
 
 /** Builds a location hash for a route. */
 export function buildSiteHash(route: SiteRoute): string {
-  return route.view === 'home'
-    ? '#/'
-    : `#/${encodeURIComponent(route.prefix)}`
+  if (route.view === 'home')
+    return '#/'
+  const base = `#/${encodeURIComponent(route.prefix)}`
+  return route.icon === undefined
+    ? base
+    : `${base}/${encodeURIComponent(route.icon)}`
 }
