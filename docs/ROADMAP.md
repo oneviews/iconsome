@@ -2,7 +2,7 @@
 
 里程碑对应 GitHub Milestones 与 Project 看板；详细任务在 Issues 中跟踪。
 
-> 状态：**M0–M10 已完成**。
+> 状态：**M0–M11 已完成**。
 
 ## M0 工程基座（Epic #1）· ✅ 已完成
 
@@ -129,14 +129,27 @@
 
 退出条件：首页与命名空间页可按分类/标签/类型筛选并搜索，主题切换可持久化且暗色显示正常，`pnpm lint` / `typecheck` / `test` / `site build` 全绿。
 
+## M11 组合编辑器深度增强（Epic #102）· ✅ 已完成
+
+目标：在 M9 画布视图基础上增强组合编辑器的多选、精确排版、图层组织与布尔操作能力。
+
+- `compose`：画布与图层列表多选（Shift/Cmd/Ctrl 增量、切换、Esc 清空）；多选拖拽/方向键/删除/复制/旋转/缩放/翻转合并为单步撤销（#109）
+- `compose`：对齐（左/水平居中/右/顶/垂直居中/底）与分布（水平/垂直等距）；新增 `arrange` 模块与单测（#109）
+- `compose`：图层面板上移/下移/置顶/置底按钮；分组/取消分组（同一层级、取消分组烘焙分组变换）；图层排序/分组单次撤销（#109）
+- `compose`：并集/减去/交集布尔 UI，基于 weave 多边形布尔生成内联路径图层；新增 `boolean` 模块与单测（#109）
+- `compose`：拖拽吸附参考线（其他图层边缘/中心 + 画布边缘/中心），新增 `guides` 模块与单测（#109）
+- `weave`：`CompositionEditor.applyDocument` 支持整文档单步撤销（#109）
+- 文档与 changeset 发布（#110）
+
+退出条件：可多选图层进行对齐分布、层级调整、分组与布尔操作，拖拽时显示并吸附参考线，`pnpm lint` / `typecheck` / `test` 全绿。
+
 ## Todo 队列（按逻辑顺序逐个推进）
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. [compose-m10（Epic #102）](https://github.com/oneviews/iconsome/issues/102) → M11 组合编辑器深度增强（多选、对齐/分布、图层排序、组合/布尔 UI、参考线）
-2. [draw-m10（Epic #103）](https://github.com/oneviews/iconsome/issues/103) → M12 单图标编辑器增强（节点编辑、布尔/变换、导出预设）
-3. [contribute-m10 + m9-sets（Epic #104）](https://github.com/oneviews/iconsome/issues/104) → M13 图标库贡献工具链与示例扩展
-4. [site 后续体验（Epic #105）](https://github.com/oneviews/iconsome/issues/105) → M14 图标预览尺寸、复制 HTML/JSON 与集合页
-5. [split-set（Epic #106）](https://github.com/oneviews/iconsome/issues/106) → 拆分 iconsome-set 独立仓库（最后推进；需用户明确确认）
+1. [draw-m10（Epic #103）](https://github.com/oneviews/iconsome/issues/103) → M12 单图标编辑器增强（节点编辑、布尔/变换、导出预设）
+2. [contribute-m10 + m9-sets（Epic #104）](https://github.com/oneviews/iconsome/issues/104) → M13 图标库贡献工具链与示例扩展
+3. [site 后续体验（Epic #105）](https://github.com/oneviews/iconsome/issues/105) → M14 图标预览尺寸、复制 HTML/JSON 与集合页
+4. [split-set（Epic #106）](https://github.com/oneviews/iconsome/issues/106) → 拆分 iconsome-set 独立仓库（最后推进；需用户明确确认）
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
