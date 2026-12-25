@@ -11,12 +11,16 @@
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
     "build": "pnpm --filter @iconsome/site build",
+    "changeset": "changeset",
+    "changeset:version": "changeset version",
+    "changeset:publish": "changeset publish",
     "validate:sets": "pnpm --filter @iconsome/iconify --if-present run validate",
     "build:sets": "pnpm --filter @iconsome/iconify --if-present run build:sets",
     "sync:sets": "pnpm --filter @iconsome/iconify --if-present run build:sets -- --write"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^10.0.0",
+    "@changesets/cli": "^3.2.0",
     "@types/node": "^24.0.0",
     "eslint": "^10.0.0",
     "typescript": "^6.0.3"

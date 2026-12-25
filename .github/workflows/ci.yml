@@ -68,7 +68,7 @@ jobs:
           fetch-depth: 0
 
       - name: Check PR conventions
-        if: github.event_name == 'pull_request'
+        if: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'changeset-release/') }}
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}

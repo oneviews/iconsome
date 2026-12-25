@@ -171,6 +171,23 @@ gh label create "priority: p2" --description "低优先级" --color ededed
   ```
 - 证书续期：`certbot.timer` 自动执行；手动检查 `ssh done 'systemctl list-timers certbot.timer'`，或在 Recovery Console 作为 root 执行 `certbot renew --dry-run`。
 
+## 版本发布（changesets）
+
+- 使用 `@changesets/cli`（配置见 `.changeset/config.json`）管理 workspace 内所有包（`packages/*` 与 `apps/*`，含 private 包）的版本与 `CHANGELOG.md`。
+- 开发流程：任何影响包代码/行为的 PR 都应包含一个 changeset：
+  ```sh
+  pnpm changeset                      # 交互式创建 .changeset/*.md（选择包与 bump 级别）
+  pnpm changeset status               # 查看当前待发布 changeset
+  ```
+  或直接手写 `.changeset/<name>.md`（front matter 列出包名与 `patch` / `minor` / `major`）。
+- 本地版本化：`pnpm changeset:version`（`changeset version`）根据 changeset 更新 `package.json` 版本并生成各包 `CHANGELOG.md`；`pnpm changeset:publish`（`changeset publish`）在当前配置下用于发布/打标签（private 包不会发布到 npm，只按 `privatePackages` 配置版本/打标签）。
+- 自动化：`.github/workflows/release.yml` 在 push `main` 后通过 `changesets/action@v2` 运行：
+  - 若存在 changeset，创建/更新分支 `changeset-release/main` 的版本 PR（标题 `chore(release): version packages`）；
+  - 该 PR 合并后（无 changeset）执行 `pnpm changeset publish` 并打 git tag（包级 tag 形如 `@iconsome/svg@0.1.0`，不同于部署用的 `v*` tag）；
+  - CI 的 PR 规范检查对 `changeset-release/*` 分支跳过（标题/正文由 changesets 生成，不包含 `Closes #N`），其余 `check`（lint / typecheck / test）照常运行；
+  - 需仓库 Actions 设置允许 GitHub Actions 创建 PR（`can_approve_pull_request_reviews=true`，同时保持默认 token 权限为 read，由 workflow 内显式 `permissions` 授权）。
+- 部署与版本发布解耦：部署 workflow 由 `v*` tag 或 `workflow_dispatch` 触发，与 changesets 包版本 tag 互不影响；正式发布前确认 CI 全绿且需要时手动触发部署。
+
 ## 安全与协作
 
 - `main` 已启用分支保护：禁止直接 push / force push / 删除；必须 PR + 线性历史（Squash merge，禁止 merge commit），required checks 为 `check` 与 `iconify`，管理员不可绕过。
