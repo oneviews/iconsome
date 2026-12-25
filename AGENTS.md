@@ -52,7 +52,7 @@ pnpm iconify list [prefix] [--json]
 
 pnpm --filter @iconsome/draw dev
 pnpm --filter @iconsome/compose dev    # 画布支持 Cmd/Ctrl+滚轮缩放、空白拖动平移、吸附 4 与视图快捷键
-pnpm --filter @iconsome/site dev      # 站点支持 #/<prefix>/<icon-name> 图标深链；/ 聚焦搜索，Esc 关闭弹窗
+pnpm --filter @iconsome/site dev      # 站点支持深链、分类/标签筛选、搜索增强与明暗主题；/ 聚焦搜索，Esc 关闭弹窗
 pnpm --filter @iconsome/site build
 ```
 
