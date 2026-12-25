@@ -16,6 +16,18 @@ export type {
   WriteBuildOptions,
   WrittenBuild,
 } from './build.ts'
+export {
+  addIconToNamespace,
+  createNamespaceScaffold,
+  IconifyContributeError,
+} from './contribute.ts'
+export type {
+  AddIconOptions,
+  AddIconResult,
+  IconifyContributeErrorCode,
+  NamespaceScaffoldOptions,
+  NamespaceScaffoldResult,
+} from './contribute.ts'
 export { EXAMPLE_ICONIFY_JSON } from './example.ts'
 export { ICONIFY_DEPENDS_ON, ICONIFY_PACKAGE_NAME } from './meta.ts'
 

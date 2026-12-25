@@ -43,6 +43,28 @@ Iconify 命名空间（icon set / `prefix`）的 schema、校验、构建、导�
 
 `IconNormalizeError` 带 `code`（`empty` / `invalid-svg` / `invalid-root` / `missing-viewbox` / `invalid-viewbox` / `empty-body`）与可读中文消息，适用于 CLI / CI 直接定位问题。
 
+## 贡献工具（`iconify init` / `iconify add`）
+
+在仓库内快速创建命名空间与添加图标（独立命令行，不依赖 UI；实现位于 `src/contribute.ts` 与 `src/cli.ts`）：
+
+```sh
+# 新建命名空间脚手架（sets/<prefix>/iconify.json + icons/）
+node packages/iconify/src/cli.ts init acme \
+  --name "Acme" --author "Alice" --license MIT --category General --tag demo --palette
+
+# 从 SVG 文件添加图标：规范化后写入 icons/<name>.svg，并同步 iconify.json（body / 尺寸 / total / version）
+node packages/iconify/src/cli.ts add acme circle path/to/circle.svg
+
+# 覆盖同名图标（保留 iconify.json 中已有的图标元数据，如 hidden/rotate）
+node packages/iconify/src/cli.ts add acme circle path/to/new.svg --force
+```
+
+- `init <prefix>`：选项 `--sets <dir>`（默认 `sets`）、`--name`、`--author`、`--license`、`--category`、`--tag`（可重复）、`--palette`、`-h/--help`。创建 `iconify.json`（`width`/`height` 默认 24、空 `icons`）与 `icons/` 目录；目标命名空间已存在时报 `namespace-exists` 且不覆盖。创建后需至少添加一个图标再通过 `validate`（空 `icons` 会被校验拒绝）。
+- `add <prefix> <icon-name> <svg-file>`：选项 `--sets <dir>`（默认 `sets`）、`--force`、`-h/--help`。读取 SVG → `normalizeIconSvg` 规范化 → 写入规范源文件 `icons/<name>.svg` → 调用 `buildNamespace` 同步 `iconify.json`（`body`、图标尺寸覆盖、`info.total`、`info.version`）；若构建失败会回滚源文件并报错，不留下半成品。
+- 退出码：`0` 成功；`1` 失败（prefix/图标名非法、命名空间/清单/源文件缺失或无效、图标/别名冲突、构建失败等）；`2` 参数错误。
+- 错误类型：`IconifyContributeError`（`code`：`invalid-prefix`、`namespace-exists`、`namespace-not-found`、`missing-manifest`、`invalid-manifest`、`invalid-icon-name`、`icon-exists`、`alias-conflict`、`source-not-found`、`invalid-source`、`build-failed`）。
+- 程序 API：`createNamespaceScaffold(options)`、`addIconToNamespace(options)`；类型 `NamespaceScaffoldOptions`、`NamespaceScaffoldResult`、`AddIconOptions`、`AddIconResult`、`IconifyContributeErrorCode`。
+
 ## 校验（`iconify validate`）
 
 可独立在 Node / CI 运行（不依赖 UI/编辑器）。实现位于 `src/validate.ts` 与 `src/cli.ts`。
