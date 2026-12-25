@@ -17,6 +17,9 @@
 | `pnpm build:sets` | 生成可发布产物与预览数据到 `dist/iconify/`（不改源文件） |
 | `pnpm iconify init <prefix>` | 创建命名空间脚手架（`iconify.json` + `icons/`），支持 `--name/--author/--license/--category/--tag/--palette` |
 | `pnpm iconify add <prefix> <icon-name> <svg-file>` | 规范化 SVG 写入 `icons/<name>.svg` 并同步 `iconify.json`（`--force` 覆盖） |
+| `pnpm iconify alias <prefix> <alias-name> <parent>` | 添加/更新别名（`--rotate` / `--h-flip` / `--v-flip` / `--hidden` / `--width` / `--height`） |
+| `pnpm iconify remove <prefix> <name>` | 移除图标或别名（移除图标需 `--force` 处理依赖别名；不能移除最后一个图标） |
+| `pnpm iconify list [prefix] [--json]` | 列出命名空间概览或指定命名空间的图标/别名 |
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` | 代码检查（改动 `apps/*`、`packages/*`、配置时运行） |
 
 ## 快速开始（CLI）
@@ -34,12 +37,19 @@ pnpm --filter @iconsome/site dev   # 可选：本地预览新图标
 # 2) 新建命名空间并添加首个图标
 pnpm iconify init acme --name "Acme" --author "Alice" --license MIT --category General --tag demo
 pnpm iconify add acme circle path/to/circle.svg
+pnpm iconify alias acme tick circle --rotate 1
+pnpm iconify list acme
 pnpm validate:sets
+
+# 3) 移除别名/图标（图标被别名引用时加 --force）
+pnpm iconify remove acme tick
+pnpm iconify remove acme circle --force
 ```
 
 - `init` 创建 `sets/<prefix>/iconify.json`（默认 `24×24`、空 `icons`）与 `icons/`；空 `icons` 需至少添加一个图标后才能通过 `validate`。
 - `add` 会调用构建流程更新 `body`、尺寸覆盖、`info.total` 与 `info.version`；构建失败会回滚源文件，不留下半成品；同名图标需 `--force` 覆盖（保留已有元数据）。
-- 退出码：`0` 成功、`1` 失败（含 `namespace-exists` / `icon-exists` / `alias-conflict` / `invalid-source` 等错误码）、`2` 参数错误。
+- `alias` / `remove` 同样通过构建同步 `iconify.json`，失败回滚源文件与 manifest；`remove` 不允许移除最后一个图标，`alias` 不允许与图标同名或指向不存在的 parent；`list` 可加 `--json` 供脚本消费。
+- 退出码：`0` 成功、`1` 失败（含 `namespace-exists` / `icon-exists` / `icon-conflict` / `alias-conflict` / `parent-not-found` / `alias-dependency` / `last-icon` / `entry-not-found` / `invalid-source` / `build-failed` 等错误码）、`2` 参数错误。
 
 ## 场景一：在已有命名空间新增图标
 

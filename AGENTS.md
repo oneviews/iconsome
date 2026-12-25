@@ -46,6 +46,9 @@ pnpm sync:sets
 pnpm iconify --help          # iconify CLI：validate / build / init / add
 pnpm iconify init <prefix>   # 新建命名空间脚手架（sets/<prefix>/iconify.json + icons/）
 pnpm iconify add <prefix> <icon-name> <svg-file> [--force]
+pnpm iconify alias <prefix> <alias-name> <parent> [--rotate/--h-flip/--v-flip/--hidden]
+pnpm iconify remove <prefix> <name> [--force]
+pnpm iconify list [prefix] [--json]
 
 pnpm --filter @iconsome/draw dev
 pnpm --filter @iconsome/compose dev
