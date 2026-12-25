@@ -1,5 +1,11 @@
 # @iconsome/site
 
+## 0.3.0
+
+### Minor Changes
+
+- 3fb81df: Add category/tag filters, collection type filters, enhanced search (metadata, `-exclusions`, quoted phrases), preserved filter state across dialogs, and light/dark/system theme switching with persisted preference.
+
 ## 0.2.0
 
 ### Minor Changes
