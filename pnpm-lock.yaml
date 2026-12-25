@@ -47,6 +47,16 @@ importers:
         specifier: ^8.4.6
         version: 8.4.6(@types/node@24.19.5)(yaml@2.9.1)
 
+  apps/site:
+    dependencies:
+      '@iconsome/iconify':
+        specifier: workspace:*
+        version: link:../../packages/iconify
+    devDependencies:
+      vite:
+        specifier: ^8.4.6
+        version: 8.4.6(@types/node@24.19.5)(yaml@2.9.1)
+
   packages/iconify:
     dependencies:
       '@iconsome/svg':

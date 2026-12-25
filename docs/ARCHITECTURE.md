@@ -17,6 +17,7 @@
 | `packages/weave` | `@iconsome/weave` | 命名空间引用解析（`prefix:name`）、组合树/图层模型、矢量合成 | `svg`、`iconify` |
 | `apps/draw` | `@iconsome/draw` | ① 单图标编辑器的 UI | `svg` |
 | `apps/compose` | `@iconsome/compose` | ③ 组合编辑器的 UI | `svg`、`iconify`、`weave` |
+| `apps/site` | `@iconsome/site` | 命名空间静态预览与文档站点（构建期读取 `sets/` 预览数据） | `iconify` |
 
 依赖方向（只允许自上而下）：
 
@@ -25,6 +26,7 @@ draw ──▶ svg
 iconify ──▶ svg
 weave ──▶ svg, iconify
 compose ──▶ svg, iconify, weave
+site ──▶ iconify
 ```
 
 规则：
@@ -47,6 +49,7 @@ sets/
 
 - `iconify.json` 遵循 Iconify 的 icon set JSON 结构（`prefix`、`info`、`icons`、`aliases`、`width`/`height` 等）。
 - 缺省尺寸策略、字段要求与校验规则在 `packages/iconify` 的规范文档与校验器中落地（见 roadmap M2）。
+- `apps/site` 在开发/构建时调用 `@iconsome/iconify` 的构建 API 生成预览数据并静态展示（见 roadmap M4）。
 
 ## 演进预案
 

@@ -18,7 +18,8 @@
 iconsome/
 ├── apps/
 │   ├── draw/            # ① 单图标编辑器
-│   └── compose/         # ③ 命名空间组合编辑器
+│   ├── compose/         # ③ 命名空间组合编辑器
+│   └── site/            # M4 命名空间静态预览与文档站点
 ├── packages/
 │   ├── svg/             # 共用：SVG 解析/规范化/序列化/几何
 │   ├── iconify/         # ② Iconify 命名空间（icon set）schema / 校验 / 构建 / 导出 / 提交
@@ -36,6 +37,7 @@ draw     ──▶ svg
 iconify  ──▶ svg
 weave    ──▶ svg, iconify
 compose  ──▶ svg, iconify, weave
+site     ──▶ iconify
 ```
 
 规则：依赖只能自上而下；`apps/*` 之间互不引用；`svg` 不包含业务概念。
@@ -46,6 +48,7 @@ compose  ──▶ svg, iconify, weave
 - [路线图](docs/ROADMAP.md)
 - [贡献指南](CONTRIBUTING.md)
 - [图标与命名空间贡献指南](docs/CONTRIBUTING-ICONS.md)（新增图标 / 新建命名空间 / 校验与构建流程）
+- [站点预览](apps/site/README.md)（静态命名空间预览站点）
 
 ## 开发
 
@@ -61,6 +64,8 @@ pnpm build:sets
 
 pnpm --filter @iconsome/draw dev      # 单图标编辑器
 pnpm --filter @iconsome/compose dev   # 命名空间组合编辑器
+pnpm --filter @iconsome/site dev      # 命名空间预览站点
+pnpm --filter @iconsome/site build    # 构建静态站点到 apps/site/dist/
 ```
 
 编辑器推荐扩展见 `.vscode/extensions.json`；保存时由 ESLint 自动修复，格式约定由 `.editorconfig` 统一。
