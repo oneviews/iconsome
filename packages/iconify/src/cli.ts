@@ -6,7 +6,14 @@ import { join, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { buildNamespace, buildSetsRoot, IconifyBuildError, writeBuiltNamespaces } from './build.ts'
-import { addIconToNamespace, createNamespaceScaffold, IconifyContributeError } from './contribute.ts'
+import {
+  addIconToNamespace,
+  createNamespaceScaffold,
+  IconifyContributeError,
+  listNamespaces,
+  removeFromNamespace,
+  upsertIconAlias,
+} from './contribute.ts'
 import { ICONIFY_JSON_FILENAME } from './schema.ts'
 import { validateNamespaceDirectory, validateSetsRoot } from './validate.ts'
 
@@ -78,18 +85,75 @@ const ADD_USAGE = `用法：iconify add <prefix> <icon-name> <svg-file> [选项]
   2  参数错误
 `
 
+const ALIAS_USAGE = `用法：iconify alias <prefix> <alias-name> <parent> [选项]
+
+在 iconify.json 中添加或更新别名（alias），并通过构建同步清单（info.total / info.version）。
+
+选项：
+  --sets <dir>     sets 根目录（默认：sets）
+  --rotate <n>     旋转（0-3 个 90° 步进）
+  --h-flip         水平翻转
+  --v-flip         垂直翻转
+  --hidden         标记为隐藏
+  --width <n>      别名宽度覆盖（大于 0）
+  --height <n>     别名高度覆盖（大于 0）
+  -h, --help       显示帮助
+
+退出码：
+  0  设置成功
+  1  设置失败（命名空间/parent 缺失、名称冲突、构建失败等）
+  2  参数错误
+`
+
+const REMOVE_USAGE = `用法：iconify remove <prefix> <name> [选项]
+
+移除命名空间中的图标或别名。移除图标会删除对应 icons/<name>.svg 并同步 iconify.json；
+若图标被别名引用需使用 --force（同时移除依赖别名）；不能移除最后一个图标。
+
+选项：
+  --sets <dir>  sets 根目录（默认：sets）
+  --force       同时移除依赖该图标的别名
+  -h, --help    显示帮助
+
+退出码：
+  0  移除成功
+  1  移除失败（条目不存在、被别名引用、最后一个图标、构建失败等）
+  2  参数错误
+`
+
+const LIST_USAGE = `用法：iconify list [prefix] [选项]
+
+列出 sets 根目录下命名空间概览；指定 prefix 时列出该命名空间的图标与别名。
+
+选项：
+  --sets <dir>  sets 根目录（默认：sets）
+  --json        以 JSON 输出
+  -h, --help    显示帮助
+
+退出码：
+  0  成功
+  1  读取失败（sets/命名空间/清单不存在或无效）
+  2  参数错误
+`
+
 const USAGE = `用法：iconify validate [选项] [路径...]
       iconify build [选项] [路径...]
       iconify init <prefix> [选项]
       iconify add <prefix> <icon-name> <svg-file> [选项]
+      iconify alias <prefix> <alias-name> <parent> [选项]
+      iconify remove <prefix> <name> [选项]
+      iconify list [prefix] [选项]
 
 可用命令：
   validate  校验命名空间（默认命令；详见 iconify validate --help）
   build     构建命名空间产物与预览数据（详见 iconify build --help）
   init      创建命名空间脚手架（详见 iconify init --help）
   add       添加/替换图标源文件并同步 iconify.json（详见 iconify add --help）
+  alias     添加/更新别名（详见 iconify alias --help）
+  remove    移除图标或别名（详见 iconify remove --help）
+  list      列出命名空间与条目（详见 iconify list --help）
 
-退出码：0 成功；1 校验/构建/init/add 失败或路径不存在；2 参数错误
+退出码：0 成功；1 校验/构建/贡献命令失败或路径不存在；2 参数错误
 `
 
 interface ValidateCliOptions {
@@ -126,6 +190,35 @@ interface AddCliOptions {
   help: boolean
 }
 
+interface AliasCliOptions {
+  prefix?: string
+  aliasName?: string
+  parent?: string
+  setsRoot?: string
+  rotate?: number
+  hFlip?: boolean
+  vFlip?: boolean
+  hidden?: boolean
+  width?: number
+  height?: number
+  help: boolean
+}
+
+interface RemoveCliOptions {
+  prefix?: string
+  name?: string
+  setsRoot?: string
+  force: boolean
+  help: boolean
+}
+
+interface ListCliOptions {
+  prefix?: string
+  setsRoot?: string
+  json: boolean
+  help: boolean
+}
+
 export function runCli(argv: string[]): number {
   const [first, ...rest] = argv
   if (first === 'build')
@@ -134,6 +227,12 @@ export function runCli(argv: string[]): number {
     return runInitCli(rest)
   if (first === 'add')
     return runAddCli(rest)
+  if (first === 'alias')
+    return runAliasCli(rest)
+  if (first === 'remove')
+    return runRemoveCli(rest)
+  if (first === 'list')
+    return runListCli(rest)
   if (first === 'validate')
     return runValidateCli(rest)
   if (first === '--help' || first === '-h') {
@@ -516,6 +615,300 @@ function errorMessage(error: unknown): string {
   return error instanceof Error
     ? error.message
     : String(error)
+}
+
+function runAliasCli(argv: string[]): number {
+  const parsed = parseAliasArgs(argv)
+  if ('error' in parsed) {
+    console.error(parsed.error)
+    console.error(ALIAS_USAGE)
+    return 2
+  }
+  if (parsed.help) {
+    console.log(ALIAS_USAGE)
+    return 0
+  }
+  if (!parsed.prefix || !parsed.aliasName || !parsed.parent) {
+    console.error('参数不足：需要 <prefix> <alias-name> <parent>')
+    console.error(ALIAS_USAGE)
+    return 2
+  }
+
+  const baseDir = defaultBaseDir()
+  const setsRoot = parsed.setsRoot
+    ? resolve(baseDir, parsed.setsRoot)
+    : DEFAULT_SETS_PATH
+  try {
+    const result = upsertIconAlias({
+      prefix: parsed.prefix,
+      setsRoot,
+      aliasName: parsed.aliasName,
+      parent: parsed.parent,
+      rotate: parsed.rotate,
+      hFlip: parsed.hFlip,
+      vFlip: parsed.vFlip,
+      hidden: parsed.hidden,
+      width: parsed.width,
+      height: parsed.height,
+    })
+    const aliasCount = Object.keys(result.manifest.aliases ?? {}).length
+    const total = result.manifest.info?.total ?? Object.keys(result.manifest.icons ?? {}).length + aliasCount
+    const version = result.manifest.info?.version ?? '-'
+    console.log(`[ALIAS] ${result.prefix}:${result.aliasName} -> ${result.parent} (${result.updated ? 'updated' : 'added'}, aliases: ${aliasCount}, total: ${total}, version: ${version})`)
+    return 0
+  }
+  catch (error) {
+    reportContributeError('设置别名失败', error)
+    return 1
+  }
+}
+
+function runRemoveCli(argv: string[]): number {
+  const parsed = parseRemoveArgs(argv)
+  if ('error' in parsed) {
+    console.error(parsed.error)
+    console.error(REMOVE_USAGE)
+    return 2
+  }
+  if (parsed.help) {
+    console.log(REMOVE_USAGE)
+    return 0
+  }
+  if (!parsed.prefix || !parsed.name) {
+    console.error('参数不足：需要 <prefix> <name>')
+    console.error(REMOVE_USAGE)
+    return 2
+  }
+
+  const baseDir = defaultBaseDir()
+  const setsRoot = parsed.setsRoot
+    ? resolve(baseDir, parsed.setsRoot)
+    : DEFAULT_SETS_PATH
+  try {
+    const result = removeFromNamespace({
+      prefix: parsed.prefix,
+      setsRoot,
+      name: parsed.name,
+      force: parsed.force,
+    })
+    const suffix = result.removedAliases.length > 0
+      ? `; removed aliases: ${result.removedAliases.join(', ')}`
+      : ''
+    console.log(`[REMOVED] ${result.prefix}:${result.name} (${result.kind}${suffix})`)
+    return 0
+  }
+  catch (error) {
+    reportContributeError('移除失败', error)
+    return 1
+  }
+}
+
+function runListCli(argv: string[]): number {
+  const parsed = parseListArgs(argv)
+  if ('error' in parsed) {
+    console.error(parsed.error)
+    console.error(LIST_USAGE)
+    return 2
+  }
+  if (parsed.help) {
+    console.log(LIST_USAGE)
+    return 0
+  }
+
+  const baseDir = defaultBaseDir()
+  const setsRoot = parsed.setsRoot
+    ? resolve(baseDir, parsed.setsRoot)
+    : DEFAULT_SETS_PATH
+  try {
+    const listings = listNamespaces({
+      setsRoot,
+      prefix: parsed.prefix,
+    })
+    if (parsed.json) {
+      console.log(JSON.stringify({ namespaces: listings }, null, 2))
+      return 0
+    }
+    if (listings.length === 0) {
+      console.log(`未找到命名空间（${displayCliPath(setsRoot, baseDir)}）`)
+      return 0
+    }
+    for (const listing of listings) {
+      console.log(`[LIST] ${listing.prefix} — ${listing.name} (icons: ${listing.iconCount}, aliases: ${listing.aliasCount}, version: ${listing.version ?? '-'})`)
+      if (parsed.prefix !== undefined) {
+        for (const icon of listing.icons)
+          console.log(`  ${icon}`)
+        for (const alias of listing.aliases)
+          console.log(`  ${alias.name} -> ${alias.parent} (alias)`)
+      }
+    }
+    return 0
+  }
+  catch (error) {
+    reportContributeError('列出命名空间失败', error)
+    return 1
+  }
+}
+
+function parseAliasArgs(argv: string[]): AliasCliOptions | { error: string } {
+  const options: AliasCliOptions = { help: false }
+  const positionals: string[] = []
+  let positionalOnly = false
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!
+    if (!positionalOnly && arg === '--') {
+      positionalOnly = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--help' || arg === '-h')) {
+      options.help = true
+      continue
+    }
+    if (!positionalOnly && arg === '--h-flip') {
+      options.hFlip = true
+      continue
+    }
+    if (!positionalOnly && arg === '--v-flip') {
+      options.vFlip = true
+      continue
+    }
+    if (!positionalOnly && arg === '--hidden') {
+      options.hidden = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--sets' || arg.startsWith('--sets='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.setsRoot = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--rotate' || arg.startsWith('--rotate='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      const value = Number(result.value)
+      if (!Number.isInteger(value) || value < 0 || value > 3)
+        return { error: '--rotate 需要 0-3 的整数' }
+      options.rotate = value
+      continue
+    }
+    if (!positionalOnly && (arg === '--width' || arg.startsWith('--width='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      const value = Number(result.value)
+      if (!Number.isFinite(value) || value <= 0)
+        return { error: '--width 需要大于 0 的数字' }
+      options.width = value
+      continue
+    }
+    if (!positionalOnly && (arg === '--height' || arg.startsWith('--height='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      const value = Number(result.value)
+      if (!Number.isFinite(value) || value <= 0)
+        return { error: '--height 需要大于 0 的数字' }
+      options.height = value
+      continue
+    }
+    if (!positionalOnly && arg.startsWith('-'))
+      return { error: `未知选项：${arg}` }
+    positionals.push(arg)
+  }
+  if (options.help)
+    return options
+  if (positionals.length < 3)
+    return { error: '参数不足：需要 <prefix> <alias-name> <parent>' }
+  if (positionals.length > 3)
+    return { error: `多余的参数：${positionals.slice(3).join(' ')}` }
+  options.prefix = positionals[0]
+  options.aliasName = positionals[1]
+  options.parent = positionals[2]
+  return options
+}
+
+function parseRemoveArgs(argv: string[]): RemoveCliOptions | { error: string } {
+  const options: RemoveCliOptions = { force: false, help: false }
+  const positionals: string[] = []
+  let positionalOnly = false
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!
+    if (!positionalOnly && arg === '--') {
+      positionalOnly = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--help' || arg === '-h')) {
+      options.help = true
+      continue
+    }
+    if (!positionalOnly && arg === '--force') {
+      options.force = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--sets' || arg.startsWith('--sets='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.setsRoot = result.value
+      continue
+    }
+    if (!positionalOnly && arg.startsWith('-'))
+      return { error: `未知选项：${arg}` }
+    positionals.push(arg)
+  }
+  if (options.help)
+    return options
+  if (positionals.length < 2)
+    return { error: '参数不足：需要 <prefix> <name>' }
+  if (positionals.length > 2)
+    return { error: `多余的参数：${positionals.slice(2).join(' ')}` }
+  options.prefix = positionals[0]
+  options.name = positionals[1]
+  return options
+}
+
+function parseListArgs(argv: string[]): ListCliOptions | { error: string } {
+  const options: ListCliOptions = { json: false, help: false }
+  const positionals: string[] = []
+  let positionalOnly = false
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!
+    if (!positionalOnly && arg === '--') {
+      positionalOnly = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--help' || arg === '-h')) {
+      options.help = true
+      continue
+    }
+    if (!positionalOnly && arg === '--json') {
+      options.json = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--sets' || arg.startsWith('--sets='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.setsRoot = result.value
+      continue
+    }
+    if (!positionalOnly && arg.startsWith('-'))
+      return { error: `未知选项：${arg}` }
+    positionals.push(arg)
+  }
+  if (options.help)
+    return options
+  if (positionals.length > 1)
+    return { error: `多余的参数：${positionals.slice(1).join(' ')}` }
+  options.prefix = positionals[0]
+  return options
 }
 
 function parseValidateArgs(argv: string[]): ValidateCliOptions | { error: string } {
