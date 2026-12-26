@@ -3,9 +3,20 @@ import { SVG_PACKAGE_NAME } from '@iconsome/svg'
 export const DRAW_APP_NAME = '@iconsome/draw' as const
 export const DRAW_DEPENDS_ON = [SVG_PACKAGE_NAME] as const
 
+export {
+  appendElement,
+  constrainShapeDrag,
+  createShapeElement,
+  deleteElements,
+  duplicateElements,
+  reorderElements,
+  reorderElementsWithPaths,
+  SHAPE_TOOLS,
+} from './elements.ts'
+export type { DrawTool, DuplicateElementsResult, ElementReorderDirection, ShapeDragResult } from './elements.ts'
+
 export { applySvgExportOptions, buildSvgExport, buildSvgExportContent, computeContentBBox, EXPORT_SIZE_PRESETS } from './export.ts'
 export type { ExportSizePreset, SvgExport, SvgExportOptions } from './export.ts'
-
 export {
   canRedo,
   canUndo,
@@ -17,6 +28,7 @@ export {
   undoHistory,
 } from './history.ts'
 export type { HistoryState } from './history.ts'
+
 export {
   deletePathNode,
   findInsertableSegment,
@@ -28,9 +40,9 @@ export {
   splitPathSegmentAt,
 } from './path-edit.ts'
 export type { PathAnchorKind, PathAnchorNode, PathControlHandle, PathControlKind } from './path-edit.ts'
-
 export { EDITABLE_PROPERTIES, getCommonPropertyValue, isValidColorValue, validatePropertyValue } from './properties.ts'
 export type { CommonPropertyValue, PropertyDefinition, PropertyValidation, SelectOption } from './properties.ts'
+
 export { alignSelection, getSelectionBBox, transformSelection } from './transform.ts'
 export type { DrawAlignMode, DrawTransformOperation } from './transform.ts'
 

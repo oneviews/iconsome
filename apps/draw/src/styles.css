@@ -696,3 +696,29 @@ select.prop-input {
   font-size: 12px;
   color: var(--text);
 }
+
+.tool-group {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.tool-button.is-active {
+  color: var(--accent-strong, #1d4ed8);
+  background: var(--accent-soft, #eff6ff);
+  border-color: var(--accent, #2563eb);
+}
+
+.canvas-stage[data-tool='rect'],
+.canvas-stage[data-tool='ellipse'],
+.canvas-stage[data-tool='line'] {
+  cursor: crosshair;
+}
+
+.canvas-stage.is-moving {
+  cursor: move;
+}
+
+.shape-preview {
+  pointer-events: none;
+}

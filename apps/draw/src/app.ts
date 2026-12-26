@@ -1,5 +1,6 @@
 import type { PathCommand, Point, SvgDocument, SvgElement, SvgNode } from '@iconsome/svg'
 import type { FileHandleLike } from './browser-files.ts'
+import type { DrawTool, ElementReorderDirection } from './elements.ts'
 import type { ExportSizePreset, SvgExportOptions } from './export.ts'
 import type { HistoryState } from './history.ts'
 import type { PathControlKind } from './path-edit.ts'
@@ -10,6 +11,15 @@ import type { ViewSize, ViewState } from './view.ts'
 import type { DrawWorkspaceState, ViewBox } from './workspace.ts'
 import { getAttribute, getRootElement, parsePathData, serializePathData } from '@iconsome/svg'
 import { copyTextToClipboard, openSvgFile, saveSvgFile } from './browser-files.ts'
+import {
+  appendElement,
+  constrainShapeDrag,
+  createShapeElement,
+  deleteElements,
+  duplicateElements,
+  reorderElementsWithPaths,
+  SHAPE_TOOLS,
+} from './elements.ts'
 import { buildSvgExport, EXPORT_SIZE_PRESETS } from './export.ts'
 import {
   canRedo,
@@ -33,7 +43,7 @@ import {
 } from './path-edit.ts'
 import { EDITABLE_PROPERTIES, getCommonPropertyValue, validatePropertyValue } from './properties.ts'
 import { alignSelection, transformSelection } from './transform.ts'
-import { elementPathId, getElementBBoxInRoot, pruneSelection, toggleElementSelection, updateElementsAttributes } from './tree.ts'
+import { elementPathId, findElementByPath, getElementBBoxInRoot, pruneSelection, toggleElementSelection, updateElementsAttributes } from './tree.ts'
 import {
   createViewState,
   DEFAULT_GRID_SIZE,
@@ -69,6 +79,24 @@ interface PathContext {
   commands: PathCommand[]
 }
 
+interface ShapeDragState {
+  pointerId: number
+  tool: Exclude<DrawTool, 'select'>
+  start: Point
+  end: Point
+  preview: SVGElement
+}
+
+interface ElementDragState {
+  pointerId: number
+  clickedId: string
+  paths: ElementPath[]
+  startWorld: Point
+  baseDocument: SvgDocument
+  previewDocument: SvgDocument | null
+  moved: boolean
+}
+
 interface NodeDragState {
   pointerId: number
   id: string
@@ -100,6 +128,13 @@ const SHELL_HTML = `
       <span class="toolbar-divider" aria-hidden="true"></span>
       <button type="button" class="tool-button" data-action="undo" title="撤销（Ctrl/Cmd+Z）" disabled>撤销</button>
       <button type="button" class="tool-button" data-action="redo" title="重做（Ctrl/Cmd+Shift+Z）" disabled>重做</button>
+      <span class="toolbar-divider" aria-hidden="true"></span>
+      <div class="tool-group" role="group" aria-label="绘制工具">
+        <button type="button" class="tool-button tool-select" data-tool="select" title="选择/移动（V）" aria-pressed="true">选择</button>
+        <button type="button" class="tool-button" data-tool="rect" title="矩形（R）" aria-pressed="false">矩形</button>
+        <button type="button" class="tool-button" data-tool="ellipse" title="圆形/椭圆（E）" aria-pressed="false">椭圆</button>
+        <button type="button" class="tool-button" data-tool="line" title="线段（L）" aria-pressed="false">线段</button>
+      </div>
       <span class="toolbar-divider" aria-hidden="true"></span>
       <button type="button" class="tool-button" data-action="export" title="导出为 SVG 文件">导出 SVG</button>
       <button type="button" class="tool-button" data-action="copy" title="复制 SVG 源码">复制源码</button>
@@ -214,7 +249,10 @@ export class DrawApp {
   private nodeOverlayEl: SVGGElement | null = null
   private activeNodeIndex: number | null = null
   private pathTolerance = 0.5
+  private activeTool: DrawTool = 'select'
   private nodeDrag: NodeDragState | null = null
+  private shapeDrag: ShapeDragState | null = null
+  private elementDrag: ElementDragState | null = null
   private stageSize: ViewSize | null = null
   private fileHandle: FileHandleLike | null = null
   private history: HistoryState<SvgDocument>
@@ -223,6 +261,7 @@ export class DrawApp {
   private bannerTimer: number | null = null
   private panState: { pointerId: number, lastX: number, lastY: number, moved: boolean } | null = null
   private suppressNextClick = false
+  private elementPointerHandled = false
   private spacePressed = false
   private readonly resizeObserver: ResizeObserver | null = null
 
@@ -257,6 +296,10 @@ export class DrawApp {
       button.addEventListener('click', () => void this.handleAction(button.dataset.action ?? ''))
     for (const button of root.querySelectorAll<HTMLButtonElement>('[data-view-action]'))
       button.addEventListener('click', () => this.handleViewAction(button.dataset.viewAction ?? ''))
+    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-tool]'))
+      button.addEventListener('click', () => this.setActiveTool(button.dataset.tool as DrawTool))
+
+    this.updateToolUi()
 
     window.addEventListener('keydown', this.handleKeyDown)
     window.addEventListener('keyup', this.handleKeyUp)
@@ -326,6 +369,7 @@ export class DrawApp {
   }
 
   private loadDocumentState(next: DrawWorkspaceState): void {
+    this.cancelActiveDrags()
     this.state = next
     this.rootElement = getRootElement(next.document)
     this.currentViewBox = resolveDocumentViewBox(next.document)
@@ -423,6 +467,7 @@ export class DrawApp {
   }
 
   private restoreHistoryDocument(document: SvgDocument): void {
+    this.cancelActiveDrags()
     this.state = { ...this.state, document, dirty: document !== this.savedDocument }
     this.rootElement = getRootElement(document)
     this.currentViewBox = resolveDocumentViewBox(document)
@@ -487,13 +532,39 @@ export class DrawApp {
   private readonly handlePointerDown = (event: PointerEvent): void => {
     if (event.button !== 0 && event.button !== 1)
       return
+    this.suppressNextClick = false
+    this.elementPointerHandled = false
     const target = event.target instanceof Element
       ? event.target
       : null
+    if (this.activeTool !== 'select' && event.button === 0 && !this.spacePressed) {
+      this.elementPointerHandled = true
+      this.startShapeDrag(event)
+      return
+    }
     const nodeHandle = target?.closest<SVGElement>('.node-handle')
     if (nodeHandle && event.button === 0) {
       this.startNodeDrag(event, nodeHandle)
       return
+    }
+    if (event.button === 0 && !this.spacePressed) {
+      const elementTarget = target?.closest('[data-node-id]')
+      const elementId = elementTarget?.getAttribute('data-node-id')
+      if (elementId) {
+        this.elementPointerHandled = true
+        const additive = event.shiftKey || event.ctrlKey || event.metaKey
+        if (additive) {
+          this.selection = toggleElementSelection(this.selection, elementId, true)
+          this.updateSelectionUi()
+          return
+        }
+        if (!this.selection.includes(elementId)) {
+          this.selection = [elementId]
+          this.updateSelectionUi()
+        }
+        this.startElementDrag(event, elementId)
+        return
+      }
     }
     const onElement = target?.closest('[data-node-id]') != null
     const shouldPan = event.button === 1 || this.spacePressed || !onElement
@@ -511,6 +582,14 @@ export class DrawApp {
   }
 
   private readonly handlePointerMove = (event: PointerEvent): void => {
+    if (this.shapeDrag && this.shapeDrag.pointerId === event.pointerId) {
+      this.updateShapeDrag(event)
+      return
+    }
+    if (this.elementDrag && this.elementDrag.pointerId === event.pointerId) {
+      this.updateElementDrag(event)
+      return
+    }
     if (this.nodeDrag && this.nodeDrag.pointerId === event.pointerId) {
       this.updateNodeDrag(event)
       return
@@ -530,6 +609,14 @@ export class DrawApp {
   }
 
   private readonly handlePointerUp = (event: PointerEvent): void => {
+    if (this.shapeDrag && this.shapeDrag.pointerId === event.pointerId) {
+      this.finishShapeDrag(event)
+      return
+    }
+    if (this.elementDrag && this.elementDrag.pointerId === event.pointerId) {
+      this.finishElementDrag(event)
+      return
+    }
     if (this.nodeDrag && this.nodeDrag.pointerId === event.pointerId) {
       this.finishNodeDrag(event)
       return
@@ -548,24 +635,22 @@ export class DrawApp {
   private readonly handleCanvasClick = (event: MouseEvent): void => {
     if (this.suppressNextClick) {
       this.suppressNextClick = false
+      this.elementPointerHandled = false
       return
     }
-    const target = event.target instanceof Element
-      ? event.target.closest('[data-node-id]')
-      : null
-    const id = target?.getAttribute('data-node-id') ?? null
-    const additive = event.shiftKey || event.ctrlKey || event.metaKey
+    if (this.elementPointerHandled) {
+      this.elementPointerHandled = false
+      return
+    }
+    if (this.activeTool !== 'select')
+      return
     this.activeNodeIndex = null
     this.lastCoalesce = null
-    if (!id) {
-      if (this.selection.length > 0) {
-        this.selection = []
-        this.updateSelectionUi()
-      }
-      return
+    if (this.selection.length > 0) {
+      this.selection = []
+      this.updateSelectionUi()
     }
-    this.selection = toggleElementSelection(this.selection, id, additive)
-    this.updateSelectionUi()
+    void event
   }
 
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
@@ -584,16 +669,42 @@ export class DrawApp {
       }
       return
     }
+    if (!typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      const toolKey = event.key.toLowerCase()
+      const tool = toolKey === 'v'
+        ? 'select'
+        : toolKey === 'r'
+          ? 'rect'
+          : toolKey === 'e'
+            ? 'ellipse'
+            : toolKey === 'l'
+              ? 'line'
+              : null
+      if (tool) {
+        event.preventDefault()
+        this.setActiveTool(tool)
+        return
+      }
+    }
     if ((event.key === 'Delete' || event.key === 'Backspace') && !typing) {
       if (this.activePathContext() && this.activeNodeIndex !== null) {
         event.preventDefault()
         this.handleDeletePathNode()
+        return
+      }
+      if (this.selection.length > 0) {
+        event.preventDefault()
+        this.handleDeleteElements()
       }
       return
     }
     if (event.key === 'Escape') {
       if (!this.confirmEl.hidden)
         return
+      if (this.activeTool !== 'select') {
+        this.setActiveTool('select')
+        return
+      }
       if (this.activeNodeIndex !== null) {
         this.activeNodeIndex = null
         this.renderNodeOverlay()
@@ -669,6 +780,10 @@ export class DrawApp {
       this.resetViewToFit()
       this.applyViewTransform()
     }
+    else if (key === 'd' && !typing) {
+      event.preventDefault()
+      this.handleDuplicateElements()
+    }
   }
 
   private readonly handleKeyUp = (event: KeyboardEvent): void => {
@@ -728,6 +843,222 @@ export class DrawApp {
     }
     else {
       this.view = { ...this.view, fitted: true }
+    }
+  }
+
+  private setActiveTool(tool: DrawTool): void {
+    if (!SHAPE_TOOLS.includes(tool))
+      return
+    this.activeTool = tool
+    this.activeNodeIndex = null
+    this.updateToolUi()
+  }
+
+  private updateToolUi(): void {
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-tool]')) {
+      const active = button.dataset.tool === this.activeTool
+      button.classList.toggle('is-active', active)
+      button.setAttribute('aria-pressed', String(active))
+    }
+    this.stageEl.dataset.tool = this.activeTool
+    this.renderNodeOverlay()
+  }
+
+  private cancelActiveDrags(): void {
+    if (this.shapeDrag) {
+      this.shapeDrag.preview.remove()
+      if (this.stageEl.hasPointerCapture(this.shapeDrag.pointerId))
+        this.stageEl.releasePointerCapture(this.shapeDrag.pointerId)
+      this.shapeDrag = null
+    }
+    if (this.elementDrag) {
+      if (this.stageEl.hasPointerCapture(this.elementDrag.pointerId))
+        this.stageEl.releasePointerCapture(this.elementDrag.pointerId)
+      this.elementDrag = null
+    }
+  }
+
+  private snapWorldPoint(point: Point): Point {
+    if (this.view.showGrid) {
+      return {
+        x: Math.round(point.x),
+        y: Math.round(point.y),
+      }
+    }
+    return {
+      x: round2(point.x),
+      y: round2(point.y),
+    }
+  }
+
+  private startShapeDrag(event: PointerEvent): void {
+    if (this.activeTool === 'select')
+      return
+    const tool = this.activeTool
+    const start = this.snapWorldPoint(this.clientToWorld(event.clientX, event.clientY))
+    let preview: SVGElement
+    if (tool === 'rect') {
+      preview = createSvgElement('rect')
+      preview.setAttribute('fill', 'currentColor')
+    }
+    else if (tool === 'ellipse') {
+      preview = createSvgElement('ellipse')
+      preview.setAttribute('fill', 'currentColor')
+    }
+    else {
+      preview = createSvgElement('line')
+      preview.setAttribute('fill', 'none')
+      preview.setAttribute('stroke', 'currentColor')
+      preview.setAttribute('stroke-width', '2')
+      preview.setAttribute('stroke-linecap', 'round')
+    }
+    preview.setAttribute('class', 'shape-preview')
+    preview.setAttribute('opacity', '0.5')
+    preview.setAttribute('pointer-events', 'none')
+    this.worldGroupEl?.append(preview)
+    this.shapeDrag = {
+      pointerId: event.pointerId,
+      tool,
+      start,
+      end: start,
+      preview,
+    }
+    this.activeNodeIndex = null
+    event.preventDefault()
+    this.stageEl.setPointerCapture(event.pointerId)
+  }
+
+  private updateShapeDrag(event: PointerEvent): void {
+    const drag = this.shapeDrag
+    if (!drag)
+      return
+    const current = this.snapWorldPoint(this.clientToWorld(event.clientX, event.clientY))
+    const constrained = constrainShapeDrag(drag.tool, drag.start, current, event.shiftKey)
+    drag.end = constrained.end
+    if (drag.tool === 'rect') {
+      drag.preview.setAttribute('x', String(Math.min(constrained.start.x, constrained.end.x)))
+      drag.preview.setAttribute('y', String(Math.min(constrained.start.y, constrained.end.y)))
+      drag.preview.setAttribute('width', String(Math.abs(constrained.end.x - constrained.start.x)))
+      drag.preview.setAttribute('height', String(Math.abs(constrained.end.y - constrained.start.y)))
+    }
+    else if (drag.tool === 'ellipse') {
+      drag.preview.setAttribute('cx', String((constrained.start.x + constrained.end.x) / 2))
+      drag.preview.setAttribute('cy', String((constrained.start.y + constrained.end.y) / 2))
+      drag.preview.setAttribute('rx', String(Math.abs(constrained.end.x - constrained.start.x) / 2))
+      drag.preview.setAttribute('ry', String(Math.abs(constrained.end.y - constrained.start.y) / 2))
+    }
+    else {
+      drag.preview.setAttribute('x1', String(constrained.start.x))
+      drag.preview.setAttribute('y1', String(constrained.start.y))
+      drag.preview.setAttribute('x2', String(constrained.end.x))
+      drag.preview.setAttribute('y2', String(constrained.end.y))
+    }
+  }
+
+  private finishShapeDrag(event: PointerEvent): void {
+    const drag = this.shapeDrag
+    if (!drag)
+      return
+    this.updateShapeDrag(event)
+    if (this.stageEl.hasPointerCapture(event.pointerId))
+      this.stageEl.releasePointerCapture(event.pointerId)
+    drag.preview.remove()
+    this.shapeDrag = null
+    this.suppressClickOnce()
+    const shape = createShapeElement(drag.tool, drag.start, drag.end, { constrain: event.shiftKey })
+    if (!shape)
+      return
+    const root = getRootElement(this.state.document)
+    const index = root.children.length
+    const next = appendElement(this.state.document, shape)
+    this.selection = [
+      elementPathId([index]),
+    ]
+    this.activeNodeIndex = null
+    this.setActiveTool('select')
+    this.applyDocumentEdit(next, { rebuildPanel: true })
+  }
+
+  private startElementDrag(event: PointerEvent, clickedId: string): void {
+    const selected = this.getSelectedElements()
+    if (selected.length === 0)
+      return
+    const startWorld = this.clientToWorld(event.clientX, event.clientY)
+    this.elementDrag = {
+      pointerId: event.pointerId,
+      clickedId,
+      paths: selected.map(item => item.path),
+      startWorld,
+      baseDocument: this.state.document,
+      previewDocument: null,
+      moved: false,
+    }
+    this.activeNodeIndex = null
+    event.preventDefault()
+    this.stageEl.setPointerCapture(event.pointerId)
+    this.stageEl.classList.add('is-moving')
+  }
+
+  private updateElementDrag(event: PointerEvent): void {
+    const drag = this.elementDrag
+    if (!drag)
+      return
+    const point = this.clientToWorld(event.clientX, event.clientY)
+    let dx = point.x - drag.startWorld.x
+    let dy = point.y - drag.startWorld.y
+    if (this.view.showGrid) {
+      dx = Math.round(dx)
+      dy = Math.round(dy)
+    }
+    else {
+      dx = round2(dx)
+      dy = round2(dy)
+    }
+    if (dx === 0 && dy === 0)
+      return
+    const preview = transformSelection(drag.baseDocument, drag.paths, { type: 'move', dx, dy })
+    if (!preview)
+      return
+    drag.moved = true
+    drag.previewDocument = preview
+    const previewRoot = getRootElement(preview)
+    for (const id of this.selection) {
+      const entry = this.elementByNodeId.get(id)
+      if (!entry)
+        continue
+      const domElement = this.viewportSvg.querySelector<SVGElement>(`[data-node-id="${id}"]`)
+      const previewElement = findElementByPath(previewRoot, entry.path)
+      if (!domElement || !previewElement)
+        continue
+      const transform = getAttribute(previewElement, 'transform')
+      if (transform)
+        domElement.setAttribute('transform', transform)
+      else
+        domElement.removeAttribute('transform')
+    }
+    this.renderSelectionOverlay(preview)
+  }
+
+  private finishElementDrag(event: PointerEvent): void {
+    const drag = this.elementDrag
+    if (!drag)
+      return
+    if (this.stageEl.hasPointerCapture(event.pointerId))
+      this.stageEl.releasePointerCapture(event.pointerId)
+    this.stageEl.classList.remove('is-moving')
+    this.elementDrag = null
+    if (drag.moved && drag.previewDocument) {
+      this.applyDocumentEdit(drag.previewDocument, { rebuildPanel: true })
+    }
+    else {
+      if (this.selection.length > 1 && this.selection.includes(drag.clickedId)) {
+        this.selection = [drag.clickedId]
+        this.updateSelectionUi()
+      }
+      else {
+        this.renderSelectionOverlay()
+        this.renderNodeOverlay()
+      }
     }
   }
 
@@ -866,16 +1197,18 @@ export class DrawApp {
     this.renderSelectionPanel()
   }
 
-  private renderSelectionOverlay(): void {
+  private renderSelectionOverlay(document: SvgDocument = this.state.document): void {
     const layer = this.selectionLayerEl
     if (!layer)
       return
     layer.replaceChildren()
+    const root = getRootElement(document)
     for (const id of this.selection) {
       const selected = this.elementByNodeId.get(id)
       if (!selected)
         continue
-      const bbox = getElementBBoxInRoot(this.rootElement, selected.element, selected.path, this.state.document)
+      const element = findElementByPath(root, selected.path) ?? selected.element
+      const bbox = getElementBBoxInRoot(root, element, selected.path, document)
       if (!bbox)
         continue
       const rect = createSvgElement('rect')
@@ -1008,6 +1341,63 @@ export class DrawApp {
       }
       actions.append(alignGroup)
     }
+
+    const elementGroup = document.createElement('div')
+    elementGroup.className = 'selection-action-group'
+    elementGroup.setAttribute('role', 'group')
+    elementGroup.setAttribute('aria-label', '元素操作')
+    const elementLabel = document.createElement('span')
+    elementLabel.className = 'action-label'
+    elementLabel.textContent = '元素'
+    elementGroup.append(elementLabel)
+    const elementButtons: Array<[string, string, string]> = [
+      ['duplicate', '复制', '复制选中元素（Ctrl/Cmd+D）'],
+      ['delete', '删除', '删除选中元素（Delete / Backspace）'],
+    ]
+    for (const [action, label, title] of elementButtons) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = `tool-button compact${action === 'delete'
+        ? ' danger'
+        : ''}`
+      button.dataset.elementAction = action
+      button.textContent = label
+      button.title = title
+      button.addEventListener('click', () => {
+        if (action === 'duplicate')
+          this.handleDuplicateElements()
+        else
+          this.handleDeleteElements()
+      })
+      elementGroup.append(button)
+    }
+    actions.append(elementGroup)
+
+    const layerGroup = document.createElement('div')
+    layerGroup.className = 'selection-action-group'
+    layerGroup.setAttribute('role', 'group')
+    layerGroup.setAttribute('aria-label', '元素层级')
+    const layerLabel = document.createElement('span')
+    layerLabel.className = 'action-label'
+    layerLabel.textContent = '层级'
+    layerGroup.append(layerLabel)
+    const layerButtons: Array<[ElementReorderDirection, string, string]> = [
+      ['up', '上移', '上移一层'],
+      ['down', '下移', '下移一层'],
+      ['top', '置顶', '置于顶层'],
+      ['bottom', '置底', '置于底层'],
+    ]
+    for (const [direction, label, title] of layerButtons) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'tool-button compact'
+      button.dataset.elementLayer = direction
+      button.textContent = label
+      button.title = title
+      button.addEventListener('click', () => this.handleReorderElements(direction))
+      layerGroup.append(button)
+    }
+    actions.append(layerGroup)
     return actions
   }
 
@@ -1060,6 +1450,44 @@ export class DrawApp {
     if (next === this.state.document)
       return
     this.applyDocumentEdit(next, { rebuildPanel: true })
+  }
+
+  private handleDuplicateElements(): void {
+    const selected = this.getSelectedElements()
+    if (selected.length === 0)
+      return
+    const result = duplicateElements(this.state.document, selected.map(item => item.path))
+    if (!result)
+      return
+    this.selection = result.paths.map(path => elementPathId(path))
+    this.activeNodeIndex = null
+    this.applyDocumentEdit(result.document, { rebuildPanel: true })
+  }
+
+  private handleDeleteElements(): void {
+    const selected = this.getSelectedElements()
+    if (selected.length === 0)
+      return
+    const next = deleteElements(this.state.document, selected.map(item => item.path))
+    if (!next)
+      return
+    this.selection = []
+    this.activeNodeIndex = null
+    this.applyDocumentEdit(next, { rebuildPanel: true })
+  }
+
+  private handleReorderElements(direction: ElementReorderDirection): void {
+    const selected = this.getSelectedElements()
+    if (selected.length === 0)
+      return
+    const result = reorderElementsWithPaths(this.state.document, selected.map(item => item.path), direction)
+    if (!result) {
+      this.showBanner('无法调整层级：请选择根层级的元素', 'error')
+      return
+    }
+    this.selection = result.paths.map(path => elementPathId(path))
+    this.activeNodeIndex = null
+    this.applyDocumentEdit(result.document, { rebuildPanel: true })
   }
 
   private nudgeSelection(dx: number, dy: number): void {
