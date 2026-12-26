@@ -1,5 +1,11 @@
 # @iconsome/compose
 
+## 0.4.1
+
+### Patch Changes
+
+- 241f17a: Add key-path smoke tests, visible focus styles, reduced-motion support, canvas accessibility labels and site skip-link/nav/live-region/dialog accessibility improvements.
+
 ## 0.4.0
 
 ### Minor Changes
