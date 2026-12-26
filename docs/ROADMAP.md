@@ -2,7 +2,7 @@
 
 里程碑对应 GitHub Milestones 与 Project 看板；详细任务在 Issues 中跟踪。
 
-> 状态：**M0–M14 已完成**。
+> 状态：**M0–M15 已完成**。
 
 ## M0 工程基座（Epic #1）· ✅ 已完成
 
@@ -176,14 +176,24 @@
 
 退出条件：可在独立集合页检索筛选全部图标，详情弹窗可切换预览尺寸并复制 HTML/JSON，`pnpm lint` / `typecheck` / `test` / `site build` 全绿。
 
+## M15 draw 绘制工具与元素操作（Epic #131）· ✅ 已完成
+
+目标：补齐单图标编辑器从零创建与直接操作元素的核心闭环。
+
+- `draw`：工具栏新增选择/矩形/椭圆/线段绘制工具（V/R/E/L 快捷键），拖拽创建图形，支持网格取整、Shift 正方/正圆与 45° 线段约束（#137）
+- `draw`：画布支持拖拽移动选中元素（实时预览、网格吸附）、Delete/Backspace 删除元素、Ctrl/Cmd+D 复制元素、元素层级上移/下移/置顶/置底（#137）
+- `draw`：新增 `elements` 模块（形状创建/约束、追加/删除/复制/层级重排）与单测；浏览器验证绘制、移动、复制、删除、层级与撤销（#137）
+- 文档、changeset 与发布更新（#138）
+
+退出条件：空白新建后可绘制矩形/椭圆/线段并移动/复制/删除/调整层级，保存导出合法 SVG，`pnpm lint` / `typecheck` / `test` 全绿。
+
 ## Todo 队列（按逻辑顺序逐个推进）
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. [M15 draw：绘制工具与元素操作（Epic #131）](https://github.com/oneviews/iconsome/issues/131) → 矩形/圆形/线段绘制、元素拖拽移动/删除/复制与层级操作
-2. [M16 compose：图层属性与画布直接操作（Epic #132）](https://github.com/oneviews/iconsome/issues/132) → 显隐/锁定/透明度/重命名与画布缩放旋转手柄
-3. [M17 site：图标资源直链与下载（Epic #133）](https://github.com/oneviews/iconsome/issues/133) → 静态 SVG/JSON 直链、复制链接、下载与部署校验
-4. [M18 工程与可访问性加固（Epic #134）](https://github.com/oneviews/iconsome/issues/134) → 关键路径 E2E/smoke、键盘/aria/对比度与使用示例
+1. [M16 compose：图层属性与画布直接操作（Epic #132）](https://github.com/oneviews/iconsome/issues/132) → 显隐/锁定/透明度/重命名与画布缩放旋转手柄
+2. [M17 site：图标资源直链与下载（Epic #133）](https://github.com/oneviews/iconsome/issues/133) → 静态 SVG/JSON 直链、复制链接、下载与部署校验
+3. [M18 工程与可访问性加固（Epic #134）](https://github.com/oneviews/iconsome/issues/134) → 关键路径 E2E/smoke、键盘/aria/对比度与使用示例
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 
