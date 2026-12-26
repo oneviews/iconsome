@@ -45,3 +45,16 @@ pnpm expr eval 'union(shapes:a, shapes:b, fill="#ff0000")' --out result.svg
 ```
 
 退出码：`0` 成功；`1` 求值失败；`2` 参数错误。
+
+## 求值缓存（M26）
+
+```ts
+import { evaluateExpressionCached, ExpressionCache, expressionCacheKey, namespaceVersionSignature } from '@iconsome/expression'
+
+const cache = new ExpressionCache(64)
+const result = evaluateExpressionCached(source, { registry }, cache)
+```
+
+- `expressionCacheKey`：基于规范表达式 + 排序后的命名空间版本签名（`prefix@info.version`）的确定性 FNV-1a 64 哈希；同一表达式/字库版本复用结果，字库升级自动失效。
+- `ExpressionCache`：有界 LRU 缓存（默认 128），提供 hits/misses/size 统计；`evaluateExpressionCached` 组合两者。
+- 派生表达式保存为表达式源（字典引用）而非展开 path，配合缓存形成表达式字典压缩与派生结果缓存。

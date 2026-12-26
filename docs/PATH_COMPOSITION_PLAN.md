@@ -1,6 +1,6 @@
 # Path-first 与造字组合语言改造计划
 
-状态：M22（#173）、M23（#174）、M24（#175）、M25（#176）已完成，M26–M27 待按 Todo 队列逐阶段实施
+状态：M22（#173）、M23（#174）、M24（#175）、M25（#176）、M26（#177）已完成，M27 待按 Todo 队列实施
 关联 Epic：[Epic #172 Path-first 与造字组合语言改造](https://github.com/oneviews/iconsome/issues/172)
 规划任务：[Task #179 落盘改造计划](https://github.com/oneviews/iconsome/issues/179)
 
@@ -178,7 +178,7 @@ iconsome 从“图标库 + 编辑器”收敛为：
 | M23 语义词典与多语义字库（✅ 已完成） | [#174](https://github.com/oneviews/iconsome/issues/174) | 语义词典 schema（senses/labels/roles/anchors/related）；侧车加载 API 与校验；Iconify 输出兼容；site 语义检索与 compose 锚点读取 | 一字多义可查询；中英标签/角色/锚点可用；标准 Iconify 导出不破坏 | #173 |
 | M24 造字表达式语言与求值器（✅ 已完成） | [#175](https://github.com/oneviews/iconsome/issues/175) | AST/parser/serializer/evaluator；n 元布尔与布局/指事操作；样式传播；描边 outline 策略；错误/限制/循环检测/版本快照 | 2+ 图标表达式确定性求值为 path-only SVG；AST↔规范字符串往返；错误清晰 | #173、#174 |
 | M25 compose 表达式双向工作台（✅ 已完成） | [#176](https://github.com/oneviews/iconsome/issues/176) | compose 画布↔AST↔规范字符串双向同步；表达式面板/错误定位；保存/打开/深链 `?expr=`；派生字保存入口 | 表达式↔画布双向一致；分享/刷新可还原；错误不破坏画布 | #173、#175 |
-| M26 路径最小化与传输优化 | [#177](https://github.com/oneviews/iconsome/issues/177) | path 优化器（精度/相对简写/去冗余/合并/拟合）与误差阈值；构建预算与指标；表达式字典缓存；Brotli/gzip 与缓存配置及线上验证 | 优化保持视觉阈值内；CI 大小/复杂度预算生效；线上压缩生效并报告指标 | #173、#175 |
+| M26 路径最小化与传输优化（✅ 已完成） | [#177](https://github.com/oneviews/iconsome/issues/177) | path 优化器（精度/相对简写/去冗余/合并/拟合）与误差阈值；构建预算与指标；表达式字典缓存；Brotli/gzip 与缓存配置及线上验证 | 优化保持视觉阈值内；CI 大小/复杂度预算生效；线上压缩生效并报告指标 | #173、#175 |
 | M27 派生字闭环与站点/CLI 集成 | [#178](https://github.com/oneviews/iconsome/issues/178) | 派生字注册表与版本快照；派生命名空间构建/Iconify 导出；iconify CLI/API；site 语义搜索、表达式复制/深链、派生字预览 | 字符串生成→保存→再组合闭环；站点/CLI 可用；线上验证通过 | #174、#175、#176、#177 |
 
 ## 五、决策门（开阶段时必须先固化）
@@ -189,6 +189,14 @@ iconsome 从“图标库 + 编辑器”收敛为：
 4. **表达式规范（M24）**：规范函数名/参数、布局网格与锚点规则、样式传播、结果尺寸/viewBox 规则、限制参数。
 5. **派生字存储与版本（M27）**：派生字注册表位置、命名空间/前缀分配、版本快照与再导出策略。
 6. **最小化指标（M26）**：误差度量（几何偏差/栅格差异）、交付/编辑双版本策略、各项字节与节点预算。
+
+### 5.1 最小化实现约定（M26 已落地）
+
+- 路径优化器：`@iconsome/svg` 提供 `optimizePathData` / `optimizePathDataWithMetrics`（默认 2 位精度、0.1 容差线性子路径 RDP 简化、相对/绝对逐命令取更短、`H`/`V`/紧凑数字/去冗余；曲线与圆弧保留量化与紧凑编码）。
+- 图标级优化：`@iconsome/iconify/optimize` 优化 body、合并同展示属性相邻 path、计算 body 与命名空间 JSON 的 raw/gzip/Brotli 指标；默认预算 `DEFAULT_NAMESPACE_BUDGET`（单图标 raw/gzip/Brotli/路径数/命令数/小数位 + 命名空间 JSON raw/gzip/Brotli），超限报错。
+- 可编辑/交付分层：`sets/` 保留 canonical 4 位可编辑版本；站点交付构建对预览数据、`icons/*.svg`、`icons/*/iconify.json` 使用优化版本，输出 `icons/metrics.json`，预算超限使构建失败；`pnpm metrics:icons` 生成 `dist/iconify/metrics.json` 基准报告并在 CI 预算检查。
+- 表达式字典缓存：`@iconsome/expression` 提供 `expressionCacheKey`（规范表达式 + 命名空间版本签名 FNV-1a 64 哈希）、`ExpressionCache` LRU 与 `evaluateExpressionCached`，compose 表达式求值接入缓存。
+- 传输配置：`scripts/init-done.sh` nginx 配置启用 gzip（含 `gzip_static`、JS/JSON/SVG/CSS 类型）、`/icons/` 7 天缓存与 `/assets/`、`/draw/assets/`、`/compose/assets/` 1 年 immutable 缓存；deploy workflow 校验 `icons/metrics.json` 已发布。Brotli 指标在构建/报告中测量，线上 nginx 当前以 gzip 传输（Brotli 模块为后续可选增强）。
 
 ## 六、质量、性能与验证
 

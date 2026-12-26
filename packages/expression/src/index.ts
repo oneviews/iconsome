@@ -1,5 +1,7 @@
 export { ExpressionError, serializeExpression } from './ast.ts'
 export type { ExpressionCallNode, ExpressionErrorCode, ExpressionNode, ExpressionReferenceNode, ExpressionValue } from './ast.ts'
+export { evaluateExpressionCached, ExpressionCache, expressionCacheKey, namespaceVersionSignature, stableHash } from './cache.ts'
+export type { ExpressionCacheStats } from './cache.ts'
 export {
   DEFAULT_EXPRESSION_LIMITS,
   diffExpressionReferences,

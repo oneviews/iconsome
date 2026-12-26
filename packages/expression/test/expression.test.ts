@@ -10,11 +10,16 @@ import {
   canonicalizeExpression,
   diffExpressionReferences,
   evaluateExpression,
+  evaluateExpressionCached,
   EXPRESSION_DEPENDS_ON,
   EXPRESSION_PACKAGE_NAME,
+  ExpressionCache,
+  expressionCacheKey,
   ExpressionError,
+  namespaceVersionSignature,
   parseExpression,
   serializeExpression,
+  stableHash,
 } from '../src/index.ts'
 
 const SETS_ROOT = fileURLToPath(new URL('../../../sets/', import.meta.url))
@@ -283,6 +288,66 @@ test('enforces limits and option validation', () => {
   expectError(() => evaluateExpression('overlay(example:check, example:check, align=middle)', REAL_CONTEXT), 'invalid-option')
   expectError(() => evaluateExpression('overlay(example:check, example:check, fill="url(#grad)")', REAL_CONTEXT), 'invalid-option')
   expectError(() => evaluateExpression('transform(example:check, scale=0)', REAL_CONTEXT), 'invalid-option')
+})
+
+test('hashes expression cache keys by canonical source and namespace versions', () => {
+  assert.match(stableHash('iconsome'), /^[0-9a-f]{16}$/)
+  assert.equal(stableHash('iconsome'), stableHash('iconsome'))
+  assert.notEqual(stableHash('a'), stableHash('b'))
+
+  const keyA = expressionCacheKey(' row(example:check, interface:heart, gap=2) ', ['interface@2', 'example@1'])
+  const keyB = expressionCacheKey('row(example:check, interface:heart, gap=2)', ['example@1', 'interface@2'])
+  assert.equal(keyA, keyB)
+  assert.notEqual(keyA, expressionCacheKey('row(example:check, interface:heart, gap=2)', ['example@2', 'interface@2']))
+  assert.equal(
+    expressionCacheKey('overlay(example:check, example:check)', { example: '1', interface: '2' }),
+    expressionCacheKey('overlay(example:check, example:check)', ['interface@2', 'example@1']),
+  )
+})
+
+test('caches evaluated results by expression + library version and evicts LRU entries', () => {
+  const v1: IconifyJSON = {
+    prefix: 'ver',
+    width: 24,
+    height: 24,
+    info: { name: 'Versioned', version: '1.0.0' },
+    icons: {
+      dot: { body: '<path d="M0 0 H12 V12 H0 Z" fill="currentColor"/>' },
+    },
+  }
+  const v2: IconifyJSON = {
+    ...v1,
+    info: { name: 'Versioned', version: '2.0.0' },
+  }
+  const registry = new NamespaceRegistry([v1])
+  assert.deepEqual(namespaceVersionSignature(registry), ['ver@1.0.0'])
+  const cache = new ExpressionCache(2)
+  const first = evaluateExpressionCached('ver:dot', { registry }, cache)
+  const second = evaluateExpressionCached('  ver:dot  ', { registry }, cache)
+  assert.equal(second, first)
+  assert.deepEqual(cache.stats(), {
+    hits: 1,
+    misses: 1,
+    size: 1,
+    maxEntries: 2,
+  })
+
+  const third = evaluateExpressionCached('ver:dot', {
+    registry: new NamespaceRegistry([v2]),
+  }, cache)
+  assert.notEqual(third, first)
+  assert.equal(third.references[0]?.namespaceVersion, '2.0.0')
+  assert.equal(cache.stats().size, 2)
+
+  evaluateExpressionCached('overlay(ver:dot, ver:dot)', { registry }, cache)
+  assert.equal(cache.stats().size, 2)
+  cache.clear()
+  assert.deepEqual(cache.stats(), {
+    hits: 0,
+    misses: 0,
+    size: 0,
+    maxEntries: 2,
+  })
 })
 
 test('captures reference snapshots and reports version drift', () => {

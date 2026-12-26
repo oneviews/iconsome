@@ -104,6 +104,14 @@ server {
     root ${WEB_ROOT};
     index index.html;
 
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 6;
+    gzip_min_length 256;
+    gzip_static on;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml application/xml;
+
     location / {
         try_files \$uri \$uri/ =404;
     }
@@ -114,9 +122,15 @@ server {
         return 200 "ok\n";
     }
 
-    location /assets/ {
+    location ~ ^/(?:draw/|compose/)?assets/ {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        try_files \$uri =404;
+    }
+
+    location /icons/ {
+        expires 7d;
+        add_header Cache-Control "public, max-age=604800";
         try_files \$uri =404;
     }
 }
@@ -130,6 +144,14 @@ server {
 
     root ${WEB_ROOT};
     index index.html;
+
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 6;
+    gzip_min_length 256;
+    gzip_static on;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml application/xml;
 
     location /.well-known/acme-challenge/ {
         root ${APP_ROOT}/shared;
@@ -145,9 +167,15 @@ server {
         return 200 "ok\n";
     }
 
-    location /assets/ {
+    location ~ ^/(?:draw/|compose/)?assets/ {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        try_files \$uri =404;
+    }
+
+    location /icons/ {
+        expires 7d;
+        add_header Cache-Control "public, max-age=604800";
         try_files \$uri =404;
     }
 }

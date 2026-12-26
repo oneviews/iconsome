@@ -41,11 +41,15 @@ export {
 export type { Matrix, Point } from './matrix.ts'
 export { normalizeSvg, normalizeSvgText } from './normalize.ts'
 export type { SvgNormalizeOptions } from './normalize.ts'
+export { maxPathCoordinateError, optimizePathData, optimizePathDataWithMetrics } from './optimize.ts'
+export type { OptimizePathOptions, PathOptimizationResult } from './optimize.ts'
 export { parseSvg } from './parse.ts'
 export { endpointToCenterParameters, parsePathData, serializePathData, transformPathCommands, transformPathData } from './path.ts'
 export type { ArcCenterParameters, PathCommand, SvgArcCommand } from './path.ts'
 export { serializeSvg } from './serialize.ts'
 export type { SvgSerializeOptions } from './serialize.ts'
+
+export const SVG_PACKAGE_NAME = '@iconsome/svg' as const
 export { getAttribute, getRootElement, isSvgElement } from './types.ts'
 export type {
   SvgAttribute,
@@ -58,5 +62,3 @@ export type {
   SvgProcessingInstruction,
   SvgText,
 } from './types.ts'
-
-export const SVG_PACKAGE_NAME = '@iconsome/svg' as const
