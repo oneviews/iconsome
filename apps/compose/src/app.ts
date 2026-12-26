@@ -459,6 +459,8 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     const svg = canvasHost.querySelector('svg')
     if (!svg)
       return
+    svg.setAttribute('role', 'img')
+    svg.setAttribute('aria-label', '组合画布')
     fitCanvasSize(svg, document)
     applyCanvasView(svg, document)
     appendIssueOverlays(svg, document)
