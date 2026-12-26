@@ -29,10 +29,11 @@ iconsome/
 
 1. [README.md](README.md) — 项目概览、仓库结构、开发命令
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 能力边界、包职责、依赖方向
-3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M21）
-4. [CONTRIBUTING.md](CONTRIBUTING.md) — 分支、提交、PR、CI 与合并规范
-5. [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md) 与 [sets/README.md](sets/README.md) — 图标 / 命名空间规范
-6. 涉及包的 README：`packages/*/README.md`、`apps/*/README.md`
+3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M21）与当前队列
+4. [docs/PATH_COMPOSITION_PLAN.md](docs/PATH_COMPOSITION_PLAN.md) — Path-first 与造字组合语言改造计划（M22–M27）
+5. [CONTRIBUTING.md](CONTRIBUTING.md) — 分支、提交、PR、CI 与合并规范
+6. [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md) 与 [sets/README.md](sets/README.md) — 图标 / 命名空间规范
+7. 涉及包的 README：`packages/*/README.md`、`apps/*/README.md`
 
 ## 常用命令
 
@@ -127,7 +128,9 @@ site     ──▶ iconify, ui
   4. 涉及新建仓库、账号级设置、迁移或其它不可逆操作的方向放最后，并在开工前再次取得用户明确批准（⛔ 人工门）。
 - **开始与收尾**：开始某方向时，将对应 Epic（及第一个任务）设为 `In Progress`；完成后关闭任务、Epic 与里程碑，卡片设为 `Done`，更新 `docs/ROADMAP.md` 与本节队列，再进入下一个 Todo。
 - **优先级字段**：`p1` 为当前有序队列中的待推进项，`p2` 为排在后面或需要用户确认的项；顺序以本节队列与 Todo 条目为准，调整顺序时同步更新 issue 与本文件。
-- **当前 Todo 波次（按序）**：暂无待办（M20 门户导航与 M21 跨应用深链均已完成；新方向先建 Epic 并加入 Project #2 `Todo` 后再按本原则推进）
+- **当前 Todo 波次（按序）**：Path-first 与造字组合语言改造（Epic [#172](https://github.com/oneviews/iconsome/issues/172)，计划见 [docs/PATH_COMPOSITION_PLAN.md](docs/PATH_COMPOSITION_PLAN.md)）
+  - M22 Path-only 规范化基座（[#173](https://github.com/oneviews/iconsome/issues/173)）→ M23 语义词典与多语义字库（[#174](https://github.com/oneviews/iconsome/issues/174)）→ M24 造字表达式语言与求值器（[#175](https://github.com/oneviews/iconsome/issues/175)）→ M25 compose 表达式双向工作台（[#176](https://github.com/oneviews/iconsome/issues/176)）→ M26 路径最小化与传输优化（[#177](https://github.com/oneviews/iconsome/issues/177)）→ M27 派生字闭环与站点/CLI 集成（[#178](https://github.com/oneviews/iconsome/issues/178)）
+  - 规划落盘任务 [#179](https://github.com/oneviews/iconsome/issues/179) 已完成；按上述顺序逐个里程碑推进，同一时刻只推进一个方向。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）

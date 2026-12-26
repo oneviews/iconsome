@@ -64,6 +64,7 @@ site     ──▶ iconify, ui
 
 - [架构说明](docs/ARCHITECTURE.md)
 - [路线图](docs/ROADMAP.md)
+- [Path-first 与造字组合语言改造计划](docs/PATH_COMPOSITION_PLAN.md)（M22–M27：path-only、语义词典、表达式语言、派生字闭环与最小化）
 - [贡献指南](CONTRIBUTING.md)
 - [图标与命名空间贡献指南](docs/CONTRIBUTING-ICONS.md)（新增图标 / 新建命名空间 / 校验与构建流程）
 - [站点预览](apps/site/README.md)（静态命名空间预览站点）
