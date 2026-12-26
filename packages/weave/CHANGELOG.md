@@ -1,5 +1,12 @@
 # @iconsome/weave
 
+## 0.2.4
+
+### Patch Changes
+
+- Updated dependencies [0366be2]
+  - @iconsome/iconify@0.7.0
+
 ## 0.2.3
 
 ### Patch Changes
