@@ -51,7 +51,7 @@ pnpm iconify remove <prefix> <name> [--force]
 pnpm iconify meta <prefix>   # 更新 info 元数据（--name/--author/--license/--version/--tag/--palette 等）
 pnpm iconify list [prefix] [--json]
 
-pnpm --filter @iconsome/draw dev      # 支持节点编辑、变换/对齐、方向键微移与导出预设
+pnpm --filter @iconsome/draw dev      # 支持绘制矩形/椭圆/线段、元素移动/复制/删除/层级、节点编辑、变换/对齐与导出预设
 pnpm --filter @iconsome/compose dev    # 画布支持多选/对齐分布/分组/布尔/参考线与缩放平移快捷键
 pnpm --filter @iconsome/site dev      # 站点支持 #/icons 集合页、深链、筛选搜索、明暗主题、预览尺寸与 HTML/JSON 复制；/ 聚焦搜索，Esc 关闭弹窗
 pnpm --filter @iconsome/site build
@@ -125,10 +125,9 @@ site     ──▶ iconify
 - **开始与收尾**：开始某方向时，将对应 Epic（及第一个任务）设为 `In Progress`；完成后关闭任务、Epic 与里程碑，卡片设为 `Done`，更新 `docs/ROADMAP.md` 与本节队列，再进入下一个 Todo。
 - **优先级字段**：`p1` 为当前有序队列中的待推进项，`p2` 为排在后面或需要用户确认的项；顺序以本节队列与 Todo 条目为准，调整顺序时同步更新 issue 与本文件。
 - **当前 Todo 波次（按序）**：
-  1. [M15 draw：绘制工具与元素操作](../../../issues/131) → 矩形/圆形/线段绘制、元素拖拽移动/删除/复制与层级操作
-  2. [M16 compose：图层属性与画布直接操作](../../../issues/132) → 显隐/锁定/透明度/重命名与画布缩放旋转手柄
-  3. [M17 site：图标资源直链与下载](../../../issues/133) → 静态 SVG/JSON 直链、复制链接、下载与部署校验
-  4. [M18 工程与可访问性加固](../../../issues/134) → 关键路径 E2E/smoke、键盘/aria/对比度与使用示例
+  1. [M16 compose：图层属性与画布直接操作](../../../issues/132) → 显隐/锁定/透明度/重命名与画布缩放旋转手柄
+  2. [M17 site：图标资源直链与下载](../../../issues/133) → 静态 SVG/JSON 直链、复制链接、下载与部署校验
+  3. [M18 工程与可访问性加固](../../../issues/134) → 关键路径 E2E/smoke、键盘/aria/对比度与使用示例
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）
