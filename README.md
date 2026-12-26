@@ -66,7 +66,7 @@ pnpm build:sets
 pnpm --filter @iconsome/draw dev      # 单图标编辑器（绘制图形、元素移动/复制/删除/层级、节点编辑、变换/对齐、导出预设）
 pnpm --filter @iconsome/compose dev   # 组合编辑器（多选/对齐/分组/布尔/参考线/画布手柄/图层属性；Cmd/Ctrl+滚轮缩放）
 pnpm --filter @iconsome/site dev      # 预览站点（#/icons 全部图标集合、深链、筛选搜索、主题、HTML/JSON 复制）
-pnpm --filter @iconsome/site build    # 构建静态站点到 apps/site/dist/
+pnpm --filter @iconsome/site build    # 构建静态站点到 apps/site/dist/（含 icons/<prefix>/<name>.svg 与 iconify.json 直链产物）
 
 pnpm changeset                        # 创建 changeset（版本与 CHANGELOG）
 pnpm changeset status                 # 查看待发布 changeset
