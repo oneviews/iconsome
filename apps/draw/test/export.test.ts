@@ -20,11 +20,13 @@ test('buildSvgExportContent adds xmlns, trailing newline and stays parseable', (
   assert.equal(getAttribute(getRootElement(doc), 'xmlns'), undefined)
 })
 
-test('buildSvgExportContent preserves existing xmlns, prolog and child content', () => {
+test('buildSvgExportContent canonicalizes shapes to path-only SVG', () => {
   const source = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">\n  <circle cx="12" cy="12" r="6" fill="#2563eb"/>\n</svg>'
   const content = buildSvgExportContent(parseSvg(source))
-  assert.ok(content.startsWith('<?xml version="1.0" encoding="UTF-8"?>'))
-  assert.ok(content.includes('<circle cx="12" cy="12" r="6" fill="#2563eb"/>'))
+  assert.ok(content.startsWith('<svg'))
+  assert.ok(content.includes('<path '))
+  assert.equal(content.includes('<circle'), false)
+  assert.ok(content.includes('fill="#2563eb"'))
   assert.doesNotThrow(() => parseSvg(content))
 })
 
@@ -72,13 +74,14 @@ test('crops the viewBox to content bounds when fitContent is enabled', () => {
   assert.equal(getAttribute(getRootElement(parseSvg(buildSvgExportContent(empty, { fitContent: true }))), 'viewBox'), '0 0 24 24')
 })
 
-test('optimizes export by removing comments and whitespace', () => {
-  const doc = parseSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">\n  <!-- remove me -->\n  <path d="M0 0h24v24H0z" data-b="2" data-a="1"/>\n</svg>')
+test('optimizes export by dropping comments and sorting canonical attributes', () => {
+  const doc = parseSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">\n  <!-- remove me -->\n  <path d="M0 0h24v24H0z" stroke-width="2" fill="none"/>\n</svg>')
   const plain = buildSvgExportContent(doc)
-  assert.ok(plain.includes('<!-- remove me -->'))
+  assert.equal(plain.includes('<!-- remove me -->'), false)
+  assert.ok(plain.includes('<path d="M0 0 H24 V24 H0 Z" fill="none" stroke-width="2"/>'))
   const optimized = buildSvgExportContent(doc, { optimize: true })
   assert.equal(optimized.includes('<!-- remove me -->'), false)
-  assert.ok(optimized.includes('<path d="M0 0h24v24H0z" data-a="1" data-b="2"/>'))
+  assert.ok(optimized.includes('<path d="M0 0 H24 V24 H0 Z" fill="none" stroke-width="2"/>'))
   assert.doesNotThrow(() => parseSvg(optimized))
 })
 

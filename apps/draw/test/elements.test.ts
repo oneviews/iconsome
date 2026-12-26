@@ -33,34 +33,29 @@ test('constrains shape drags for squares, circles and 45° lines', () => {
   assert.ok(Math.abs(Math.abs(dx) - Math.abs(dy)) < 1e-6)
 })
 
-test('creates rect, circle/ellipse and line elements with defaults', () => {
+test('creates canonical path elements for rect, circle/ellipse and line', () => {
   const rect = createShapeElement('rect', { x: 2, y: 3 }, { x: 10, y: 7 })!
-  assert.equal(rect.name, 'rect')
+  assert.equal(rect.name, 'path')
   assert.deepEqual(
     rect.attributes.map(attr => [attr.name, attr.value]),
     [
-      ['x', '2'],
-      ['y', '3'],
-      ['width', '8'],
-      ['height', '4'],
+      ['d', 'M2 3 H10 V7 H2 Z'],
       ['fill', 'currentColor'],
     ],
   )
 
-  const circle = createShapeElement('ellipse', { x: 0, y: 0 }, { x: 8, y: 8 }, { id: 'dot' })!
-  assert.equal(circle.name, 'circle')
-  assert.equal(getAttribute(circle, 'cx'), '4')
-  assert.equal(getAttribute(circle, 'cy'), '4')
-  assert.equal(getAttribute(circle, 'r'), '4')
-  assert.equal(getAttribute(circle, 'id'), 'dot')
+  const circle = createShapeElement('ellipse', { x: 0, y: 0 }, { x: 8, y: 8 })!
+  assert.equal(circle.name, 'path')
+  assert.equal(getAttribute(circle, 'd'), 'M0 4 A4 4 0 1 1 8 4 A4 4 0 1 1 0 4 Z')
 
   const ellipse = createShapeElement('ellipse', { x: 0, y: 0 }, { x: 10, y: 4 })!
-  assert.equal(ellipse.name, 'ellipse')
-  assert.equal(getAttribute(ellipse, 'rx'), '5')
-  assert.equal(getAttribute(ellipse, 'ry'), '2')
+  assert.equal(ellipse.name, 'path')
+  assert.equal(getAttribute(ellipse, 'd'), 'M0 2 A5 2 0 1 1 10 2 A5 2 0 1 1 0 2 Z')
 
   const line = createShapeElement('line', { x: 1, y: 2 }, { x: 5, y: 6 })!
-  assert.equal(line.name, 'line')
+  assert.equal(line.name, 'path')
+  assert.equal(getAttribute(line, 'd'), 'M1 2 L5 6')
+  assert.equal(getAttribute(line, 'fill'), 'none')
   assert.equal(getAttribute(line, 'stroke'), 'currentColor')
   assert.equal(getAttribute(line, 'stroke-width'), '2')
 
@@ -74,7 +69,7 @@ test('appends shapes to the root and produces valid SVG markup', () => {
   const next = appendElement(doc, shape)
   const root = getRootElement(next)
   assert.equal(root.children.length, 2)
-  assert.equal(findElementByPath(root, [1])?.name, 'rect')
+  assert.equal(findElementByPath(root, [1])?.name, 'path')
   assert.equal(getAttribute(getRootElement(doc), 'id'), undefined)
 })
 

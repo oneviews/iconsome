@@ -359,6 +359,32 @@ test('applies boolean operations to selected inline path layers', () => {
   assert.equal(state.booleanSelected('subtract', registry), null)
 })
 
+test('applies boolean operations to canonical path-only icon layers', () => {
+  const state = createState()
+  const registry = new NamespaceRegistry([
+    {
+      prefix: 'shapes',
+      width: 16,
+      height: 16,
+      icons: {
+        box: { body: '<path d="M0 0 H10 V10 H0 Z" fill="currentColor"/>' },
+        dot: { body: '<path d="M0 4 A4 4 0 1 1 8 4 A4 4 0 1 1 0 4 Z" fill="currentColor"/>' },
+      },
+    },
+  ])
+  state.addIcon('shapes:box', { id: 'box', x: 0, y: 0 })
+  state.addIcon('shapes:dot', { id: 'dot', x: 0, y: 0 })
+  state.select('box')
+  state.select('dot', { additive: true })
+  const layerId = state.booleanSelected('union', registry)
+  assert.equal(layerId, 'shape-1')
+  assert.equal(state.document.layers.length, 1)
+  const result = findLayer(state.document, 'shape-1')
+  assert.equal(result?.type, 'inline')
+  if (result?.type === 'inline')
+    assert.match(result.body, /^<path d="M[^"]+" fill="currentColor" fill-rule="evenodd"\/>$/)
+})
+
 test('updates layer properties with validation and locks protected layers', () => {
   const state = createState()
   state.addIcon('example:check', { id: 'a', x: 2, y: 3 })

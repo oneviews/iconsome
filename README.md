@@ -10,7 +10,7 @@
 | 2 | Iconify 命名空间构建与提交 | `packages/iconify` + `sets/` | 以 Iconify 集合（`prefix`）为单位，校验、构建、导出并提交可发布的图标命名空间 |
 | 3 | 基于命名空间的组合编辑器 | `apps/compose` + `packages/weave` | 引用命名空间中**任意 ≥2 个图标**做矢量组合（不是功能 1 的“模式”） |
 
-三个能力共用底层 `packages/svg`（SVG 解析 / 规范化 / 序列化 / 几何）。
+三个能力共用底层 `packages/svg`（SVG 解析 / 规范化 / 序列化 / 几何）。自 M22 起图标统一规范化为 **path-only**（可多个 `<path>` + 受控展示属性），基础形状/transform 在导入与构建时自动转换。
 
 ## 仓库结构
 

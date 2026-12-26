@@ -68,13 +68,13 @@ pnpm iconify meta acme --name "Acme Pro" --category Interface --tag ui --palette
 
    ```svg
    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-     <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/>
+     <path d="M12 4 A8 8 0 1 1 12 20 A8 8 0 1 1 12 4 Z" fill="none" stroke="currentColor" stroke-width="2"/>
      <path d="M12 8v8M8 12h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
    </svg>
    ```
 
    - 必须包含有效 `viewBox`（宽高 > 0）；主题色使用 `currentColor`，颜色值会被原样保留。
-   - 文件需自包含，不要包含 `<script>`、`<foreignObject>`、事件属性、`javascript:` 链接或外部依赖；`<metadata>` / `<title>` / `<desc>` / 注释 / 编辑器属性会在规范化时移除。
+   - 文件需自包含，不要包含 `<script>`、`<foreignObject>`、事件属性、`javascript:` 链接或外部依赖；规范化只接受 path-only 受控 SVG 子集：基础形状/`<g>`/`transform`/内联 style 会转换为 `<path>` 与受控属性，`text`/`use`/`image`/渐变引用等不支持能力会报错；`metadata`/`title`/`desc`/`defs`/注释会移除。
    - 源文件尺寸与命名空间默认尺寸不同（默认 `24×24`）时，构建会自动为新图标写入 `width`/`height` 覆盖；无需手动缩放。
 
 3. 运行同步，把源文件合并进 `iconify.json`（也可在运行前手动写入带 `"body": ""` 的占位条目以附加 `hidden` / `rotate` 等元数据）：
@@ -181,7 +181,7 @@ pnpm iconify meta acme --name "Acme Pro" --category Interface --tag ui --palette
 - **命名**：文件名去掉 `.svg` 即图标名，必须符合图标命名规则且不能与 alias 重名；`icons/` 只允许 `.svg` 文件（忽略隐藏文件）。
 - **尺寸 / viewBox**：必须有 `viewBox="minX minY width height"` 且宽高 > 0；构建时原点统一为 `0 0`（非零原点自动 translate），`width` / `height` 取 viewBox 尺寸。建议使用 24×24；非 24 尺寸会自动写图标级 `width`/`height` 覆盖。
 - **颜色**：规范化不会改色；单色图标使用 `currentColor` 并在 `info.palette` 设为 `false`，多色图标设为 `true` 或 `"only"`。
-- **规范化**：移除 `data-*`、`aria-*`、`focusable`、`on*`、未知/编辑命名空间属性、`xmlns*`、注释、纯空白文本、`script`/`foreignObject`/`metadata`/`title`/`desc`/动画元素；`xlink:href` 转 `href`；属性排序、双引号、空元素自闭合，保证幂等。详见 [packages/iconify/README.md](../packages/iconify/README.md#svg-规范化规则normalizeiconsvg)。
+- **规范化**：输出 path-only canonical body（`<path>` + 受控展示属性白名单 `d/color/fill*/stroke*/opacity/clip-rule`，4 位小数精度）；基础形状/`g`/`transform`/内联 style 烘焙或转换；移除 `data-*`、`aria-*`、`id`/`class`/`style`、事件属性、注释、`metadata`/`title`/`desc`/`defs`/`script`/`foreignObject`/动画；不支持可见元素与 `url()` 引用报错；属性排序、双引号、空元素自闭合，保证幂等。详见 [packages/iconify/README.md](../packages/iconify/README.md#svg-规范化规则normalizeiconsvg)。
 
 ## 校验与 CI
 
@@ -207,6 +207,7 @@ pnpm iconify meta acme --name "Acme Pro" --category Interface --tag ui --palette
 | `invalid-source` | 源 SVG 无 viewBox、空内容、非合法 SVG | 修正 SVG（必须含有效 viewBox 与图形内容） |
 | `size-mismatch` / `body-mismatch` | `iconify.json` 与源文件未同步 | 运行 `pnpm sync:sets` 后重新校验 |
 | `empty-body` / `invalid-body` / `unsafe-body` | body 为空、非法标记、含 script/事件属性/javascript: 等 | 修正源 SVG 后执行 `pnpm sync:sets` |
+| `non-path-body` / `unsupported-body-attribute` / `invalid-path` | body 含非 `<path>` 元素、非白名单属性或非法路径数据 | 修正源 SVG 并重新构建/规范化 |
 | `invalid-alias-parent` | alias 的 `parent` 不存在于 icons | 改为已有图标名（不允许指向 alias） |
 | `invalid-size` | 缺少 `width`/`height` 或不是正数 | 在 `iconify.json` 顶层声明 24×24 等默认尺寸 |
 

@@ -117,6 +117,24 @@ test('rejects invalid icon names, empty bodies, unsafe and malformed bodies', ()
   assert.equal(issues.filter(issue => issue.code === 'unsafe-body').length, 4)
 })
 
+test('enforces path-only canonical bodies and whitelisted path attributes', () => {
+  const issues = validateIconifyData({
+    ...validData(),
+    icons: {
+      wrapped: { body: '<g><path d="M0 0"/></g>' },
+      shape: { body: '<rect width="4" height="4"/>' },
+      badAttr: { body: '<path d="M0 0" id="a" class="b"/>' },
+      missingD: { body: '<path fill="none"/>' },
+      badPath: { body: '<path d="not a path"/>' },
+    },
+  })
+  assert.ok(issues.some(issue => issue.code === 'non-path-body' && issue.path.includes('#icons.wrapped.body')))
+  assert.ok(issues.some(issue => issue.code === 'non-path-body' && issue.path.includes('#icons.shape.body')))
+  assert.equal(issues.filter(issue => issue.code === 'unsupported-body-attribute' && issue.path.includes('#icons.badAttr.body')).length, 2)
+  assert.ok(issues.some(issue => issue.code === 'invalid-path' && issue.path.includes('#icons.missingD.body')))
+  assert.ok(issues.some(issue => issue.code === 'invalid-path' && issue.path.includes('#icons.badPath.body')))
+})
+
 test('validates icons/aliases conflicts, alias parents and unknown fields', () => {
   const issues = validateIconifyData({
     ...validData(),

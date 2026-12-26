@@ -28,13 +28,13 @@ export const EDITABLE_PROPERTIES: readonly PropertyDefinition[] = [
     key: 'fill',
     label: '填充',
     type: 'color',
-    placeholder: 'none / #hex / 颜色名 / url(#id)',
+    placeholder: 'none / currentColor / #hex / 颜色名',
   },
   {
     key: 'stroke',
     label: '描边',
     type: 'color',
-    placeholder: 'none / #hex / 颜色名 / url(#id)',
+    placeholder: 'none / currentColor / #hex / 颜色名',
   },
   {
     key: 'stroke-width',
@@ -111,7 +111,6 @@ whitesmoke yellow yellowgreen
 
 const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i
 const FUNCTION_COLOR = /^(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch)\([0-9+.%/\sa-z,-]+\)$/i
-const LOCAL_URL = /^url\(\s*#[A-Z_][\w.:-]*\s*\)$/i
 const CSS_VAR = /^var\(\s*--[\w-]+\s*\)$/i
 
 export function isValidColorValue(value: string): boolean {
@@ -121,7 +120,7 @@ export function isValidColorValue(value: string): boolean {
   const lower = trimmed.toLowerCase()
   if (COLOR_KEYWORDS.has(lower) || NAMED_COLORS.has(lower))
     return true
-  return HEX_COLOR.test(trimmed) || FUNCTION_COLOR.test(trimmed) || LOCAL_URL.test(trimmed) || CSS_VAR.test(trimmed)
+  return HEX_COLOR.test(trimmed) || FUNCTION_COLOR.test(trimmed) || CSS_VAR.test(trimmed)
 }
 
 export function validatePropertyValue(key: string, raw: string): PropertyValidation {
@@ -136,7 +135,7 @@ export function validatePropertyValue(key: string, raw: string): PropertyValidat
   switch (definition.type) {
     case 'color': {
       if (!isValidColorValue(trimmed))
-        return { ok: false, message: '无效的颜色值（支持 none / #hex / 颜色名 / rgb() / url(#id)）' }
+        return { ok: false, message: '无效的颜色值（支持 none / currentColor / #hex / 颜色名 / rgb()）' }
       return { ok: true, value: trimmed }
     }
     case 'number': {

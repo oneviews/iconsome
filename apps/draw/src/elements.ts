@@ -1,7 +1,6 @@
 import type { Point, SvgDocument, SvgElement, SvgNode } from '@iconsome/svg'
 import type { ElementPath } from './tree.ts'
-import { getAttribute, getRootElement, isSvgElement, parseSvg } from '@iconsome/svg'
-import { findElementByPath } from './tree.ts'
+import { ellipseToPathData, getAttribute, getRootElement, lineToPathData, rectToPathData } from '@iconsome/svg'
 
 export type DrawTool = 'select' | 'rect' | 'ellipse' | 'line'
 export type ElementReorderDirection = 'up' | 'down' | 'top' | 'bottom'
@@ -61,12 +60,12 @@ export function constrainShapeDrag(
   }
 }
 
-/** Builds an SVG element for a drag-created shape; returns null when the drag is too small. */
+/** Builds a canonical `<path>` element for a drag-created shape; returns null when the drag is too small. */
 export function createShapeElement(
   tool: Exclude<DrawTool, 'select'>,
   start: Point,
   end: Point,
-  options: { constrain?: boolean, id?: string } = {},
+  options: { constrain?: boolean } = {},
 ): SvgElement | null {
   const points = constrainShapeDrag(tool, start, end, options.constrain ?? false)
   const dx = points.end.x - points.start.x
@@ -74,98 +73,59 @@ export function createShapeElement(
   if (tool === 'line') {
     if (Math.hypot(dx, dy) < MIN_SHAPE_SIZE)
       return null
-    return element('line', [
-      [
-        'x1',
-        formatNumber(points.start.x),
-      ],
-      [
-        'y1',
-        formatNumber(points.start.y),
-      ],
-      [
-        'x2',
-        formatNumber(points.end.x),
-      ],
-      [
-        'y2',
-        formatNumber(points.end.y),
-      ],
+    const d = lineToPathData({
+      x1: points.start.x,
+      y1: points.start.y,
+      x2: points.end.x,
+      y2: points.end.y,
+    })
+    return pathElement(d, [
       ['fill', 'none'],
       ['stroke', 'currentColor'],
-      ['stroke-width', '2'],
       ['stroke-linecap', 'round'],
-      ...options.id
-        ? [
-            ['id', options.id] as [string, string],
-          ]
-        : [],
+      ['stroke-width', '2'],
     ])
   }
   if (Math.abs(dx) < MIN_SHAPE_SIZE || Math.abs(dy) < MIN_SHAPE_SIZE)
     return null
   if (tool === 'rect') {
-    return element('rect', [
-      [
-        'x',
-        formatNumber(Math.min(points.start.x, points.end.x)),
-      ],
-      [
-        'y',
-        formatNumber(Math.min(points.start.y, points.end.y)),
-      ],
-      [
-        'width',
-        formatNumber(Math.abs(dx)),
-      ],
-      [
-        'height',
-        formatNumber(Math.abs(dy)),
-      ],
+    const d = rectToPathData({
+      x: Math.min(points.start.x, points.end.x),
+      y: Math.min(points.start.y, points.end.y),
+      width: Math.abs(dx),
+      height: Math.abs(dy),
+    })
+    return pathElement(d, [
       ['fill', 'currentColor'],
-      ...options.id
-        ? [
-            ['id', options.id] as [string, string],
-          ]
-        : [],
     ])
   }
   const rx = Math.abs(dx) / 2
   const ry = Math.abs(dy) / 2
   const cx = points.start.x + dx / 2
   const cy = points.start.y + dy / 2
-  const attrs: Array<[string, string]> = [
-    [
-      'cx',
-      formatNumber(cx),
-    ],
-    [
-      'cy',
-      formatNumber(cy),
-    ],
+  const d = ellipseToPathData({ cx, cy, rx, ry })
+  return pathElement(d, [
+    ['fill', 'currentColor'],
+  ])
+}
+
+function pathElement(d: string, attributes: Array<[string, string]>): SvgElement {
+  const sorted = [
+    ['d', d] as [string, string],
+    ...attributes,
   ]
-  if (Math.abs(rx - ry) < 1e-6) {
-    attrs.push([
-      'r',
-      formatNumber(rx),
-    ])
+    .sort((a, b) => a[0] === b[0]
+      ? 0
+      : a[0] < b[0]
+        ? -1
+        : 1)
+  return {
+    type: 'element',
+    name: 'path',
+    attributes: sorted.map(([name, value]) => ({ name, value, quote: '"' })),
+    children: [],
+    selfClosing: true,
   }
-  else {
-    attrs.push([
-      'rx',
-      formatNumber(rx),
-    ])
-    attrs.push([
-      'ry',
-      formatNumber(ry),
-    ])
-  }
-  attrs.push(['fill', 'currentColor'])
-  if (options.id)
-    attrs.push(['id', options.id])
-  return element(Math.abs(rx - ry) < 1e-6
-    ? 'circle'
-    : 'ellipse', attrs)
 }
 
 /** Appends a new element to the root `<svg>` as the topmost element. */
@@ -430,34 +390,8 @@ function replaceRoot(document: SvgDocument, nextRoot: SvgElement): SvgDocument {
   }
 }
 
-function element(name: string, attributes: Array<[string, string]>): SvgElement {
-  return {
-    type: 'element',
-    name,
-    selfClosing: true,
-    attributes: attributes.map(([attrName, value]) => ({
-      name: attrName,
-      value,
-      quote: '"' as const,
-    })),
-    children: [],
-  }
-}
-
 function swap<T>(list: T[], a: number, b: number): void {
   const temp = list[a]!
   list[a] = list[b]!
   list[b] = temp
 }
-
-function formatNumber(value: number): string {
-  const rounded = Math.round(value * 1e6) / 1e6
-  return String(Object.is(rounded, -0)
-    ? 0
-    : rounded)
-}
-
-// Keep references used for type-only imports in module output.
-void isSvgElement
-void parseSvg
-void findElementByPath

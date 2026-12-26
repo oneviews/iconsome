@@ -1,5 +1,6 @@
 import type { BBox, SvgDocument, SvgElement } from '@iconsome/svg'
 import {
+  canonicalizeSvgDocument,
   computeElementBBox,
   getRootElement,
   isSvgElement,
@@ -35,7 +36,8 @@ export const EXPORT_SIZE_PRESETS: readonly ExportSizePreset[] = [
 ]
 
 export function buildSvgExportContent(document: SvgDocument, options: SvgExportOptions = {}): string {
-  const prepared = applySvgExportOptions(document, options)
+  const canonical = canonicalizeSvgDocument(document, { precision: 4 })
+  const prepared = applySvgExportOptions(canonical, options)
   const normalized = normalizeSvg(prepared, {
     ensureSvgNamespace: true,
     sortAttributes: options.optimize === true,

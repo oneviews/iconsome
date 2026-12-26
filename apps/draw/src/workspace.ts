@@ -1,5 +1,5 @@
 import type { SvgDocument, SvgElement, SvgNode } from '@iconsome/svg'
-import { getAttribute, getRootElement, parseSvg, serializeSvg } from '@iconsome/svg'
+import { canonicalizeSvgDocument, getAttribute, getRootElement, parseSvg, serializeSvg, SvgCanonicalizeError } from '@iconsome/svg'
 
 export const DEFAULT_FILE_NAME = 'untitled.svg'
 export const BLANK_VIEW_BOX = '0 0 24 24'
@@ -39,7 +39,6 @@ export function createBlankIconDocument(): SvgDocument {
           { name: 'viewBox', value: BLANK_VIEW_BOX, quote: '"' },
           { name: 'width', value: '24', quote: '"' },
           { name: 'height', value: '24', quote: '"' },
-          { name: 'fill', value: 'none', quote: '"' },
         ],
         children: [],
       },
@@ -60,10 +59,19 @@ export function createNewWorkspaceState(): DrawWorkspaceState {
 }
 
 export function loadWorkspaceSvg(source: string, fileName: string): DrawWorkspaceState {
-  const document = parseSvg(source)
-  const root = getRootElement(document)
+  const parsed = parseSvg(source)
+  const root = getRootElement(parsed)
   if (root.name !== 'svg')
     throw new Error(`根元素必须是 <svg>，实际为 <${root.name}>`)
+  let document: SvgDocument
+  try {
+    document = canonicalizeSvgDocument(parsed, { precision: 4 })
+  }
+  catch (error) {
+    if (error instanceof SvgCanonicalizeError)
+      throw new Error(`SVG 规范化失败：${error.message}`)
+    throw error
+  }
   return {
     document,
     fileName: normalizeFileName(fileName),
@@ -84,11 +92,12 @@ export function markWorkspaceSaved(state: DrawWorkspaceState, fileName: string =
 }
 
 export function serializeWorkspace(state: DrawWorkspaceState): string {
-  return serializeSvg(state.document)
+  return serializeSvg(canonicalizeSvgDocument(state.document, { precision: 4 }))
 }
 
 export function serializeRootElement(document: SvgDocument): string {
-  const root = getRootElement(document)
+  const canonical = canonicalizeSvgDocument(document, { precision: 4 })
+  const root = getRootElement(canonical)
   return serializeSvg({
     type: 'document',
     children: [root],

@@ -17,9 +17,9 @@ test('smoke: draw shapes, transform, duplicate, reorder, delete and export', () 
   const rect = createShapeElement('rect', { x: 2, y: 3 }, { x: 10, y: 7 })!
   const ellipse = createShapeElement('ellipse', { x: 14, y: 4 }, { x: 22, y: 10 }, { constrain: true })!
   const line = createShapeElement('line', { x: 2, y: 16 }, { x: 20, y: 20 })!
-  assert.equal(rect.name, 'rect')
-  assert.equal(ellipse.name, 'circle')
-  assert.equal(line.name, 'line')
+  assert.equal(rect.name, 'path')
+  assert.equal(ellipse.name, 'path')
+  assert.equal(line.name, 'path')
 
   let document = appendElement(workspace.document, rect)
   document = appendElement(document, ellipse)

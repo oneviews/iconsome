@@ -1,6 +1,7 @@
+import type { SvgElement } from '@iconsome/svg'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
-import { parseSvg } from '@iconsome/svg'
+import { CANONICAL_PATH_ATTRIBUTE_SET, parsePathData, parseSvg } from '@iconsome/svg'
 import { IconNormalizeError, normalizedIconToSvg, normalizeIconSvg } from './normalize.ts'
 import {
   findDuplicatePrefixes,
@@ -602,11 +603,46 @@ function validateIconBody(
     : typeof data.height === 'number' && data.height > 0
       ? data.height
       : 24
+  let parsed
   try {
-    parseSvg(normalizedIconToSvg({ body, width, height }))
+    parsed = parseSvg(normalizedIconToSvg({ body, width, height }))
   }
   catch (error) {
     add('invalid-body', `${location}.body`, `body 不是合法的 SVG 标记：${errorMessage(error)}`)
+    return
+  }
+  const root = parsed.children.find((node): node is SvgElement => node.type === 'element')
+  if (!root)
+    return
+  for (const node of root.children) {
+    if (node.type === 'text' && node.value.trim() === '')
+      continue
+    if (node.type !== 'element') {
+      add('invalid-body', `${location}.body`, 'body 只能包含 <path> 元素')
+      continue
+    }
+    if (node.name.toLowerCase() !== 'path') {
+      add('non-path-body', `${location}.body`, `body 只能包含 <path> 元素，发现 <${node.name}>`)
+      continue
+    }
+    if (node.children.length > 0) {
+      add('invalid-body', `${location}.body`, '<path> 不能包含子节点')
+    }
+    for (const attr of node.attributes) {
+      if (!CANONICAL_PATH_ATTRIBUTE_SET.has(attr.name))
+        add('unsupported-body-attribute', `${location}.body`, `<path> 包含不支持的属性 "${attr.name}"`)
+    }
+    const d = node.attributes.find(attr => attr.name === 'd')?.value
+    if (!d || d.trim() === '') {
+      add('invalid-path', `${location}.body`, '<path> 缺少非空 d 属性')
+      continue
+    }
+    try {
+      parsePathData(d)
+    }
+    catch (error) {
+      add('invalid-path', `${location}.body`, `<path d> 不是合法的路径数据：${errorMessage(error)}`)
+    }
   }
 }
 

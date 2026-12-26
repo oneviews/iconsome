@@ -80,17 +80,31 @@ test('parseViewBox accepts valid values and rejects invalid ones', () => {
   assert.equal(parseViewBox('0 0 a b'), null)
 })
 
-test('loads a local SVG with a lossless round trip', () => {
+test('loads a local SVG and canonicalizes it to path-only markup', () => {
   const state = loadWorkspaceSvg(ICON_SOURCE, 'sample-icon')
   assert.equal(state.fileName, 'sample-icon.svg')
   assert.equal(state.dirty, false)
-  assert.equal(serializeWorkspace(state), ICON_SOURCE)
+  const serialized = serializeWorkspace(state)
+  assert.ok(serialized.includes('<path '))
+  assert.equal(serialized.includes('<g'), false)
+  assert.equal(serialized.includes('<circle'), false)
   assert.deepEqual(summarizeDocument(state.document), {
     viewBox: '0 0 48 48',
     width: 48,
     height: 48,
-    elementCount: 3,
+    elementCount: 2,
   })
+})
+
+test('rejects SVG features outside the path-only subset', () => {
+  assert.throws(
+    () => loadWorkspaceSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><text x="1" y="2">hi</text></svg>', 'text.svg'),
+    /SVG 规范化失败/,
+  )
+  assert.throws(
+    () => loadWorkspaceSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0" fill="url(#grad)"/></svg>', 'grad.svg'),
+    /SVG 规范化失败/,
+  )
 })
 
 test('rejects invalid XML and non-svg roots', () => {
