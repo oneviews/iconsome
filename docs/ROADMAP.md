@@ -180,6 +180,13 @@
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. [split-set（Epic #106）](https://github.com/oneviews/iconsome/issues/106) → 拆分 iconsome-set 独立仓库（最后推进；需用户明确确认）
+1. [M15 draw：绘制工具与元素操作（Epic #131）](https://github.com/oneviews/iconsome/issues/131) → 矩形/圆形/线段绘制、元素拖拽移动/删除/复制与层级操作
+2. [M16 compose：图层属性与画布直接操作（Epic #132）](https://github.com/oneviews/iconsome/issues/132) → 显隐/锁定/透明度/重命名与画布缩放旋转手柄
+3. [M17 site：图标资源直链与下载（Epic #133）](https://github.com/oneviews/iconsome/issues/133) → 静态 SVG/JSON 直链、复制链接、下载与部署校验
+4. [M18 工程与可访问性加固（Epic #134）](https://github.com/oneviews/iconsome/issues/134) → 关键路径 E2E/smoke、键盘/aria/对比度与使用示例
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
+
+## 暂缓方向（非 Todo）
+
+- **split-set（Epic #106，已关闭）**：当前不拆分 `iconsome-set` 独立仓库，保留 monorepo 内 `sets/` 与 M13 贡献 CLI/校验工具链。触发条件：外部贡献者需要独立权限或治理、图标集需要独立发布节奏、代码与素材许可证需分离、或 `sets/` 规模导致主仓 clone/CI 明显变差；满足条件时重新创建 issue 纳入 Todo 并经用户确认后执行。
