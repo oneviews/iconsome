@@ -67,4 +67,6 @@ jobs:
           curl -fsSI --max-time 15 "$PUBLIC_URL/" | head -n 1
           curl -fsS --max-time 15 "$PUBLIC_URL/" | grep -q '<div id="app">'
           curl -fsS --max-time 15 "$PUBLIC_URL/healthz" | grep -qx ok
+          curl -fsS --max-time 15 "$PUBLIC_URL/icons/example/check.svg" | grep -q '<svg'
+          curl -fsS --max-time 15 "$PUBLIC_URL/icons/example/iconify.json" | grep -q '"prefix"'
           echo "Deployed $GITHUB_SHA to /srv/iconsome/current on $DEPLOY_HOST ($PUBLIC_URL)"

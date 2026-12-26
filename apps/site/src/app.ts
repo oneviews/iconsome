@@ -2,6 +2,13 @@ import type { PreviewNamespace } from '@iconsome/iconify'
 import type { SiteRoute } from './routes.ts'
 import type { SiteData, SiteIcon, SiteIconKind, SiteNamespace } from './site-data.ts'
 import {
+  buildIconAssetPath,
+  buildIconDownloadName,
+  buildNamespaceAssetPath,
+  buildNamespaceDownloadName,
+  resolveSiteAssetUrl,
+} from './assets.ts'
+import {
   formatSitePreviewSize,
   loadSitePreviewSize,
   parseSitePreviewSize,
@@ -78,8 +85,11 @@ const SHELL_HTML = `
         <div class="dialog-actions">
           <button type="button" class="mini-button" data-action="copy-link">复制链接</button>
           <button type="button" class="mini-button" data-action="copy-iconify">复制 Iconify 用法</button>
+          <button type="button" class="mini-button" data-action="copy-svg-link">复制 SVG 链接</button>
           <button type="button" class="mini-button" data-action="copy-html">复制 HTML</button>
           <button type="button" class="mini-button" data-action="copy-json">复制 JSON</button>
+          <a class="mini-button" data-role="download-svg" download>下载 SVG</a>
+          <a class="mini-button" data-role="download-json" download>下载命名空间 JSON</a>
           <button type="button" class="mini-button" data-action="copy-svg">复制 SVG 源码</button>
           <button type="button" class="mini-button" data-action="copy-body">复制 body</button>
         </div>
@@ -105,6 +115,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   const dialogMeta = queryElement<HTMLElement>(root, '[data-role="dialog-meta"]')
   const dialogAlias = queryElement<HTMLElement>(root, '[data-role="dialog-alias"]')
   const dialogSvg = queryElement<HTMLElement>(root, '[data-role="dialog-svg"]')
+  const downloadSvgLink = queryElement<HTMLAnchorElement>(root, '[data-role="download-svg"]')
+  const downloadJsonLink = queryElement<HTMLAnchorElement>(root, '[data-role="download-json"]')
   const toast = queryElement<HTMLElement>(root, '[data-role="toast"]')
   const themeToggle = queryElement<HTMLButtonElement>(root, '[data-action="cycle-theme"]')
   const prefersDarkQuery = typeof window.matchMedia === 'function'
@@ -612,6 +624,12 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       dialogAlias.hidden = true
     }
     dialogSvg.textContent = icon.svg
+    const svgUrl = resolveSiteAssetUrl(window.location.href, buildIconAssetPath(icon.namespace, icon.name))
+    downloadSvgLink.href = svgUrl
+    downloadSvgLink.download = buildIconDownloadName(icon.namespace, icon.name)
+    const namespaceUrl = resolveSiteAssetUrl(window.location.href, buildNamespaceAssetPath(icon.namespace))
+    downloadJsonLink.href = namespaceUrl
+    downloadJsonLink.download = buildNamespaceDownloadName(icon.namespace)
     if (typeof dialog.showModal === 'function') {
       if (!dialog.open)
         dialog.showModal()
@@ -753,6 +771,11 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     }
     if (action === 'copy-iconify' && currentIcon) {
       void copyText(`<span class="iconify" data-icon="${currentIcon.reference}"></span>`, '已复制 Iconify 用法')
+      return
+    }
+    if (action === 'copy-svg-link' && currentIcon) {
+      const url = resolveSiteAssetUrl(window.location.href, buildIconAssetPath(currentIcon.namespace, currentIcon.name))
+      void copyText(url, '已复制 SVG 链接')
       return
     }
     if (action === 'copy-html' && currentIcon) {

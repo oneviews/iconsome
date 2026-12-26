@@ -2,6 +2,7 @@ import type { Plugin } from 'vite'
 import { fileURLToPath } from 'node:url'
 import { buildSetsRoot } from '@iconsome/iconify'
 import { defineConfig } from 'vite'
+import { buildIconAssetPath, buildNamespaceAssetPath } from './src/assets.ts'
 
 const VIRTUAL_MODULE_ID = 'virtual:iconsome-preview'
 const RESOLVED_MODULE_ID = `\0${VIRTUAL_MODULE_ID}`
@@ -27,6 +28,46 @@ function previewPlugin(): Plugin {
       return `export default ${JSON.stringify(previews)}`
     },
     configureServer(server): void {
+      server.middlewares.use((req, res, next) => {
+        const rawUrl = req.url?.split('?')[0] ?? ''
+        if (!rawUrl.startsWith('/icons/')) {
+          next()
+          return
+        }
+        let path: string
+        try {
+          path = decodeURIComponent(rawUrl).replace(/^\/+/, '')
+        }
+        catch {
+          next()
+          return
+        }
+        if (path.includes('..')) {
+          next()
+          return
+        }
+        try {
+          const files = buildAssetFiles(setsDirectory)
+          const content = files.get(path)
+          if (content === undefined) {
+            res.statusCode = 404
+            res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+            res.end('Asset not found')
+            return
+          }
+          res.statusCode = 200
+          res.setHeader('Content-Type', path.endsWith('.json')
+            ? 'application/json; charset=utf-8'
+            : 'image/svg+xml; charset=utf-8')
+          res.setHeader('Cache-Control', 'no-cache')
+          res.end(content)
+        }
+        catch (error) {
+          res.statusCode = 500
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+          res.end(String(error))
+        }
+      })
       server.watcher.add(setsDirectory)
       const handleChange = (file: string): void => {
         if (file !== setsDirectory && !file.startsWith(`${setsDirectory}/`))
@@ -42,7 +83,34 @@ function previewPlugin(): Plugin {
       server.watcher.on('addDir', handleChange)
       server.watcher.on('unlinkDir', handleChange)
     },
+    generateBundle() {
+      const files = buildAssetFiles(setsDirectory)
+      for (const [fileName, source] of files) {
+        this.emitFile({
+          type: 'asset',
+          fileName,
+          source,
+        })
+      }
+    },
   }
+}
+
+function buildAssetFiles(setsDirectory: string): Map<string, string> {
+  const built = buildSetsRoot(setsDirectory, { displayPath: 'sets' })
+  const files = new Map<string, string>()
+  for (const item of built) {
+    files.set(buildNamespaceAssetPath(item.prefix), item.iconifyJson)
+    const iconsByName = new Map(item.preview.icons.map(icon => [icon.name, icon]))
+    for (const icon of item.preview.icons)
+      files.set(buildIconAssetPath(item.prefix, icon.name), `${icon.svg}\n`)
+    for (const alias of item.preview.aliases) {
+      const parent = iconsByName.get(alias.parent)
+      if (parent)
+        files.set(buildIconAssetPath(item.prefix, alias.name), `${parent.svg}\n`)
+    }
+  }
+  return files
 }
 
 export default defineConfig({
