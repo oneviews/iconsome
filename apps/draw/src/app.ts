@@ -160,7 +160,7 @@ const SHELL_HTML = `
           <button type="button" class="tool-button compact is-active" data-view-action="toggle-grid" title="显示/隐藏网格" aria-pressed="true">网格</button>
         </div>
       </div>
-      <div class="canvas-stage" data-role="stage" tabindex="0">
+      <div class="canvas-stage" data-role="stage" tabindex="0" aria-label="图标画布">
         <svg class="viewport-svg" data-role="viewport" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="图标画布"></svg>
         <div class="canvas-help" aria-hidden="true">滚轮缩放 · 拖拽平移 · Space+拖拽平移 · Shift/Ctrl 点击多选</div>
       </div>

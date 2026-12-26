@@ -43,6 +43,7 @@ export interface SiteAppHandle {
 
 const SHELL_HTML = `
 <div class="site-app">
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
   <header class="site-header">
     <a class="brand" href="#/" aria-label="iconsome site 首页">
       <span class="brand-mark" aria-hidden="true">◈</span>
@@ -55,15 +56,15 @@ const SHELL_HTML = `
     <span class="site-tagline">Iconify 命名空间预览</span>
     <button type="button" class="ghost-button theme-toggle" data-action="cycle-theme" aria-label="切换主题">主题：跟随系统</button>
   </header>
-  <main class="site-main" data-role="view"></main>
+  <main id="main-content" class="site-main" data-role="view" tabindex="-1"></main>
   <footer class="site-footer">
     <span>iconsome · 命名空间预览与文档</span>
   </footer>
-  <dialog class="icon-dialog" data-role="icon-dialog" aria-label="图标详情">
+  <dialog class="icon-dialog" data-role="icon-dialog" aria-labelledby="icon-dialog-title">
     <div class="dialog-head">
       <div class="dialog-title">
         <span class="badge prefix" data-role="dialog-prefix"></span>
-        <h2 data-role="dialog-name"></h2>
+        <h2 id="icon-dialog-title" data-role="dialog-name"></h2>
       </div>
       <button type="button" class="ghost-button" data-action="close-dialog">关闭</button>
     </div>
@@ -106,6 +107,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
 
   const data = buildSiteData(options.namespaces)
   const view = queryElement<HTMLElement>(root, '[data-role="view"]')
+  const navHome = queryElement<HTMLAnchorElement>(root, '[data-role="nav-home"]')
+  const navCollection = queryElement<HTMLAnchorElement>(root, '[data-role="nav-collection"]')
   const dialog = queryElement<HTMLDialogElement>(root, '[data-role="icon-dialog"]')
   const dialogPrefix = queryElement<HTMLElement>(root, '[data-role="dialog-prefix"]')
   const dialogName = queryElement<HTMLElement>(root, '[data-role="dialog-name"]')
@@ -181,6 +184,17 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     }
   }
 
+  function updateNavState(): void {
+    const setCurrent = (link: HTMLAnchorElement, current: boolean): void => {
+      if (current)
+        link.setAttribute('aria-current', 'page')
+      else
+        link.removeAttribute('aria-current')
+    }
+    setCurrent(navHome, route.view === 'home')
+    setCurrent(navCollection, route.view === 'collection')
+  }
+
   function viewKey(next: SiteRoute): string {
     if (next.view === 'home')
       return 'home'
@@ -194,6 +208,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     const nextKey = viewKey(next)
     const sameView = nextKey === renderedViewKey
     route = next
+    updateNavState()
     if (route.view === 'collection') {
       if (!sameView) {
         renderedViewKey = 'collection'
@@ -341,7 +356,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       queryNote,
       ...filters,
     ].filter(Boolean).join(' · ')
-    container.innerHTML = `<div class="results-meta" data-role="results-meta">找到 ${results.length} 个图标${details
+    container.innerHTML = `<div class="results-meta" data-role="results-meta" role="status" aria-live="polite">找到 ${results.length} 个图标${details
       ? ` · ${escapeHtml(details)}`
       : ''}</div>${renderIconGrid(results, true)}`
   }
@@ -402,7 +417,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         <button type="button" class="filter-chip" data-collection-kind="aliases" aria-pressed="false">别名</button>
       </div>
     </section>
-    <div class="results-meta" data-role="results-meta"></div>
+    <div class="results-meta" data-role="results-meta" role="status" aria-live="polite"></div>
     <div data-role="collection-results"></div>`
     refreshCollectionResults()
   }
@@ -485,7 +500,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         <button type="button" class="filter-chip" data-kind="icons" aria-pressed="false">图标 (${namespace.iconCount})</button>
         <button type="button" class="filter-chip" data-kind="aliases" aria-pressed="false">别名 (${namespace.aliasCount})</button>
       </div>
-      <div class="results-meta" data-role="results-meta"></div>
+      <div class="results-meta" data-role="results-meta" role="status" aria-live="polite"></div>
       <div data-role="namespace-results"></div>`
     refreshResults()
   }
@@ -631,8 +646,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     downloadJsonLink.href = namespaceUrl
     downloadJsonLink.download = buildNamespaceDownloadName(icon.namespace)
     if (typeof dialog.showModal === 'function') {
-      if (!dialog.open)
+      if (!dialog.open) {
         dialog.showModal()
+        dialog.querySelector<HTMLElement>('[data-action="close-dialog"]')?.focus()
+      }
     }
     else {
       dialog.setAttribute('open', '')
