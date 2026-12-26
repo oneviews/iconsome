@@ -36,6 +36,13 @@ import {
   suggestSvgFileName,
 } from './file.ts'
 import { computeGuideSnap } from './guides.ts'
+import {
+  computeRotationDelta,
+  computeScaleFactor,
+  createTransformHandleBase,
+  rotateHandleTransform,
+  scaleHandleTransform,
+} from './handles.ts'
 import { ComposeState } from './state.ts'
 import {
   clampComposeView,
@@ -64,6 +71,17 @@ export interface ComposeAppHandle {
 
 interface DragPreview {
   updates: Array<{ layerId: string, x: number, y: number }>
+}
+
+interface TransformHandleDrag {
+  pointerId: number
+  mode: 'scale' | 'rotate'
+  layerId: string
+  baseTransform: LayerTransform
+  startPoint: { x: number, y: number }
+  center: { x: number, y: number }
+  previewTransform: LayerTransform | null
+  moved: boolean
 }
 
 interface CanvasBox {
@@ -160,6 +178,14 @@ const SHELL_HTML = `
       <div class="inspector-section">
         <h2 class="section-title">变换</h2>
         <div class="inspector-empty" data-role="inspector-empty">选择一个图层以编辑变换</div>
+        <div class="layer-properties" data-role="layer-properties" hidden>
+          <label class="layer-prop-row"><span>名称</span><input type="text" maxlength="80" data-layer-field="name" aria-label="图层名称" /></label>
+          <label class="layer-prop-row"><span>不透明度</span><input type="number" min="0" max="1" step="0.05" data-layer-field="opacity" aria-label="图层不透明度" /></label>
+          <div class="layer-prop-toggles">
+            <label><input type="checkbox" data-layer-field="visible" /> 显示</label>
+            <label><input type="checkbox" data-layer-field="locked" /> 锁定</label>
+          </div>
+        </div>
         <div class="transform-grid" data-role="transform-controls" hidden>
           <label><span>X</span><input type="number" step="1" data-field="x" /></label>
           <label><span>Y</span><input type="number" step="1" data-field="y" /></label>
@@ -241,6 +267,11 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   const layerActions = queryElement<HTMLElement>(root, '[data-role="layer-actions"]')
   const ungroupButton = queryElement<HTMLButtonElement>(root, '[data-action="ungroup"]')
   const selectedMeta = queryElement<HTMLElement>(root, '[data-role="selected-meta"]')
+  const layerProperties = queryElement<HTMLElement>(root, '[data-role="layer-properties"]')
+  const layerNameInput = queryElement<HTMLInputElement>(root, '[data-layer-field="name"]')
+  const layerOpacityInput = queryElement<HTMLInputElement>(root, '[data-layer-field="opacity"]')
+  const layerVisibleInput = queryElement<HTMLInputElement>(root, '[data-layer-field="visible"]')
+  const layerLockedInput = queryElement<HTMLInputElement>(root, '[data-layer-field="locked"]')
 
   let catalog: NamespaceCatalog
   try {
@@ -267,6 +298,8 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   }
 
   let dragPreview: DragPreview | null = null
+  let transformHandleDrag: TransformHandleDrag | null = null
+  let transformPreview: { layerId: string, transform: LayerTransform } | null = null
   let dragCleanup: (() => void) | null = null
   let view = createComposeView()
   let snapEnabled = true
@@ -383,19 +416,29 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
 
   function previewDocument(): CompositionDocument {
     let document = state.document
-    if (!dragPreview)
-      return document
-    for (const update of dragPreview.updates) {
+    if (dragPreview) {
+      for (const update of dragPreview.updates) {
+        try {
+          document = updateLayer(document, update.layerId, {
+            transform: {
+              x: update.x,
+              y: update.y,
+            },
+          })
+        }
+        catch {
+          // Keep rendering the rest of the preview when a layer cannot be updated.
+        }
+      }
+    }
+    if (transformPreview) {
       try {
-        document = updateLayer(document, update.layerId, {
-          transform: {
-            x: update.x,
-            y: update.y,
-          },
+        document = updateLayer(document, transformPreview.layerId, {
+          transform: transformPreview.transform,
         })
       }
       catch {
-        // Keep rendering the rest of the preview when a layer cannot be updated.
+        // Keep rendering when the preview layer cannot be updated.
       }
     }
     return document
@@ -522,6 +565,25 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     }
   }
 
+  function layerLocalCenter(svg: SVGSVGElement, layerId: string): { x: number, y: number } | null {
+    const layerElement = [
+      ...svg.querySelectorAll('[data-layer-id]'),
+    ]
+      .find(element => element.getAttribute('data-layer-id') === layerId) as SVGGraphicsElement | undefined
+    if (!layerElement)
+      return null
+    try {
+      const box = layerElement.getBBox()
+      return {
+        x: box.x + box.width / 2,
+        y: box.y + box.height / 2,
+      }
+    }
+    catch {
+      return null
+    }
+  }
+
   function appendIssueOverlays(svg: SVGSVGElement, composition: CompositionDocument): void {
     const issues = referenceReport.entries.filter(entry => entry.stale)
     if (issues.length === 0)
@@ -630,15 +692,38 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     overlay.append(outline)
 
     if (primary) {
+      const layer = findLayer(composition, layerId)
+      const interactive = state.selectedIds.length === 1 && Boolean(layer) && layer?.locked !== true && layer?.visible !== false
       const handleSize = Math.max(Math.min(width, height) * 0.12, 1.5)
       for (const corner of corners) {
         const handle = document.createElementNS(SVG_NS, 'rect')
-        handle.setAttribute('class', 'selection-handle')
+        handle.setAttribute('class', `selection-handle${interactive ? ' is-interactive' : ''}`)
         handle.setAttribute('x', String(corner.x - handleSize / 2))
         handle.setAttribute('y', String(corner.y - handleSize / 2))
         handle.setAttribute('width', String(handleSize))
         handle.setAttribute('height', String(handleSize))
+        if (interactive)
+          handle.setAttribute('data-transform-handle', 'scale')
         overlay.append(handle)
+      }
+      if (interactive) {
+        const topCenter = { x: minX + width / 2, y: minY }
+        const offset = 14 / view.zoom
+        const rotatePoint = { x: topCenter.x, y: topCenter.y - offset }
+        const arm = document.createElementNS(SVG_NS, 'line')
+        arm.setAttribute('class', 'rotation-arm')
+        arm.setAttribute('x1', String(topCenter.x))
+        arm.setAttribute('y1', String(topCenter.y))
+        arm.setAttribute('x2', String(rotatePoint.x))
+        arm.setAttribute('y2', String(rotatePoint.y))
+        overlay.append(arm)
+        const rotateHandle = document.createElementNS(SVG_NS, 'circle')
+        rotateHandle.setAttribute('class', 'selection-handle selection-rotate is-interactive')
+        rotateHandle.setAttribute('cx', String(rotatePoint.x))
+        rotateHandle.setAttribute('cy', String(rotatePoint.y))
+        rotateHandle.setAttribute('r', String(Math.max(handleSize * 0.55, 3 / view.zoom)))
+        rotateHandle.setAttribute('data-transform-handle', 'rotate')
+        overlay.append(rotateHandle)
       }
     }
     svg.append(overlay)
@@ -681,11 +766,19 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     const hiddenMark = layer.visible
       ? ''
       : ' <span class="layer-hidden" title="已隐藏">隐藏</span>'
-    return `<div class="layer-row${selected ? ' selected' : ''}${issueClass}" data-layer-id="${escapeHtml(layer.id)}" role="button" tabindex="0"${rowTitle}>
+    const lockedMark = layer.locked
+      ? ' <span class="layer-locked" title="已锁定">锁定</span>'
+      : ''
+    const layerId = escapeHtml(layer.id)
+    return `<div class="layer-row${selected ? ' selected' : ''}${issueClass}" data-layer-id="${layerId}" role="button" tabindex="0"${rowTitle}>
       <span class="layer-type">${badge}</span>
       <span class="layer-text">
-        <span class="layer-name">${escapeHtml(layer.name)}${hiddenMark}${issueBadge}</span>
+        <span class="layer-name">${escapeHtml(layer.name)}${hiddenMark}${lockedMark}${issueBadge}</span>
         <span class="layer-subtitle">${escapeHtml(subtitle)}</span>
+      </span>
+      <span class="layer-toggles">
+        <button type="button" class="layer-toggle${layer.visible ? '' : ' is-off'}" data-layer-toggle="visible" data-layer-id="${layerId}" aria-pressed="${layer.visible}" title="${layer.visible ? '隐藏图层' : '显示图层'}">${layer.visible ? '显' : '隐'}</button>
+        <button type="button" class="layer-toggle${layer.locked ? ' is-active' : ''}" data-layer-toggle="locked" data-layer-id="${layerId}" aria-pressed="${layer.locked}" title="${layer.locked ? '解锁图层' : '锁定图层'}">${layer.locked ? '锁' : '解'}</button>
       </span>
     </div>`
   }
@@ -706,6 +799,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     const layer = state.selectedLayer
     if (!layer) {
       inspectorEmpty.hidden = false
+      layerProperties.hidden = true
       transformControls.hidden = true
       transformActions.hidden = true
       multiActions.hidden = true
@@ -713,13 +807,29 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       return
     }
     inspectorEmpty.hidden = true
+    layerProperties.hidden = false
     transformControls.hidden = false
     transformActions.hidden = false
     ungroupButton.hidden = layer.type !== 'group'
     const selectedCount = state.selectedIds.length
     multiActions.hidden = selectedCount < 2
-    for (const button of multiActions.querySelectorAll<HTMLButtonElement>('[data-distribute]'))
-      button.disabled = selectedCount < 3
+    layerNameInput.disabled = layer.locked
+    layerOpacityInput.disabled = layer.locked
+    layerVisibleInput.disabled = layer.locked
+    layerLockedInput.disabled = false
+    if (document.activeElement !== layerNameInput)
+      layerNameInput.value = layer.name
+    if (document.activeElement !== layerOpacityInput)
+      layerOpacityInput.value = formatNumber(layer.opacity, 3)
+    layerVisibleInput.checked = layer.visible
+    layerLockedInput.checked = layer.locked
+    for (const input of transformControls.querySelectorAll<HTMLInputElement>('input'))
+      input.disabled = layer.locked
+    for (const button of transformActions.querySelectorAll<HTMLButtonElement>('button'))
+      button.disabled = layer.locked
+    const hasLocked = state.selectedLayers.some(item => item.locked)
+    for (const button of multiActions.querySelectorAll<HTMLButtonElement>('button'))
+      button.disabled = hasLocked || (button.hasAttribute('data-distribute') && selectedCount < 3)
     const transform = layer.transform
     for (const field of [
       'x',
@@ -786,13 +896,85 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     return { x: point.x, y: point.y }
   }
 
+  function startTransformHandleDrag(event: PointerEvent, mode: 'scale' | 'rotate'): void {
+    const layer = state.selectedLayer
+    const svg = canvasHost.querySelector<SVGSVGElement>('svg')
+    if (!layer || layer.locked || state.selectedIds.length !== 1 || !svg)
+      return
+    const localCenter = layerLocalCenter(svg, layer.id)
+    const startPoint = clientToCanvas(event.clientX, event.clientY)
+    if (!localCenter || !startPoint)
+      return
+    const center = applyMatrix(layerWorldMatrix(state.document, layer.id), localCenter)
+    const baseTransform = createTransformHandleBase(localCenter, center, layer.transform)
+    const drag: TransformHandleDrag = {
+      pointerId: event.pointerId,
+      mode,
+      layerId: layer.id,
+      baseTransform,
+      startPoint,
+      center,
+      previewTransform: null,
+      moved: false,
+    }
+    transformHandleDrag = drag
+    event.preventDefault()
+
+    const handleMove = (moveEvent: PointerEvent): void => {
+      if (!transformHandleDrag || transformHandleDrag.pointerId !== moveEvent.pointerId)
+        return
+      const point = clientToCanvas(moveEvent.clientX, moveEvent.clientY)
+      if (!point)
+        return
+      if (!drag.moved && Math.hypot(point.x - startPoint.x, point.y - startPoint.y) < 0.15)
+        return
+      drag.moved = true
+      const next = mode === 'scale'
+        ? scaleHandleTransform(baseTransform, computeScaleFactor(center, startPoint, point))
+        : rotateHandleTransform(baseTransform, computeRotationDelta(center, startPoint, point, moveEvent.shiftKey ? 15 : 0))
+      drag.previewTransform = next
+      transformPreview = {
+        layerId: drag.layerId,
+        transform: next,
+      }
+      renderCanvas()
+    }
+
+    const handleUp = (): void => {
+      cleanup()
+      const preview = drag.previewTransform
+      transformHandleDrag = null
+      transformPreview = null
+      if (drag.moved && preview) {
+        if (!state.updateSelectedTransform(preview))
+          renderCanvas()
+      }
+      else {
+        renderCanvas()
+      }
+    }
+
+    function cleanup(): void {
+      window.removeEventListener('pointermove', handleMove)
+      window.removeEventListener('pointerup', handleUp)
+      window.removeEventListener('pointercancel', handleUp)
+      dragCleanup = null
+    }
+
+    dragCleanup?.()
+    dragCleanup = cleanup
+    window.addEventListener('pointermove', handleMove)
+    window.addEventListener('pointerup', handleUp)
+    window.addEventListener('pointercancel', handleUp)
+  }
+
   function startLayerDrag(event: PointerEvent, layerId: string, options: { collapseOnClick?: boolean } = {}): void {
     const startPoint = clientToCanvas(event.clientX, event.clientY)
     if (!startPoint)
       return
-    const activeIds = state.isSelected(layerId)
+    const activeIds = (state.isSelected(layerId)
       ? state.selectedIds
-      : [layerId]
+      : [layerId]).filter(id => !state.isLayerLocked(id))
     const starts = activeIds
       .map((id) => {
         const layer = findLayer(state.document, id)
@@ -1143,13 +1325,20 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
 
   canvasHost.addEventListener('pointerdown', (event) => {
     const target = event.target as Element | null
-    const layerElement = target?.closest('[data-layer-id]')
-    const dragElement = target?.closest('[data-drag-layer-id]')
-    const layerId = layerElement?.getAttribute('data-layer-id') ?? dragElement?.getAttribute('data-drag-layer-id')
     if (event.button === 1) {
       startCanvasPan(event)
       return
     }
+    const transformHandle = target?.closest<HTMLElement>('[data-transform-handle]')
+    if (transformHandle && event.button === 0) {
+      const mode = transformHandle.getAttribute('data-transform-handle')
+      if (mode === 'scale' || mode === 'rotate')
+        startTransformHandleDrag(event, mode)
+      return
+    }
+    const layerElement = target?.closest('[data-layer-id]')
+    const dragElement = target?.closest('[data-drag-layer-id]')
+    const layerId = layerElement?.getAttribute('data-layer-id') ?? dragElement?.getAttribute('data-drag-layer-id')
     const additive = event.shiftKey || event.metaKey || event.ctrlKey
     if (!layerId) {
       if (!additive)
@@ -1158,6 +1347,8 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
         startCanvasPan(event)
       return
     }
+    if (state.isLayerLocked(layerId))
+      return
     if (additive) {
       state.select(layerId, { additive: true })
       return
@@ -1201,7 +1392,21 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   })
 
   layerList.addEventListener('click', (event) => {
-    const row = (event.target as Element | null)?.closest('.layer-row')
+    const target = event.target as Element | null
+    const toggle = target?.closest<HTMLButtonElement>('button[data-layer-toggle]')
+    if (toggle) {
+      const layerId = toggle.getAttribute('data-layer-id')
+      const kind = toggle.getAttribute('data-layer-toggle')
+      const layer = layerId
+        ? findLayer(state.document, layerId)
+        : undefined
+      if (layer && kind === 'visible')
+        state.updateLayerProperties(layer.id, { visible: !layer.visible })
+      else if (layer && kind === 'locked')
+        state.updateLayerProperties(layer.id, { locked: !layer.locked })
+      return
+    }
+    const row = target?.closest('.layer-row')
     const layerId = row?.getAttribute('data-layer-id')
     if (!layerId)
       return
@@ -1212,11 +1417,36 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   layerList.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' && event.key !== ' ')
       return
+    if ((event.target as Element | null)?.closest('button'))
+      return
     const row = (event.target as Element | null)?.closest('.layer-row')
     const layerId = row?.getAttribute('data-layer-id')
     if (layerId) {
       event.preventDefault()
       state.select(layerId)
+    }
+  })
+
+  layerProperties.addEventListener('change', (event) => {
+    const input = event.target as HTMLInputElement | null
+    const field = input?.getAttribute('data-layer-field')
+    const layer = state.selectedLayer
+    if (!input || !layer || !field)
+      return
+    if (field === 'name') {
+      if (!state.updateSelectedLayerProperties({ name: input.value }))
+        input.value = layer.name
+    }
+    else if (field === 'opacity') {
+      const value = Number(input.value)
+      if (!state.updateSelectedLayerProperties({ opacity: value }))
+        input.value = formatNumber(layer.opacity, 3)
+    }
+    else if (field === 'visible') {
+      state.updateSelectedLayerProperties({ visible: input.checked })
+    }
+    else if (field === 'locked') {
+      state.updateSelectedLayerProperties({ locked: input.checked })
     }
   })
 
