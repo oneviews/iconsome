@@ -1,5 +1,17 @@
 # @iconsome/site
 
+## 0.8.0
+
+### Minor Changes
+
+- d1ad2ab: 语义词典与多语义字库：新增 `@iconsome/lexicon`（`sets/<prefix>/lexicon.json` sidecar schema、校验与加载 API）；站点支持语义搜索与详情语义展示；compose 可通过虚拟模块读取语义角色/锚点并支持语义搜索；补充 interface/example 示例侧车。
+
+### Patch Changes
+
+- Updated dependencies [d1ad2ab]
+  - @iconsome/lexicon@0.2.0
+  - @iconsome/ui@0.2.1
+
 ## 0.7.1
 
 ### Patch Changes

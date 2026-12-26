@@ -1,5 +1,12 @@
 # @iconsome/draw
 
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [d1ad2ab]
+  - @iconsome/ui@0.2.1
+
 ## 0.6.0
 
 ### Minor Changes
