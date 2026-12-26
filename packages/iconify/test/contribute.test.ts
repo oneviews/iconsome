@@ -11,12 +11,19 @@ import {
   listNamespaces,
   normalizeIconSvg,
   removeFromNamespace,
+  updateNamespaceMeta,
   upsertIconAlias,
   validateNamespaceDirectory,
 } from '../src/index.ts'
 
 const CIRCLE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/></svg>'
 const WIDE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 24"><path d="M2 2h44v20H2z" fill="currentColor"/></svg>'
+
+function writeTempSvg(root: string, name: string, content: string): string {
+  const file = join(root, name)
+  writeFileSync(file, content)
+  return file
+}
 
 function withTempRoot(run: (root: string) => void): void {
   const root = mkdtempSync(join(tmpdir(), 'iconsome-contribute-'))
@@ -640,5 +647,113 @@ test('listNamespaces summarizes namespaces and optional entries', () => {
       () => listNamespaces({ setsRoot, prefix: 'acme' }),
       (error: unknown) => error instanceof IconifyContributeError && error.code === 'invalid-manifest',
     )
+  })
+})
+
+test('updateNamespaceMeta updates info fields, preserves others and rebuilds', () => {
+  withTempRoot((root) => {
+    const options = {
+      prefix: 'acme',
+      setsRoot: root,
+      name: 'Acme Icons',
+      author: 'Alice',
+      license: 'MIT',
+      category: 'General',
+      tags: ['ui', 'ui', 'demo'],
+      palette: true as const,
+    }
+    const scaffold = createNamespaceScaffold({ ...options, category: undefined, tags: [] })
+    addIconToNamespace({
+      prefix: 'acme',
+      iconName: 'circle',
+      svgPath: writeTempSvg(root, 'circle.svg', CIRCLE_SVG),
+      setsRoot: root,
+    })
+    upsertIconAlias({
+      prefix: 'acme',
+      setsRoot: root,
+      aliasName: 'ring',
+      parent: 'circle',
+    })
+    const before = JSON.parse(readFileSync(scaffold.manifestPath, 'utf8')) as IconifyJSON
+    assert.notEqual(before.info?.version, '2.0.0')
+
+    const result = updateNamespaceMeta({
+      prefix: 'acme',
+      setsRoot: root,
+      name: 'Acme Icons',
+      author: 'Alice',
+      license: 'MIT',
+      version: '2.0.0',
+      category: 'Interface',
+      tags: ['UI', 'demo', 'ui'],
+      palette: 'only',
+    })
+    assert.equal(result.updated, true)
+    assert.deepEqual(result.changes, [
+      'name',
+      'author',
+      'license',
+      'version',
+      'category',
+      'tags',
+      'palette',
+    ])
+    assert.equal(result.manifest.info?.name, 'Acme Icons')
+    assert.deepEqual(result.manifest.info?.author, { name: 'Alice' })
+    assert.deepEqual(result.manifest.info?.license, { title: 'MIT', spdx: 'MIT' })
+    assert.equal(result.manifest.info?.version, '2.0.0')
+    assert.equal(result.manifest.info?.category, 'Interface')
+    assert.deepEqual(result.manifest.info?.tags, ['UI', 'demo'])
+    assert.equal(result.manifest.info?.palette, 'only')
+    assert.equal(result.manifest.info?.total, 2)
+    assert.ok(result.manifest.icons.circle)
+    assert.equal(result.manifest.aliases?.ring?.parent, 'circle')
+    assert.deepEqual(validateNamespaceDirectory(join(root, 'acme')).issues, [])
+
+    // Clearing tags and toggling palette preserves other fields.
+    const cleared = updateNamespaceMeta({
+      prefix: 'acme',
+      setsRoot: root,
+      clearTags: true,
+      palette: false,
+    })
+    assert.equal(cleared.manifest.info?.tags, undefined)
+    assert.equal(cleared.manifest.info?.palette, false)
+    assert.equal(cleared.manifest.info?.name, 'Acme Icons')
+    assert.deepEqual(cleared.changes, ['tags', 'palette'])
+  })
+})
+
+test('updateNamespaceMeta reports typed errors for invalid input and rolls back builds', () => {
+  withTempRoot((root) => {
+    assert.throws(
+      () => updateNamespaceMeta({ prefix: 'acme', setsRoot: root, name: 'X' }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'namespace-not-found',
+    )
+    createNamespaceScaffold({ prefix: 'acme', setsRoot: root })
+    addIconToNamespace({
+      prefix: 'acme',
+      iconName: 'circle',
+      svgPath: writeTempSvg(root, 'circle.svg', CIRCLE_SVG),
+      setsRoot: root,
+    })
+    assert.throws(
+      () => updateNamespaceMeta({ prefix: 'acme', setsRoot: root, name: '   ' }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'invalid-meta',
+    )
+    assert.throws(
+      () => updateNamespaceMeta({ prefix: 'acme', setsRoot: root }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'invalid-meta',
+    )
+    // Abort the build after writing the manifest and verify rollback.
+    const manifestPath = join(root, 'acme', 'iconify.json')
+    const original = readFileSync(manifestPath, 'utf8')
+    writeFileSync(join(root, 'acme', 'icons', 'circle.svg'), '<svg><broken')
+    assert.throws(
+      () => updateNamespaceMeta({ prefix: 'acme', setsRoot: root, version: '2.0.0' }),
+      (error: unknown) => error instanceof IconifyContributeError && error.code === 'build-failed',
+    )
+    assert.equal(readFileSync(manifestPath, 'utf8'), original)
   })
 })

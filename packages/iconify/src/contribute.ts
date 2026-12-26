@@ -23,6 +23,7 @@ export type IconifyContributeErrorCode
     | 'entry-not-found'
     | 'source-not-found'
     | 'invalid-source'
+    | 'invalid-meta'
     | 'build-failed'
 
 export class IconifyContributeError extends Error {
@@ -104,6 +105,31 @@ export interface NamespaceListing {
   iconCount: number
   aliasCount: number
   total: number
+}
+
+export interface NamespaceMetaOptions {
+  prefix: string
+  setsRoot: string
+  /** Display name in `info.name`. */
+  name?: string
+  author?: string
+  license?: string
+  version?: string
+  category?: string
+  /** Replace `info.tags`; pass an empty array (or `clearTags`) to remove tags. */
+  tags?: string[]
+  clearTags?: boolean
+  /** `true` / `false` / `'only'` palette marker. */
+  palette?: boolean | 'only'
+}
+
+export interface NamespaceMetaResult {
+  prefix: string
+  directory: string
+  manifestPath: string
+  manifest: IconifyJSON
+  changes: string[]
+  updated: boolean
 }
 
 export interface NamespaceScaffoldOptions {
@@ -206,6 +232,88 @@ export function createNamespaceScaffold(options: NamespaceScaffoldOptions): Name
     manifestPath,
     iconsDirectory,
     manifest,
+  }
+}
+
+/** Updates namespace metadata in `info` without touching icons/aliases and rebuilds the manifest. */
+export function updateNamespaceMeta(options: NamespaceMetaOptions): NamespaceMetaResult {
+  const prefixErrors = validatePrefixName(options.prefix)
+  if (prefixErrors.length > 0)
+    throw new IconifyContributeError('invalid-prefix', `prefix "${options.prefix}" 不合法：${prefixErrors[0]}`, options.prefix)
+
+  const { directory, manifestPath } = resolveNamespaceManifest(options.prefix, options.setsRoot)
+  const originalManifest = readFileSync(manifestPath, 'utf8')
+  const manifestData = readManifest(manifestPath)
+  const info = isRecord(manifestData.info)
+    ? { ...manifestData.info }
+    : {}
+  const changes: string[] = []
+
+  if (options.name !== undefined) {
+    const value = normalizeMetaText(options.name, 'name', manifestPath)
+    info.name = value
+    changes.push('name')
+  }
+  if (options.author !== undefined) {
+    const value = normalizeMetaText(options.author, 'author', manifestPath)
+    info.author = { name: value }
+    changes.push('author')
+  }
+  if (options.license !== undefined) {
+    const value = normalizeMetaText(options.license, 'license', manifestPath)
+    info.license = { title: value, spdx: value }
+    changes.push('license')
+  }
+  if (options.version !== undefined) {
+    const value = normalizeMetaText(options.version, 'version', manifestPath)
+    info.version = value
+    changes.push('version')
+  }
+  if (options.category !== undefined) {
+    const value = normalizeMetaText(options.category, 'category', manifestPath)
+    info.category = value
+    changes.push('category')
+  }
+  if (options.tags !== undefined || options.clearTags) {
+    const tags: string[] = []
+    if (!options.clearTags) {
+      const seen = new Set<string>()
+      for (const rawTag of options.tags ?? []) {
+        const tag = rawTag.trim()
+        const key = tag.toLowerCase()
+        if (!tag || seen.has(key))
+          continue
+        seen.add(key)
+        tags.push(tag)
+      }
+    }
+    if (tags.length > 0)
+      info.tags = tags
+    else
+      delete info.tags
+    changes.push('tags')
+  }
+  if (options.palette !== undefined) {
+    if (typeof options.palette !== 'boolean' && options.palette !== 'only')
+      throw new IconifyContributeError('invalid-meta', 'palette 只能是 boolean 或 "only"', manifestPath)
+    info.palette = options.palette
+    changes.push('palette')
+  }
+  if (changes.length === 0)
+    throw new IconifyContributeError('invalid-meta', '至少需要指定一个要更新的元数据字段', manifestPath)
+
+  manifestData.info = info
+  writeFileSync(manifestPath, `${JSON.stringify(manifestData, null, 2)}\n`)
+  const manifest = buildAndPersistManifest(directory, manifestPath, () => {
+    writeFileSync(manifestPath, originalManifest)
+  })
+  return {
+    prefix: options.prefix,
+    directory,
+    manifestPath,
+    manifest,
+    changes,
+    updated: true,
   }
 }
 
@@ -590,6 +698,13 @@ function buildAndPersistManifest(directory: string, manifestPath: string, rollba
       throw new IconifyContributeError('build-failed', `构建失败：${error.message}`, error.path)
     throw new IconifyContributeError('build-failed', `构建失败：${errorMessage(error)}`, directory)
   }
+}
+
+function normalizeMetaText(value: string, field: string, path: string): string {
+  const normalized = value.trim()
+  if (!normalized)
+    throw new IconifyContributeError('invalid-meta', `${field} 不能为空`, path)
+  return normalized
 }
 
 function compareStrings(a: string, b: string): number {
