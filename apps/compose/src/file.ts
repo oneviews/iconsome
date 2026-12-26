@@ -14,10 +14,13 @@ export interface ComposeFile {
   composition: CompositionDocument
   /** Resolved reference snapshots captured at save time (used to detect namespace updates). */
   references?: Record<string, ReferenceSnapshot>
+  /** Canonical expression source associated with this composition (optional). */
+  expression?: string
 }
 
 export interface CreateComposeFileOptions {
   references?: Record<string, ReferenceSnapshot>
+  expression?: string
 }
 
 export type ComposeFileErrorCode
@@ -60,36 +63,40 @@ export function createComposeFile(
     name: normalizeCompositionName(name),
     composition: normalizeComposition(composition),
   }
-  if (options.references === undefined)
-    return base
-  return {
-    ...base,
-    references: canonicalizeReferenceSnapshots(options.references),
+  const result: ComposeFile = { ...base }
+  if (options.references !== undefined)
+    result.references = canonicalizeReferenceSnapshots(options.references)
+  if (options.expression !== undefined) {
+    const expression = options.expression.trim()
+    if (expression !== '')
+      result.expression = expression
   }
+  return result
 }
 
 export function serializeComposeFile(file: ComposeFile, options: { pretty?: boolean } = {}): string {
   const canonical = createComposeFile(
     file.name,
     file.composition,
-    file.references !== undefined
-      ? { references: file.references }
-      : {},
+    {
+      ...(file.references !== undefined
+        ? { references: file.references }
+        : {}),
+      ...(file.expression !== undefined
+        ? { expression: file.expression }
+        : {}),
+    },
   )
-  const ordered = canonical.references !== undefined
-    ? {
-        format: canonical.format,
-        version: canonical.version,
-        name: canonical.name,
-        composition: canonical.composition,
-        references: canonical.references,
-      }
-    : {
-        format: canonical.format,
-        version: canonical.version,
-        name: canonical.name,
-        composition: canonical.composition,
-      }
+  const ordered: Record<string, unknown> = {
+    format: canonical.format,
+    version: canonical.version,
+    name: canonical.name,
+    composition: canonical.composition,
+  }
+  if (canonical.references !== undefined)
+    ordered.references = canonical.references
+  if (canonical.expression !== undefined)
+    ordered.expression = canonical.expression
   const text = options.pretty === false
     ? JSON.stringify(ordered)
     : JSON.stringify(ordered, null, 2)
@@ -128,6 +135,8 @@ export function parseComposeFile(input: string | unknown): ComposeFile {
       ? error.message
       : String(error)}`)
   }
+  if (record.expression !== undefined && (typeof record.expression !== 'string' || record.expression.trim() === ''))
+    throw new ComposeFileError('invalid-file', '组合文件 expression 必须是非空字符串')
   const references = record.references === undefined
     ? undefined
     : validateReferenceSnapshots(record.references)
@@ -136,9 +145,14 @@ export function parseComposeFile(input: string | unknown): ComposeFile {
       ? record.name
       : DEFAULT_COMPOSITION_NAME,
     composition,
-    references !== undefined
-      ? { references }
-      : {},
+    {
+      ...(references !== undefined
+        ? { references }
+        : {}),
+      ...(typeof record.expression === 'string'
+        ? { expression: record.expression }
+        : {}),
+    },
   )
 }
 

@@ -1,6 +1,7 @@
 export interface ComposeLaunch {
   namespace: string | null
   reference: string | null
+  expression: string | null
 }
 
 const SEGMENT_PATTERN = /^[A-Z0-9][\w.-]*$/i
@@ -20,10 +21,14 @@ export function parseComposeLaunch(search: string): ComposeLaunch {
   const params = new URLSearchParams(search)
   const namespace = params.get('namespace')?.trim() ?? ''
   const add = params.get('add')?.trim() ?? ''
+  const expression = params.get('expr')?.trim() ?? ''
   return {
     namespace: SEGMENT_PATTERN.test(namespace)
       ? namespace
       : null,
     reference: parseReference(add),
+    expression: expression === ''
+      ? null
+      : expression,
   }
 }

@@ -40,7 +40,7 @@ draw     ──▶ svg, ui
 iconify  ──▶ svg
 weave    ──▶ svg, iconify
 expression ──▶ svg, iconify, weave, lexicon
-compose  ──▶ svg, iconify, weave, lexicon, ui
+compose  ──▶ svg, iconify, weave, lexicon, expression, ui
 site     ──▶ iconify, lexicon, ui
 ```
 
@@ -100,6 +100,7 @@ pnpm changeset status                 # 查看待发布 changeset
 
 pnpm iconify --help                   # iconify CLI（validate / build / init / add）
 pnpm expr eval 'row(example:check, interface:heart, gap=2)' # 造字表达式求值输出 path-only SVG
+# compose 表达式面板支持双向同步与 ?expr= 深链；file 格式支持可选 expression 源
 pnpm iconify init acme --name "Acme"  # 新建命名空间脚手架（sets/acme）
 pnpm iconify add acme circle icon.svg # 添加图标并同步 iconify.json
 pnpm iconify alias acme tick circle   # 添加/更新别名

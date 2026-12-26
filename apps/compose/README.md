@@ -2,7 +2,7 @@
 
 功能 ③ **基于命名空间的组合编辑器**：引用命名空间里 ≥2 个图标进行矢量组合、保存与导出。
 
-- 依赖：`@iconsome/svg`、`@iconsome/iconify`、`@iconsome/weave`、`@iconsome/lexicon`、`@iconsome/ui`
+- 依赖：`@iconsome/svg`、`@iconsome/iconify`、`@iconsome/weave`、`@iconsome/lexicon`、`@iconsome/expression`、`@iconsome/ui`
 - 实现任务：见 milestone **M3** 中 `area: compose` 的 issue
 
 ## 当前能力（画布组装）
@@ -23,6 +23,16 @@
 - 撤销/重做：所有编辑通过 `CompositionEditor` 进入统一历史；支持 `Ctrl/Cmd+Z` 撤销、`Ctrl/Cmd+Shift+Z` / `Ctrl+Y` 重做；`Delete` / `Backspace` 删除选中图层，`Esc` 取消选中。
 - 键盘操作：方向键微移选中图层 1 单位，`Shift + 方向键` 移动 10 单位；`Ctrl/Cmd+D` 复制选中图层；`Ctrl/Cmd+G` 分组、`Ctrl/Cmd+Shift+G` 取消分组；`Ctrl/Cmd++` / `Ctrl/Cmd+-` 放大/缩小，`Ctrl/Cmd+0` 适应画布（输入框聚焦时不触发这些快捷键）。
 - 命名空间数据：开发服务器通过 Vite 虚拟模块 `virtual:iconsome-sets` 读取 `sets/<prefix>/iconify.json`，并通过 `virtual:iconsome-lexicon` 读取可选 `sets/<prefix>/lexicon.json`；`NamespaceCatalog.getSemantics(reference)` 可读取聚合后的 senses/roles/anchors（别名解析到规范字形），供后续表达式与锚点组合使用。
+
+## 造字表达式工作台（M25）
+
+- 画布下方新增**表达式面板**：输入 `prefix:name` 或函数式表达式（如 `row(example:check, interface:heart, gap=2)`），点击「应用」或 `Ctrl/Cmd+Enter` 求值为 path-only 结果并载入为可编辑内联图层（`@iconsome/expression`）
+- 双向同步：画布/图层/变换/分组/布尔等操作变化时，面板自动回写规范表达式（图标引用 + `transform`/`at`/`overlay`/`path` 等）；选择/撤销/重做等操作保持同步；未应用的输入草稿在文档未变化时不会被覆盖
+- 错误保护：语法/求值失败（带错误码与字符偏移）在面板 `role=alert` 显示并定位输入光标，不修改当前画布或图层
+- 深链与分享：`?expr=<urlencoded expression>` 启动时自动求值还原；应用表达式或文档在带 `expr` 的 URL 中变化时会更新分享参数；「分享链接」复制带 `expr` 的 URL
+- 表达式源保存/打开：`.composition.json` 支持可选 `expression` 字段，打开时保留 expression 与解析后的 composition；保存时写入当前规范表达式
+- 「保存为派生字」入口：复制当前规范表达式并提示 M27 派生字注册表接入点
+- 表达式相关操作与复制使用现有 `copyTextToClipboard`；文件格式版本保持 1（新增可选字段向后兼容）
 - 门户导航与主题：顶栏提供「预览站点 / 单图标编辑器 / 组合编辑器」应用切换，主题按钮在跟随系统/浅色/深色间循环并与站点、draw 共享 `iconsome-site-theme` 偏好。
 - 跨应用深链：支持 `?namespace=<prefix>` 初始化命名空间浏览器，`?add=<prefix>:<name>` 自动添加并选中图标（同时切到该图标所属命名空间）；缺失引用时显示提示并保持空白画布。
 

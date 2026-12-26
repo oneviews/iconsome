@@ -81,6 +81,33 @@ test('serializes and parses composition files round-trip with a stable schema', 
   assert.equal(parseComposeFile(JSON.stringify({ ...parsedObject, name: undefined })).name, DEFAULT_COMPOSITION_NAME)
 })
 
+test('round-trips optional expression source and rejects invalid expression fields', () => {
+  const state = createSampleState()
+  const file = createComposeFile('Expr Combo', state.document, {
+    expression: 'overlay(example:check, example:arrow-right)',
+  })
+  const text = serializeComposeFile(file, { pretty: true })
+  const parsedObject = JSON.parse(text) as Record<string, unknown>
+  assert.equal(parsedObject.expression, 'overlay(example:check, example:arrow-right)')
+  assert.deepEqual(Object.keys(parsedObject), [
+    'format',
+    'version',
+    'name',
+    'composition',
+    'expression',
+  ])
+  assert.deepEqual(parseComposeFile(text), file)
+  assert.equal(createComposeFile('x', state.document, { expression: '   ' }).expression, undefined)
+  assert.throws(
+    () => parseComposeFile({ ...parsedObject, expression: 42 }),
+    (error: unknown) => error instanceof ComposeFileError && error.code === 'invalid-file',
+  )
+  assert.throws(
+    () => parseComposeFile({ ...parsedObject, expression: '   ' }),
+    (error: unknown) => error instanceof ComposeFileError && error.code === 'invalid-file',
+  )
+})
+
 test('reports typed errors for invalid composition files', () => {
   assert.throws(
     () => parseComposeFile('not json'),
