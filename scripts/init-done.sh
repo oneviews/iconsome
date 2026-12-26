@@ -108,7 +108,7 @@ server {
     gzip_vary on;
     gzip_proxied any;
     gzip_comp_level 6;
-    gzip_min_length 256;
+    gzip_min_length 128;
     gzip_static on;
     gzip_types text/plain text/css application/javascript application/json image/svg+xml application/xml;
 
@@ -149,7 +149,7 @@ server {
     gzip_vary on;
     gzip_proxied any;
     gzip_comp_level 6;
-    gzip_min_length 256;
+    gzip_min_length 128;
     gzip_static on;
     gzip_types text/plain text/css application/javascript application/json image/svg+xml application/xml;
 
