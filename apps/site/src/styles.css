@@ -592,8 +592,8 @@ code {
 }
 
 .dialog-preview svg {
-  width: 120px;
-  height: 120px;
+  width: var(--preview-size, 48px);
+  height: var(--preview-size, 48px);
 }
 
 .dialog-info {
@@ -763,4 +763,44 @@ code {
   .theme-toggle {
     margin-left: auto;
   }
+}
+
+.dialog-preview-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.preview-size-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.preview-size-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.preview-size-button {
+  padding: 3px 7px;
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.preview-size-button:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.preview-size-button[aria-pressed='true'] {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
