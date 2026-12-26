@@ -1,0 +1,126 @@
+{
+  "prefix": "interface",
+  "version": "0.1.0",
+  "glyphs": {
+    "heart": {
+      "senses": [
+        {
+          "id": "emotion.love",
+          "labels": {
+            "zh": "爱",
+            "en": "love"
+          },
+          "description": "表达情感、喜爱或关怀",
+          "roles": ["symbol", "semantic"],
+          "tags": ["emotion", "favorite"],
+          "related": ["ui.favorite"]
+        },
+        {
+          "id": "body.heart",
+          "labels": {
+            "zh": "心脏",
+            "en": "heart"
+          },
+          "roles": ["object"],
+          "tags": ["health", "body"]
+        },
+        {
+          "id": "ui.favorite",
+          "labels": {
+            "zh": "收藏",
+            "en": "favorite"
+          },
+          "roles": ["action", "symbol"],
+          "tags": ["ui"]
+        }
+      ],
+      "roles": ["semantic", "symbol"],
+      "anchors": ["center", "top-right"],
+      "related": ["interface:star"]
+    },
+    "home": {
+      "senses": [
+        {
+          "id": "place.home",
+          "labels": {
+            "zh": "首页",
+            "en": "home"
+          },
+          "roles": ["semantic", "object"],
+          "tags": ["place", "navigation"]
+        }
+      ],
+      "roles": ["semantic"],
+      "anchors": ["center", "bottom-right"]
+    },
+    "search": {
+      "senses": [
+        {
+          "id": "action.search",
+          "labels": {
+            "zh": "搜索",
+            "en": "search"
+          },
+          "roles": ["action", "semantic"],
+          "tags": ["ui", "find"]
+        }
+      ],
+      "roles": ["action"],
+      "anchors": ["center", "top-right"]
+    },
+    "settings": {
+      "senses": [
+        {
+          "id": "action.configure",
+          "labels": {
+            "zh": "设置",
+            "en": "settings"
+          },
+          "roles": ["action"],
+          "tags": ["ui", "config"]
+        }
+      ],
+      "anchors": ["center"]
+    },
+    "star": {
+      "senses": [
+        {
+          "id": "ui.favorite",
+          "labels": {
+            "zh": "收藏",
+            "en": "favorite"
+          },
+          "roles": ["action", "symbol"],
+          "tags": ["ui"]
+        },
+        {
+          "id": "shape.star",
+          "labels": {
+            "zh": "星",
+            "en": "star"
+          },
+          "roles": ["symbol", "object"],
+          "tags": ["shape"]
+        }
+      ],
+      "roles": ["symbol"],
+      "anchors": ["center", "top-right"]
+    },
+    "user": {
+      "senses": [
+        {
+          "id": "person.user",
+          "labels": {
+            "zh": "用户",
+            "en": "user"
+          },
+          "roles": ["semantic", "object"],
+          "tags": ["person", "profile"]
+        }
+      ],
+      "roles": ["semantic"],
+      "anchors": ["center"],
+      "related": ["interface:home"]
+    }
+  }
+}

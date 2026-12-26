@@ -1,0 +1,46 @@
+{
+  "prefix": "example",
+  "version": "0.1.0",
+  "glyphs": {
+    "check": {
+      "senses": [
+        {
+          "id": "action.confirm",
+          "labels": {
+            "zh": "确认",
+            "en": "confirm"
+          },
+          "roles": ["action", "marker"],
+          "tags": ["status", "check"]
+        },
+        {
+          "id": "status.done",
+          "labels": {
+            "zh": "完成",
+            "en": "done"
+          },
+          "roles": ["symbol"],
+          "tags": ["status"]
+        }
+      ],
+      "roles": ["marker", "semantic"],
+      "anchors": ["center", "top-right", "bottom-right"],
+      "related": ["interface:home"]
+    },
+    "arrow-right": {
+      "senses": [
+        {
+          "id": "direction.right",
+          "labels": {
+            "zh": "向右",
+            "en": "right"
+          },
+          "roles": ["marker", "semantic"],
+          "tags": ["direction"]
+        }
+      ],
+      "roles": ["marker"],
+      "anchors": ["center", "right"]
+    }
+  }
+}

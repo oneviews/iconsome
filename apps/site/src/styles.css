@@ -670,6 +670,52 @@ code {
   gap: 8px;
 }
 
+.dialog-semantics {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: 12px;
+  background: var(--inset-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.semantic-row,
+.semantic-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+
+.semantic-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.semantic-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.semantic-chip {
+  padding: 2px 8px;
+  color: var(--text);
+  background: var(--chip-bg);
+  border-radius: 999px;
+}
+
+.semantic-meta {
+  color: var(--muted);
+}
+
+.semantic-meta .semantic-label {
+  margin-right: 4px;
+}
+
 .dialog-code {
   max-height: 180px;
   padding: 10px 12px;

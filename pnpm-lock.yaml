@@ -29,6 +29,9 @@ importers:
       '@iconsome/iconify':
         specifier: workspace:*
         version: link:../../packages/iconify
+      '@iconsome/lexicon':
+        specifier: workspace:*
+        version: link:../../packages/lexicon
       '@iconsome/svg':
         specifier: workspace:*
         version: link:../../packages/svg
@@ -61,6 +64,9 @@ importers:
       '@iconsome/iconify':
         specifier: workspace:*
         version: link:../../packages/iconify
+      '@iconsome/lexicon':
+        specifier: workspace:*
+        version: link:../../packages/lexicon
       '@iconsome/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -74,6 +80,8 @@ importers:
       '@iconsome/svg':
         specifier: workspace:*
         version: link:../svg
+
+  packages/lexicon: {}
 
   packages/svg: {}
 

@@ -1,4 +1,6 @@
 import type { IconifyJSON } from '@iconsome/iconify/schema'
+import type { GlyphSemantics, NamespaceLexicon } from '@iconsome/lexicon'
+import { findGlyphSemantics } from '@iconsome/lexicon'
 import { NamespaceRegistry, WeaveReferenceError } from '@iconsome/weave'
 
 export interface NamespaceSummary {
@@ -21,15 +23,19 @@ export interface IconEntry {
   width: number
   height: number
   svg: string
+  /** Optional semantic lexicon data resolved via the canonical glyph name. */
+  semantics?: GlyphSemantics
 }
 
 /** Browser-friendly view over Iconify namespaces: namespace listing, icon search and previews. */
 export class NamespaceCatalog {
   readonly registry: NamespaceRegistry
   private readonly namespaces = new Map<string, IconifyJSON>()
+  private readonly lexicons: readonly NamespaceLexicon[]
   private readonly cache = new Map<string, IconEntry>()
 
-  constructor(namespaces: IconifyJSON[]) {
+  constructor(namespaces: IconifyJSON[], lexicons: readonly NamespaceLexicon[] = []) {
+    this.lexicons = lexicons
     this.registry = new NamespaceRegistry()
     for (const namespace of namespaces) {
       this.registry.register(namespace)
@@ -88,14 +94,19 @@ export class NamespaceCatalog {
       const canonicalName = Object.hasOwn(icons, name)
         ? name
         : aliases[name]?.parent ?? name
-      const haystack = `${name} ${canonicalName}`.toLowerCase()
+      const entry = this.getIcon(`${prefix}:${name}`)
+      const haystack = `${name} ${canonicalName} ${entry?.semantics?.searchText ?? ''}`.toLowerCase()
       if (!tokens.every(token => haystack.includes(token)))
         continue
-      const entry = this.getIcon(`${prefix}:${name}`)
       if (entry)
         entries.push(entry)
     }
     return entries
+  }
+
+  /** Returns aggregated semantic info (senses, roles, anchors) for a glyph or alias. */
+  getSemantics(reference: string): GlyphSemantics | undefined {
+    return this.getIcon(reference)?.semantics
   }
 
   getIcon(reference: string): IconEntry | undefined {
@@ -104,6 +115,8 @@ export class NamespaceCatalog {
       return cached
     try {
       const resolved = this.registry.resolve(reference)
+      const semantics = findGlyphSemantics(this.lexicons, resolved.prefix, resolved.canonicalName)
+        ?? findGlyphSemantics(this.lexicons, resolved.prefix, resolved.name)
       const entry: IconEntry = {
         reference: resolved.reference,
         prefix: resolved.prefix,
@@ -113,6 +126,9 @@ export class NamespaceCatalog {
         width: resolved.width,
         height: resolved.height,
         svg: resolved.svg,
+        ...(semantics
+          ? { semantics }
+          : {}),
       }
       this.cache.set(reference, entry)
       return entry

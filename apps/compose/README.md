@@ -2,12 +2,12 @@
 
 功能 ③ **基于命名空间的组合编辑器**：引用命名空间里 ≥2 个图标进行矢量组合、保存与导出。
 
-- 依赖：`@iconsome/svg`、`@iconsome/iconify`、`@iconsome/weave`、`@iconsome/ui`
+- 依赖：`@iconsome/svg`、`@iconsome/iconify`、`@iconsome/weave`、`@iconsome/lexicon`、`@iconsome/ui`
 - 实现任务：见 milestone **M3** 中 `area: compose` 的 issue
 
 ## 当前能力（画布组装）
 
-- 命名空间浏览器：列出 `sets/` 下的命名空间，可切换命名空间并按名称搜索图标（同时匹配图标名、别名与规范名），展示图标预览与别名标记。
+- 命名空间浏览器：列出 `sets/` 下的命名空间，可切换命名空间并按名称或语义搜索图标（匹配图标名、别名、规范名以及可选 `lexicon.json` 提供的多语言标签/角色/锚点/语义 tags），展示图标预览与别名标记。
 - 添加图标：点击图标加入画布中心（多次添加自动错开），或从列表拖拽到画布指定位置；支持同时使用多个命名空间的图标。
 - 画布：由 `@iconsome/weave` 的 `synthesizeComposition` 实时合成为 SVG 渲染；点击选中图层并显示选中框，拖动图层移动位置（拖动过程中预览、松手后一次提交为一步撤销）。
 - 画布视图：画布标题栏提供缩小 / 放大 / 适应 / 缩放百分比与网格吸附开关；`Cmd/Ctrl + 滚轮` 以指针位置为锚点缩放（50%–800%），放大后在空白处或按住中键拖动可平移画布（视图平移不改变组合文档，不进入撤销栈）。
@@ -22,7 +22,7 @@
 - 画布尺寸：工具栏可修改画布宽高（同时更新 viewBox）。
 - 撤销/重做：所有编辑通过 `CompositionEditor` 进入统一历史；支持 `Ctrl/Cmd+Z` 撤销、`Ctrl/Cmd+Shift+Z` / `Ctrl+Y` 重做；`Delete` / `Backspace` 删除选中图层，`Esc` 取消选中。
 - 键盘操作：方向键微移选中图层 1 单位，`Shift + 方向键` 移动 10 单位；`Ctrl/Cmd+D` 复制选中图层；`Ctrl/Cmd+G` 分组、`Ctrl/Cmd+Shift+G` 取消分组；`Ctrl/Cmd++` / `Ctrl/Cmd+-` 放大/缩小，`Ctrl/Cmd+0` 适应画布（输入框聚焦时不触发这些快捷键）。
-- 命名空间数据：开发服务器通过 Vite 虚拟模块 `virtual:iconsome-sets` 读取 `sets/<prefix>/iconify.json`，新增命名空间后自动出现在浏览器中。
+- 命名空间数据：开发服务器通过 Vite 虚拟模块 `virtual:iconsome-sets` 读取 `sets/<prefix>/iconify.json`，并通过 `virtual:iconsome-lexicon` 读取可选 `sets/<prefix>/lexicon.json`；`NamespaceCatalog.getSemantics(reference)` 可读取聚合后的 senses/roles/anchors（别名解析到规范字形），供后续表达式与锚点组合使用。
 - 门户导航与主题：顶栏提供「预览站点 / 单图标编辑器 / 组合编辑器」应用切换，主题按钮在跟随系统/浅色/深色间循环并与站点、draw 共享 `iconsome-site-theme` 偏好。
 - 跨应用深链：支持 `?namespace=<prefix>` 初始化命名空间浏览器，`?add=<prefix>:<name>` 自动添加并选中图标（同时切到该图标所属命名空间）；缺失引用时显示提示并保持空白画布。
 

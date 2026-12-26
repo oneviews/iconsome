@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@iconsome/iconify": "workspace:*",
+    "@iconsome/lexicon": "workspace:*",
     "@iconsome/svg": "workspace:*",
     "@iconsome/ui": "workspace:*",
     "@iconsome/weave": "workspace:*"

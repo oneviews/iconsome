@@ -12,7 +12,8 @@
   },
   "references": [
     { "path": "../../packages/iconify" },
-    { "path": "../../packages/ui" }
+    { "path": "../../packages/ui" },
+    { "path": "../../packages/lexicon" }
   ],
   "include": ["src", "test"]
 }
