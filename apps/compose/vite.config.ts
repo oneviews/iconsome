@@ -40,6 +40,7 @@ function setsPlugin(): { name: string, resolveId: (id: string) => string | undef
 }
 
 export default defineConfig({
+  base: './',
   plugins: [
     setsPlugin(),
   ],
