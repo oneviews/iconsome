@@ -2,17 +2,19 @@
 
 M4 **命名空间静态预览与文档站点**：将 `sets/` 中各命名空间的预览数据展示为可静态托管的站点。
 
-- 依赖：`@iconsome/iconify`（构建期读取命名空间并生成 `preview.json` 数据）
+- 依赖：`@iconsome/iconify`（构建期读取命名空间并生成 `preview.json` 数据）、`@iconsome/ui`（应用切换导航与共享主题）
 - 实现任务：见 milestone **M4** 中 `area: docs` 的 issue
 
 ## 当前能力
 
+- **统一门户**：顶栏与首页提供「单图标编辑器 `/draw/`」「组合编辑器 `/compose/`」入口，三应用共享应用切换导航与 `iconsome-site-theme` 主题偏好。
 - **首页**（`#/`）：站点统计、命名空间卡片（prefix / 版本 / 图标与别名数量 / 默认尺寸 / 作者与许可 / 标签 + 前 6 个图标预览）；无搜索/筛选时展示命名空间卡片，输入搜索或选择分类/标签筛选后展示过滤后的图标集合与结果统计。
 - **搜索与筛选**：全局与页内搜索覆盖 `prefix:name`、图标名、别名、规范名以及命名空间名称/分类/标签/作者；支持 `-词` 排除与 `"短语"` 精确片段；首页可按分类、标签筛选并一键清除，命名空间页可按集合类型（全部 / 图标 / 别名）筛选。
 - **全部图标集合页**（`#/icons`）：独立的全站图标集合浏览页，支持全局搜索、分类/标签筛选、全部/图标/别名类型筛选与实时数量统计；顶栏「全部图标」导航直达。
 - **命名空间页**（`#/<prefix>`）：命名空间元信息与标签、页内图标搜索、图标网格（含别名、隐藏标记），支持直接通过 URL hash 访问；打开/关闭图标详情弹窗时保留同一视图的搜索与筛选状态。
 - **主题**：顶栏主题按钮在「跟随系统 / 浅色 / 深色」之间循环，`data-theme` 与 `color-scheme` 驱动全套 CSS 变量（含弹窗、卡片、筛选、标签与提示），偏好写入 `localStorage`（`iconsome-site-theme`），系统模式会随 `prefers-color-scheme` 变化实时切换。
 - **图标深链**：`#/<prefix>/<icon-name>` 直接打开对应图标详情弹窗（命名空间页作为背景）；关闭弹窗（按钮/遮罩/`Esc`）同步回到 `#/<prefix>`；非法或不存在的图标段回退到命名空间视图。
+- **跨应用深链**：图标详情弹窗提供「在 Draw 中编辑」(`draw/?icon=prefix:name`) 与「在 Compose 中使用」(`compose/?namespace=prefix&add=prefix:name`)；命名空间页提供「在 Compose 中打开」(`compose/?namespace=prefix`)，链接按站点地址与 hash 路由安全解析。
 - **图标详情弹窗**：SVG 预览支持预览尺寸切换（16 / 24 / 32 / 48 / 64 px，写入 `localStorage` 的 `iconsome-site-preview-size`，背景随明暗主题变量适配）、`prefix:name` 引用、尺寸 / 隐藏 / 别名说明、SVG 源码预览；可一键复制引用、图标深链、Iconify 用法（`<span class="iconify" data-icon="prefix:name"></span>`）、SVG 资源链接、HTML 片段（含 `data-width` / `data-height` / `aria-hidden`）、JSON 描述（reference/name/body/width/height 及别名/隐藏信息）、SVG 源码或 body，并可下载 SVG 与命名空间 JSON，带复制结果提示。
 - **静态资源直链**：站点构建时为每个图标/别名输出 `icons/<prefix>/<name>.svg` 独立 SVG，为每个命名空间输出 `icons/<prefix>/iconify.json` 完整清单；开发服务器提供相同路径（不存在返回 404），可直接用于 `<img>`、下载或外部引用。
 - **键盘快捷键**：`/` 聚焦当前视图搜索框并全选（在输入控件内不触发）；`Esc` 关闭图标弹窗。

@@ -242,11 +242,22 @@
 
 退出条件：三应用可通过顶栏互相跳转，站点首页可直接进入两个编辑器，主题切换在三应用间共享并持久化，`pnpm smoke` 与三应用构建全绿。
 
+## M21 跨应用动作闭环（Epic #163）· ✅ 已完成
+
+目标：打通站点图标/命名空间到 draw、compose 的深链动作闭环。
+
+- `draw` 支持启动参数 `?icon=prefix:name` 与 `?svg=/icons/...`（安全同源 SVG 路径），加载成功提示并载入编辑器，失败显示错误且保留空白文档；新增 `deeplink` 模块与单测（#166）
+- `compose` 支持启动参数 `?add=prefix:name` 与 `?namespace=prefix`，初始化时切换命名空间、添加并选中图标，缺失引用时显示提示；新增 `launch` 模块与单测（#166）
+- 站点详情弹窗新增「在 Draw 中编辑」「在 Compose 中使用」深链，命名空间页新增「在 Compose 中打开」；新增编辑器链接构造/解析测试（#166）
+- 文档、changeset 与发布更新（#167）
+
+退出条件：站点图标详情可一键在 draw 打开对应 SVG、在 compose 预选命名空间并添加图标；深链在子路径部署下正常工作且 `pnpm smoke` 全绿。
+
 ## Todo 队列（按逻辑顺序逐个推进）
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. **M21 跨应用动作闭环**（Epic #163，任务 #166 / #167）— Todo：站点到 draw/compose 深链参数与详情弹窗动作。
+暂无待办。新方向请先创建 Epic issue 并加入 Project #2 `Todo`，再按 [AGENTS.md](../AGENTS.md) 的任务编排原则推进。
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 

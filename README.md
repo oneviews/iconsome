@@ -45,10 +45,11 @@ site     ──▶ iconify, ui
 
 ## 快速示例
 
-- 在线站点：https://icon.thousandone.io/ （统一门户：首页有 draw / compose 入口卡片，顶栏三应用切换，主题偏好共享；构建同时输出 `icons/<prefix>/<name>.svg` 与 `icons/<prefix>/iconify.json` 资源直链）
+- 在线站点：https://icon.thousandone.io/ （统一门户：首页有 draw / compose 入口卡片，顶栏三应用切换，主题偏好共享；图标详情可跳转 draw/compose 深链；构建同时输出 `icons/<prefix>/<name>.svg` 与 `icons/<prefix>/iconify.json` 资源直链）
 - 线上单图标编辑器：https://icon.thousandone.io/draw/
 - 线上组合编辑器：https://icon.thousandone.io/compose/
 - 示例资源直链：https://icon.thousandone.io/icons/example/check.svg 、https://icon.thousandone.io/icons/example/iconify.json
+- 跨应用深链：站点图标详情可「在 Draw 中编辑」(`/draw/?icon=example:check`) 与「在 Compose 中使用」(`/compose/?namespace=example&add=example:check`)；draw 另支持 `?svg=/icons/example/check.svg`，compose 支持 `?namespace=interface`
 - 本地体验：
   ```sh
   pnpm install

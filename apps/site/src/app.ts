@@ -3,6 +3,8 @@ import type { SiteRoute } from './routes.ts'
 import type { SiteData, SiteIcon, SiteIconKind, SiteNamespace } from './site-data.ts'
 import { applySiteThemeToDocument, mountWorkbenchNav } from '@iconsome/ui'
 import {
+  buildComposeEditorPath,
+  buildDrawEditorPath,
   buildIconAssetPath,
   buildIconDownloadName,
   buildNamespaceAssetPath,
@@ -83,6 +85,10 @@ const SHELL_HTML = `
           <code data-role="dialog-reference"></code>
           <button type="button" class="mini-button primary" data-action="copy-reference">复制引用</button>
         </p>
+        <div class="dialog-actions dialog-editor-actions">
+          <a class="mini-button" data-role="edit-draw" href="/draw/">在 Draw 中编辑</a>
+          <a class="mini-button" data-role="use-compose" href="/compose/">在 Compose 中使用</a>
+        </div>
         <p class="dialog-meta" data-role="dialog-meta"></p>
         <p class="dialog-alias" data-role="dialog-alias" hidden></p>
         <div class="dialog-actions">
@@ -122,6 +128,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   const dialogSvg = queryElement<HTMLElement>(root, '[data-role="dialog-svg"]')
   const downloadSvgLink = queryElement<HTMLAnchorElement>(root, '[data-role="download-svg"]')
   const downloadJsonLink = queryElement<HTMLAnchorElement>(root, '[data-role="download-json"]')
+  const editDrawLink = queryElement<HTMLAnchorElement>(root, '[data-role="edit-draw"]')
+  const useComposeLink = queryElement<HTMLAnchorElement>(root, '[data-role="use-compose"]')
   const toast = queryElement<HTMLElement>(root, '[data-role="toast"]')
   const themeToggle = queryElement<HTMLButtonElement>(root, '[data-action="cycle-theme"]')
   const appSwitcher = queryElement<HTMLElement>(root, '[data-role="app-switcher"]')
@@ -501,6 +509,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
           <h1>${escapeHtml(namespace.name)}</h1>
           <code class="prefix-chip">${escapeHtml(namespace.prefix)}</code>
           <span class="version-chip">${escapeHtml(namespace.version ?? '未声明版本')}</span>
+          <a class="mini-button namespace-compose-link" href="${resolveSiteAssetUrl(window.location.href, buildComposeEditorPath({ namespace: namespace.prefix }))}">在 Compose 中打开</a>
         </div>
         <dl class="namespace-meta">
           ${meta.map(item => `<div><dt>${escapeHtml(item.label)}</dt><dd>${escapeHtml(item.value)}</dd></div>`).join('')}
@@ -662,6 +671,11 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     const namespaceUrl = resolveSiteAssetUrl(window.location.href, buildNamespaceAssetPath(icon.namespace))
     downloadJsonLink.href = namespaceUrl
     downloadJsonLink.download = buildNamespaceDownloadName(icon.namespace)
+    editDrawLink.href = resolveSiteAssetUrl(window.location.href, buildDrawEditorPath(icon.reference))
+    useComposeLink.href = resolveSiteAssetUrl(
+      window.location.href,
+      buildComposeEditorPath({ namespace: icon.namespace, reference: icon.reference }),
+    )
     if (typeof dialog.showModal === 'function') {
       if (!dialog.open) {
         dialog.showModal()

@@ -18,6 +18,26 @@ export function buildNamespaceDownloadName(prefix: string): string {
   return `${prefix}.iconify.json`
 }
 
+/** Relative URL path to the draw editor, optionally opening an icon reference. */
+export function buildDrawEditorPath(reference?: string): string {
+  return reference
+    ? `draw/?icon=${encodeURIComponent(reference)}`
+    : 'draw/'
+}
+
+/** Relative URL path to the compose editor, optionally pre-selecting a namespace or adding an icon. */
+export function buildComposeEditorPath(options: { namespace?: string, reference?: string } = {}): string {
+  const params = new URLSearchParams()
+  if (options.namespace)
+    params.set('namespace', options.namespace)
+  if (options.reference)
+    params.set('add', options.reference)
+  const query = params.toString()
+  return query
+    ? `compose/?${query}`
+    : 'compose/'
+}
+
 /** Resolves a relative asset path against the current site location (hash-safe). */
 export function resolveSiteAssetUrl(baseHref: string, path: string): string {
   return new URL(path, baseHref).toString()

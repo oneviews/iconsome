@@ -53,6 +53,7 @@ import {
   rotateHandleTransform,
   scaleHandleTransform,
 } from './handles.ts'
+import { parseComposeLaunch } from './launch.ts'
 import { ComposeState } from './state.ts'
 import {
   clampComposeView,
@@ -1729,9 +1730,26 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   resizeObserver.observe(canvasHost)
 
   state.subscribe(renderStatePanels)
+  const launch = parseComposeLaunch(window.location.search)
+  const namespaces = catalog.listNamespaces()
   renderNamespaceOptions()
+  if (launch.namespace && namespaces.some(namespace => namespace.prefix === launch.namespace))
+    namespaceSelect.value = launch.namespace
   renderIconGrid()
   renderStatePanels()
+  if (launch.reference) {
+    const entry = catalog.getIcon(launch.reference)
+    if (!entry) {
+      showBanner(`无法从链接添加图标：未找到 ${launch.reference}`)
+    }
+    else {
+      if (namespaces.some(namespace => namespace.prefix === entry.prefix)) {
+        namespaceSelect.value = entry.prefix
+        renderIconGrid()
+      }
+      addIconAtCenter(launch.reference)
+    }
+  }
   applyTheme()
 
   return { state }

@@ -29,7 +29,7 @@ iconsome/
 
 1. [README.md](README.md) — 项目概览、仓库结构、开发命令
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 能力边界、包职责、依赖方向
-3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M20）
+3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M21）
 4. [CONTRIBUTING.md](CONTRIBUTING.md) — 分支、提交、PR、CI 与合并规范
 5. [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md) 与 [sets/README.md](sets/README.md) — 图标 / 命名空间规范
 6. 涉及包的 README：`packages/*/README.md`、`apps/*/README.md`
@@ -53,9 +53,9 @@ pnpm iconify remove <prefix> <name> [--force]
 pnpm iconify meta <prefix>   # 更新 info 元数据（--name/--author/--license/--version/--tag/--palette 等）
 pnpm iconify list [prefix] [--json]
 
-pnpm --filter @iconsome/draw dev      # 支持绘制矩形/椭圆/线段、元素移动/复制/删除/层级、节点编辑、变换/对齐与导出预设
-pnpm --filter @iconsome/compose dev    # 画布支持多选/对齐/分组/布尔/参考线/缩放旋转手柄、图层显隐锁定/透明度/重命名
-pnpm --filter @iconsome/site dev      # 站点支持 #/icons 集合页、深链、筛选搜索、明暗主题、预览尺寸与 HTML/JSON 复制；/ 聚焦搜索，Esc 关闭弹窗
+pnpm --filter @iconsome/draw dev      # 支持绘制/变换/导出预设与 ?icon=prefix:name / ?svg=/icons/... 深链加载
+pnpm --filter @iconsome/compose dev    # 画布多选/对齐/分组/布尔/手柄，支持 ?add=prefix:name / ?namespace=prefix 深链
+pnpm --filter @iconsome/site dev      # 统一门户/集合页/深链/主题/预览与复制，详情弹窗可跳转 draw/compose 编辑
 pnpm --filter @iconsome/site build    # 同时输出 icons/<prefix>/<name>.svg 与 icons/<prefix>/iconify.json 静态资源
 ```
 
@@ -127,7 +127,7 @@ site     ──▶ iconify, ui
   4. 涉及新建仓库、账号级设置、迁移或其它不可逆操作的方向放最后，并在开工前再次取得用户明确批准（⛔ 人工门）。
 - **开始与收尾**：开始某方向时，将对应 Epic（及第一个任务）设为 `In Progress`；完成后关闭任务、Epic 与里程碑，卡片设为 `Done`，更新 `docs/ROADMAP.md` 与本节队列，再进入下一个 Todo。
 - **优先级字段**：`p1` 为当前有序队列中的待推进项，`p2` 为排在后面或需要用户确认的项；顺序以本节队列与 Todo 条目为准，调整顺序时同步更新 issue 与本文件。
-- **当前 Todo 波次（按序）**：M21 跨应用动作闭环（Epic [#163](https://github.com/oneviews/iconsome/issues/163)，任务 [#166](https://github.com/oneviews/iconsome/issues/166)、[#167](https://github.com/oneviews/iconsome/issues/167)）；M20 已完成
+- **当前 Todo 波次（按序）**：暂无待办（M20 门户导航与 M21 跨应用深链均已完成；新方向先建 Epic 并加入 Project #2 `Todo` 后再按本原则推进）
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）

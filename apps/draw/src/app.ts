@@ -21,6 +21,7 @@ import {
   siteThemeLabel,
 } from '@iconsome/ui'
 import { copyTextToClipboard, openSvgFile, saveSvgFile } from './browser-files.ts'
+import { parseDrawLaunch } from './deeplink.ts'
 import {
   appendElement,
   constrainShapeDrag,
@@ -351,6 +352,28 @@ export class DrawApp {
 
     this.measureStageAndFit()
     this.renderDocument()
+    void this.openLaunchTarget()
+  }
+
+  private async openLaunchTarget(): Promise<void> {
+    const launch = parseDrawLaunch(window.location.search)
+    if (launch.kind === 'none')
+      return
+    try {
+      const response = await fetch(launch.path, {
+        headers: { Accept: 'image/svg+xml' },
+      })
+      if (!response.ok)
+        throw new Error(`HTTP ${response.status}`)
+      const text = await response.text()
+      const next = loadWorkspaceSvg(text, launch.fileName)
+      this.fileHandle = null
+      this.loadDocumentState(next)
+      this.showBanner(`已从链接打开 ${next.fileName}`, 'info')
+    }
+    catch (error) {
+      this.showBanner(`无法从链接加载图标：${errorMessage(error)}`, 'error')
+    }
   }
 
   async handleNew(): Promise<void> {
