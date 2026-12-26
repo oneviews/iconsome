@@ -40,7 +40,7 @@ pnpm install
 pnpm lint
 pnpm typecheck
 pnpm test
-pnpm smoke                   # test + validate:sets + site build 一键关键路径冒烟
+pnpm smoke                   # test + validate:sets + 全部应用 build 一键关键路径冒烟
 pnpm validate:sets
 pnpm build:sets
 pnpm sync:sets
@@ -184,7 +184,8 @@ gh label create "priority: p2" --description "低优先级" --color ededed
 - 远程控制台：该 Droplet 的 `sshd` 仅允许 publickey（`ssh root` 密码登录不可用），DigitalOcean Web Console（SSH 模式）会失败；需要 out-of-band root 访问时使用 DigitalOcean Droplet 的 **Settings → Recovery console → Launch Console**（VNC）。root 密码仅在密码管理器 / 用户处保存，禁止写入仓库或文档。
 - **只允许通过 [.github/workflows/deploy.yml](.github/workflows/deploy.yml) 部署**：触发为 `workflow_dispatch` 与 `push tags: ['v*']`（PR 不触发）。**禁止在本机手工修改服务器文件 / nginx 配置**；主机初始化仅在人工门批准后执行 `scripts/init-done.sh`。
 - 部署密钥只存放在 GitHub Secrets：`DEPLOY_SSH_KEY`（私钥）、`DEPLOY_HOST`（`143.198.142.18`）、`DEPLOY_USER`（`one`）；仅部署 job 的部署步骤注入，日志不打印私钥。禁止把任何 secret 值写入仓库、PR、Issue 或日志。
-- 部署流程：Checkout → `pnpm install --frozen-lockfile` → `pnpm build`（当前为构建 `apps/site/dist`）→ rsync 到 `/srv/iconsome/releases/<GITHUB_SHA>/` → `ln -sfn` 原子切换 `/srv/iconsome/current` → `sudo -n nginx -t && sudo -n systemctl reload nginx` → `curl` 校验 `https://icon.thousandone.io/` 返回 200、页面包含 `<div id="app">` 且 `/healthz` 返回 `ok`。
+- 部署流程：Checkout → `pnpm install --frozen-lockfile` → `pnpm build`（构建 `apps/site/dist`、`apps/draw/dist`、`apps/compose/dist`）→ 发布到 `/srv/iconsome/releases/<GITHUB_SHA>/`（site 到根目录，draw 到 `draw/`，compose 到 `compose/`）→ `ln -sfn` 原子切换 `/srv/iconsome/current` → `sudo -n nginx -t && sudo -n systemctl reload nginx` → `curl` 校验站点首页、`/healthz`、资源直链 `/icons/example/check.svg` / `/icons/example/iconify.json`，以及 `/draw/`、`/compose/` 的 HTML 与相对 JS 资源。
+- 线上地址：站点 https://icon.thousandone.io/ 、单图标编辑器 https://icon.thousandone.io/draw/ 、组合编辑器 https://icon.thousandone.io/compose/ （draw/compose 使用 `base: './'` 相对资源路径以支持子路径部署）。
 - 回滚方式（保留历史 `releases/`，无需重建）：
   ```sh
   ssh done 'ls -1t /srv/iconsome/releases'
