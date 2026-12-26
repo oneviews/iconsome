@@ -3,6 +3,26 @@ export type { ExpressionCallNode, ExpressionErrorCode, ExpressionNode, Expressio
 export { evaluateExpressionCached, ExpressionCache, expressionCacheKey, namespaceVersionSignature, stableHash } from './cache.ts'
 export type { ExpressionCacheStats } from './cache.ts'
 export {
+  collectExpressionReferences,
+  DEFAULT_DERIVED_PREFIX,
+  DERIVED_MANIFEST_FORMAT,
+  DERIVED_MANIFEST_VERSION,
+  DerivedGlyphError,
+  DerivedRegistry,
+  validateDerivedManifest,
+} from './derived.ts'
+export type {
+  DerivedDependency,
+  DerivedDerivedDrift,
+  DerivedDriftOptions,
+  DerivedDriftReport,
+  DerivedGlyphErrorCode,
+  DerivedGlyphRecord,
+  DerivedIconifyOptions,
+  DerivedManifest,
+  RegisterDerivedOptions,
+} from './derived.ts'
+export {
   DEFAULT_EXPRESSION_LIMITS,
   diffExpressionReferences,
   evaluateExpression,

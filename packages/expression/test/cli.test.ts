@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
@@ -54,4 +57,94 @@ test('cli evaluates expressions to SVG and JSON', () => {
   const usage = runCli(['eval'])
   assert.equal(usage.status, 2)
   assert.match(usage.stderr, /缺少表达式/)
+})
+
+test('cli derives glyphs, supports closure, checks drift and overwrites', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'iconsome-derive-cli-'))
+  try {
+    const manifestPath = join(dir, 'derived.json')
+    const first = runCli([
+      'derive',
+      'heart-check',
+      'row(example:check, interface:heart, gap=2)',
+      '--sets',
+      SETS_ROOT,
+      '--manifest',
+      manifestPath,
+      '--json',
+    ])
+    assert.equal(first.status, 0, first.stderr)
+    const firstJson = JSON.parse(first.stdout) as { reference: string, width: number, height: number, version: string }
+    assert.equal(firstJson.reference, 'derived:heart-check')
+    assert.equal(firstJson.width, 50)
+    assert.equal(firstJson.height, 24)
+    assert.ok(firstJson.version)
+    assert.equal(existsSync(manifestPath), true)
+
+    const second = runCli([
+      'derive',
+      'marked-arrow',
+      'row(derived:heart-check, example:arrow-right, gap=2)',
+      '--sets',
+      SETS_ROOT,
+      '--manifest',
+      manifestPath,
+    ])
+    assert.equal(second.status, 0, second.stderr)
+    assert.match(second.stdout, /\[DERIVED\] derived:marked-arrow/)
+
+    const check = runCli([
+      'derive',
+      '--check',
+      '--sets',
+      SETS_ROOT,
+      '--manifest',
+      manifestPath,
+    ])
+    assert.equal(check.status, 0, check.stderr)
+    assert.match(check.stdout, /派生字清单校验通过：2 个派生字/)
+
+    const duplicate = runCli([
+      'derive',
+      'heart-check',
+      'example:check',
+      '--sets',
+      SETS_ROOT,
+      '--manifest',
+      manifestPath,
+    ])
+    assert.equal(duplicate.status, 1)
+    assert.match(duplicate.stderr, /已存在/)
+
+    const overwrite = runCli([
+      'derive',
+      'heart-check',
+      'interface:heart',
+      '--sets',
+      SETS_ROOT,
+      '--manifest',
+      manifestPath,
+      '--overwrite',
+    ])
+    assert.equal(overwrite.status, 0, overwrite.stderr)
+
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+      glyphs: Record<string, { references: Array<{ namespaceVersion: string | null }> }>
+    }
+    manifest.glyphs['heart-check']!.references[0]!.namespaceVersion = '0.0.0'
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2))
+    const stale = runCli([
+      'derive',
+      '--check',
+      '--sets',
+      SETS_ROOT,
+      '--manifest',
+      manifestPath,
+    ])
+    assert.equal(stale.status, 1)
+    assert.match(stale.stderr, /\[STALE\] derived:heart-check/)
+  }
+  finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

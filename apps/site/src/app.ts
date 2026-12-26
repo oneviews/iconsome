@@ -1,7 +1,7 @@
 import type { PreviewNamespace } from '@iconsome/iconify'
 import type { GlyphSemantics, NamespaceLexicon } from '@iconsome/lexicon'
 import type { SiteRoute } from './routes.ts'
-import type { SiteData, SiteIcon, SiteIconKind, SiteNamespace } from './site-data.ts'
+import type { SiteData, SiteDerivedGlyph, SiteIcon, SiteIconKind, SiteNamespace } from './site-data.ts'
 import { applySiteThemeToDocument, mountWorkbenchNav } from '@iconsome/ui'
 import {
   buildComposeEditorPath,
@@ -40,6 +40,7 @@ import {
 export interface SiteAppOptions {
   namespaces: PreviewNamespace[]
   lexicons?: readonly NamespaceLexicon[]
+  derived?: Readonly<Record<string, SiteDerivedGlyph>>
 }
 
 export interface SiteAppHandle {
@@ -57,6 +58,7 @@ const SHELL_HTML = `
     <nav class="site-nav" aria-label="主导航">
       <a href="#/" data-role="nav-home">命名空间</a>
       <a href="#/icons" data-role="nav-collection">全部图标</a>
+      <a href="compose/" data-role="nav-compose">造字工作台</a>
     </nav>
     <span class="site-tagline">Iconify 命名空间预览</span>
     <span class="app-switcher-slot" data-role="app-switcher"></span>
@@ -86,6 +88,7 @@ const SHELL_HTML = `
         <p class="dialog-reference">
           <code data-role="dialog-reference"></code>
           <button type="button" class="mini-button primary" data-action="copy-reference">复制引用</button>
+          <button type="button" class="mini-button" data-action="copy-expression">复制表达式</button>
         </p>
         <div class="dialog-actions dialog-editor-actions">
           <a class="mini-button" data-role="edit-draw" href="/draw/">在 Draw 中编辑</a>
@@ -94,8 +97,10 @@ const SHELL_HTML = `
         <p class="dialog-meta" data-role="dialog-meta"></p>
         <p class="dialog-alias" data-role="dialog-alias" hidden></p>
         <div class="dialog-semantics" data-role="dialog-semantics" hidden></div>
+        <pre class="dialog-code dialog-expression" data-role="dialog-expression" hidden></pre>
         <div class="dialog-actions">
           <button type="button" class="mini-button" data-action="copy-link">复制链接</button>
+          <button type="button" class="mini-button" data-action="copy-expression-link">复制表达式链接</button>
           <button type="button" class="mini-button" data-action="copy-iconify">复制 Iconify 用法</button>
           <button type="button" class="mini-button" data-action="copy-svg-link">复制 SVG 链接</button>
           <button type="button" class="mini-button" data-action="copy-html">复制 HTML</button>
@@ -116,7 +121,7 @@ const SHELL_HTML = `
 export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAppHandle {
   root.innerHTML = SHELL_HTML
 
-  const data = buildSiteData(options.namespaces, options.lexicons ?? [])
+  const data = buildSiteData(options.namespaces, options.lexicons ?? [], options.derived ?? {})
   const view = queryElement<HTMLElement>(root, '[data-role="view"]')
   const navHome = queryElement<HTMLAnchorElement>(root, '[data-role="nav-home"]')
   const navCollection = queryElement<HTMLAnchorElement>(root, '[data-role="nav-collection"]')
@@ -129,6 +134,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   const dialogMeta = queryElement<HTMLElement>(root, '[data-role="dialog-meta"]')
   const dialogAlias = queryElement<HTMLElement>(root, '[data-role="dialog-alias"]')
   const dialogSemantics = queryElement<HTMLElement>(root, '[data-role="dialog-semantics"]')
+  const dialogExpression = queryElement<HTMLElement>(root, '[data-role="dialog-expression"]')
   const dialogSvg = queryElement<HTMLElement>(root, '[data-role="dialog-svg"]')
   const downloadSvgLink = queryElement<HTMLAnchorElement>(root, '[data-role="download-svg"]')
   const downloadJsonLink = queryElement<HTMLAnchorElement>(root, '[data-role="download-json"]')
@@ -301,13 +307,13 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
 
   function renderEditorEntries(): string {
     return `<div class="editor-entry-grid" aria-label="编辑器入口">
-      <a class="editor-entry" href="/draw/">
+      <a class="editor-entry" href="draw/">
         <strong>单图标编辑器</strong>
         <span>绘制、调整并导出单个 SVG 图标</span>
       </a>
-      <a class="editor-entry" href="/compose/">
-        <strong>组合编辑器</strong>
-        <span>把命名空间图标组合成新图形</span>
+      <a class="editor-entry" href="compose/">
+        <strong>造字工作台</strong>
+        <span>用表达式组合图标、保存派生字并回到站点预览</span>
       </a>
     </div>`
   }
@@ -683,6 +689,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     dialogSemantics.hidden = false
   }
 
+  function iconExpression(icon: SiteIcon): string {
+    return icon.derived?.expression ?? icon.expression ?? icon.reference
+  }
+
   function openIconDialog(icon: SiteIcon): void {
     currentIcon = icon
     applyPreviewSize()
@@ -702,17 +712,39 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       dialogAlias.hidden = true
     }
     renderDialogSemantics(icon.semantics)
+    const expression = iconExpression(icon)
+    if (icon.derived) {
+      dialogExpression.textContent = icon.derived.stale
+        ? `${expression}\n\n[引用已更新：请重新生成派生字]`
+        : expression
+      dialogExpression.hidden = false
+    }
+    else {
+      dialogExpression.textContent = ''
+      dialogExpression.hidden = true
+    }
     dialogSvg.textContent = icon.svg
-    const svgUrl = resolveSiteAssetUrl(window.location.href, buildIconAssetPath(icon.namespace, icon.name))
-    downloadSvgLink.href = svgUrl
+    const localDerived = icon.derived?.local === true
+    if (localDerived) {
+      downloadSvgLink.href = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(icon.svg)}`
+      downloadJsonLink.hidden = true
+    }
+    else {
+      const svgUrl = resolveSiteAssetUrl(window.location.href, buildIconAssetPath(icon.namespace, icon.name))
+      downloadSvgLink.href = svgUrl
+      const namespaceUrl = resolveSiteAssetUrl(window.location.href, buildNamespaceAssetPath(icon.namespace))
+      downloadJsonLink.hidden = false
+      downloadJsonLink.href = namespaceUrl
+      downloadJsonLink.download = buildNamespaceDownloadName(icon.namespace)
+    }
     downloadSvgLink.download = buildIconDownloadName(icon.namespace, icon.name)
-    const namespaceUrl = resolveSiteAssetUrl(window.location.href, buildNamespaceAssetPath(icon.namespace))
-    downloadJsonLink.href = namespaceUrl
-    downloadJsonLink.download = buildNamespaceDownloadName(icon.namespace)
+    editDrawLink.hidden = Boolean(icon.derived)
     editDrawLink.href = resolveSiteAssetUrl(window.location.href, buildDrawEditorPath(icon.reference))
     useComposeLink.href = resolveSiteAssetUrl(
       window.location.href,
-      buildComposeEditorPath({ namespace: icon.namespace, reference: icon.reference }),
+      icon.derived
+        ? buildComposeEditorPath({ expression: icon.derived.expression })
+        : buildComposeEditorPath({ namespace: icon.namespace, reference: icon.reference }),
     )
     if (typeof dialog.showModal === 'function') {
       if (!dialog.open) {
@@ -853,6 +885,17 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     }
     if (action === 'copy-link' && currentIcon) {
       void copyText(iconDeepLink(currentIcon), '已复制图标链接')
+      return
+    }
+    if (action === 'copy-expression' && currentIcon) {
+      const expression = iconExpression(currentIcon)
+      void copyText(expression, `已复制表达式 ${expression}`)
+      return
+    }
+    if (action === 'copy-expression-link' && currentIcon) {
+      const expression = iconExpression(currentIcon)
+      const url = resolveSiteAssetUrl(window.location.href, buildComposeEditorPath({ expression }))
+      void copyText(url, '已复制表达式链接')
       return
     }
     if (action === 'copy-iconify' && currentIcon) {

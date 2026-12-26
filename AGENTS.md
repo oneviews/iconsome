@@ -14,13 +14,14 @@ iconsome 是面向 Iconify 生态的图标工作台，三个核心能力 + 静�
 | 静态预览站点 | `apps/site` | 将 `sets/` 命名空间预览数据展示为可静态托管的文档 / 预览站点，并作为三应用统一门户 |
 | 共享界面外壳 | `packages/ui` | 三应用共享的主题偏好（`iconsome-site-theme`）、应用切换导航与共享样式，无业务包依赖 |
 | 语义词典侧车 | `packages/lexicon` | 命名空间多义项/标签/角色/锚点/关系的 schema、校验、查询与侧车加载（`sets/<prefix>/lexicon.json`），不污染 Iconify 标准 JSON |
-| 造字表达式语言 | `packages/expression` | 表达式 AST/parser/serializer/evaluator：n 元布尔、叠加/布局/指事/变换运算、限制与版本快照 |
+| 造字表达式语言 | `packages/expression` | 表达式 AST/parser/serializer/evaluator：n 元布尔、叠加/布局/指事/变换运算、限制与版本快照；派生字注册表/清单/CLI |
 
 ```text
 iconsome/
 ├── apps/{draw,compose,site}/   # 应用（Vite）
 ├── packages/{svg,iconify,weave,lexicon,expression,ui}/ # 共用库
 ├── sets/<prefix>/              # Iconify 命名空间源：iconify.json + icons/*.svg
+├── derived/registry.json       # 派生字清单（表达式 + path-only 快照 + 依赖快照 + 可选语义）
 ├── docs/                       # 架构、路线图、贡献指南
 └── .github/                    # CI、部署 workflow、Issue / PR 模板
 ```
@@ -44,7 +45,7 @@ pnpm install
 pnpm lint
 pnpm typecheck
 pnpm test
-pnpm smoke                   # test + validate:sets + metrics:icons 预算检查 + 全部应用 build
+pnpm smoke                   # test + validate:sets + metrics:icons 预算检查 + check:derived + 全部应用 build
 pnpm validate:sets
 pnpm build:sets
 pnpm sync:sets
@@ -56,6 +57,9 @@ pnpm iconify alias <prefix> <alias-name> <parent> [--rotate/--h-flip/--v-flip/--
 pnpm iconify remove <prefix> <name> [--force]
 pnpm iconify meta <prefix>   # 更新 info 元数据（--name/--author/--license/--version/--tag/--palette 等）
 pnpm iconify list [prefix] [--json]
+pnpm iconify derived <manifest> --out <dir>  # 从派生字清单导出标准 Iconify 命名空间
+pnpm expr derive <name> <expression> [--semantics <file>] [--overwrite]  # 注册派生字到 derived/registry.json
+pnpm check:derived            # 校验派生字清单的依赖快照/派生依赖是否过期
 
 pnpm --filter @iconsome/draw dev      # 支持绘制/变换/导出预设与 ?icon=prefix:name / ?svg=/icons/... 深链加载
 pnpm --filter @iconsome/compose dev    # 画布多选/对齐/分组/布尔/手柄，支持 ?add=prefix:name / ?namespace=prefix 深链
@@ -75,7 +79,7 @@ iconify  ──▶ svg
 weave    ──▶ svg, iconify
 expression ──▶ svg, iconify, weave, lexicon
 compose  ──▶ svg, iconify, weave, lexicon, expression, ui
-site     ──▶ iconify, lexicon, ui
+site     ──▶ iconify, lexicon, expression, ui
 ```
 
 禁止项：
@@ -86,7 +90,7 @@ site     ──▶ iconify, lexicon, ui
 - `packages/weave` 只处理组合领域，不关心文件系统 / UI 状态。
 - `packages/ui` 只放三应用共享的界面外壳（主题偏好、应用切换导航、共享样式），不依赖业务包，也不反向依赖任何 `apps/*`。
 - `packages/lexicon` 是不依赖 UI/业务的语义元数据层；`sets/<prefix>/lexicon.json` 为可选侧车，Iconify 标准 `iconify.json` 不因语义层新增字段。
-- `packages/expression` 只面向 path-only 几何与命名空间/语义层做确定性求值；描边/空心路径的布尔会被明确拒绝，不依赖 UI。
+- `packages/expression` 只面向 path-only 几何与命名空间/语义层做确定性求值；描边/空心路径的布尔会被明确拒绝，不依赖 UI；派生字清单由 expression 的纯注册表/Node 加载器维护，`derived/registry.json` 不污染 `sets/` 与 Iconify 标准 JSON。
 - 不要绕过 CI / 分支保护直接向 `main` 推送；不要提交密钥、token、私钥、`.env`。
 - 不要修改本机其它仓库（例如 `~/macos`）；不要修改 GitHub 账号级安全设置，除非用户明确同意。
 
@@ -140,8 +144,8 @@ site     ──▶ iconify, lexicon, ui
   - M24 造字表达式语言与求值器（[#175](https://github.com/oneviews/iconsome/issues/175)）· ✅ 已完成
   - M25 compose 表达式双向工作台（[#176](https://github.com/oneviews/iconsome/issues/176)）· ✅ 已完成
   - M26 路径最小化与传输优化（[#177](https://github.com/oneviews/iconsome/issues/177)）· ✅ 已完成
-  - 下一步：M27 派生字闭环与站点/CLI 集成（[#178](https://github.com/oneviews/iconsome/issues/178)）
-  - 按上述顺序逐个里程碑推进，同一时刻只推进一个方向。
+  - M27 派生字闭环与站点/CLI 集成（[#178](https://github.com/oneviews/iconsome/issues/178)）· ✅ 已完成
+  - Path-first 与造字组合语言 M22–M27 全部完成；当前 Todo 队列暂无进行中的方向，等待新 issue/Epic 进入 Project #2 `Todo`。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）
@@ -200,7 +204,7 @@ gh label create "priority: p2" --description "低优先级" --color ededed
 - 远程控制台：该 Droplet 的 `sshd` 仅允许 publickey（`ssh root` 密码登录不可用），DigitalOcean Web Console（SSH 模式）会失败；需要 out-of-band root 访问时使用 DigitalOcean Droplet 的 **Settings → Recovery console → Launch Console**（VNC）。root 密码仅在密码管理器 / 用户处保存，禁止写入仓库或文档。
 - **只允许通过 [.github/workflows/deploy.yml](.github/workflows/deploy.yml) 部署**：触发为 `workflow_dispatch` 与 `push tags: ['v*']`（PR 不触发）。**禁止在本机手工修改服务器文件 / nginx 配置**；主机初始化仅在人工门批准后执行 `scripts/init-done.sh`。
 - 部署密钥只存放在 GitHub Secrets：`DEPLOY_SSH_KEY`（私钥）、`DEPLOY_HOST`（`143.198.142.18`）、`DEPLOY_USER`（`one`）；仅部署 job 的部署步骤注入，日志不打印私钥。禁止把任何 secret 值写入仓库、PR、Issue 或日志。
-- 部署流程：Checkout → `pnpm install --frozen-lockfile` → `pnpm build`（构建 `apps/site/dist`、`apps/draw/dist`、`apps/compose/dist`）→ 发布到 `/srv/iconsome/releases/<GITHUB_SHA>/`（site 到根目录，draw 到 `draw/`，compose 到 `compose/`）→ `ln -sfn` 原子切换 `/srv/iconsome/current` → `sudo -n nginx -t && sudo -n systemctl reload nginx` → `curl` 校验站点首页、`/healthz`、资源直链 `/icons/example/check.svg` / `/icons/example/iconify.json`，以及 `/draw/`、`/compose/` 的 HTML 与相对 JS 资源。
+- 部署流程：Checkout → `pnpm install --frozen-lockfile` → `pnpm build`（构建 `apps/site/dist`、`apps/draw/dist`、`apps/compose/dist`）→ 发布到 `/srv/iconsome/releases/<GITHUB_SHA>/`（site 到根目录，draw 到 `draw/`，compose 到 `compose/`）→ `ln -sfn` 原子切换 `/srv/iconsome/current` → `sudo -n nginx -t && sudo -n systemctl reload nginx` → `curl` 校验站点首页、`/healthz`、资源直链 `/icons/example/check.svg` / `/icons/example/iconify.json` / `/icons/metrics.json` / `/icons/derived/iconify.json` / `/icons/derived/heart-check.svg`，以及 `/draw/`、`/compose/` 的 HTML 与相对 JS 资源。
 - 线上地址：站点 https://icon.thousandone.io/ 、单图标编辑器 https://icon.thousandone.io/draw/ 、组合编辑器 https://icon.thousandone.io/compose/ （draw/compose 使用 `base: './'` 相对资源路径以支持子路径部署）。三应用顶栏共享「预览站点 / 单图标编辑器 / 组合编辑器」应用切换与 `iconsome-site-theme` 主题偏好。
 - 回滚方式（保留历史 `releases/`，无需重建）：
   ```sh

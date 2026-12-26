@@ -58,3 +58,31 @@ const result = evaluateExpressionCached(source, { registry }, cache)
 - `expressionCacheKey`：基于规范表达式 + 排序后的命名空间版本签名（`prefix@info.version`）的确定性 FNV-1a 64 哈希；同一表达式/字库版本复用结果，字库升级自动失效。
 - `ExpressionCache`：有界 LRU 缓存（默认 128），提供 hits/misses/size 统计；`evaluateExpressionCached` 组合两者。
 - 派生表达式保存为表达式源（字典引用）而非展开 path，配合缓存形成表达式字典压缩与派生结果缓存。
+
+
+## 派生字注册表与 CLI（M27）
+
+```ts
+import { DerivedRegistry } from '@iconsome/expression'
+
+const registry = new DerivedRegistry('derived')
+const record = registry.register('heart-check', 'row(example:check, interface:heart, gap=2)', {
+  namespaces,
+  lexicons,
+  semantics, // 可选 LexiconGlyph
+})
+const artifact = registry.toIconifyJSON() // 标准 Iconify JSON
+const manifest = registry.toManifest() // iconsome-derived v1 清单
+const drift = registry.driftAll({ namespaces, lexicons }) // 基础快照/派生依赖过期检测
+```
+
+- `DerivedRegistry`：`fromManifest`/`toManifest`（`derived/registry.json`，`format: "iconsome-derived"`, `formatVersion: 1`）、`register`（表达式 + path-only body/svg + 引用快照 + 依赖 + 可选语义，名称/重复/语义校验，`overwrite`）、`evaluate`（已有派生字作为 definitions 继续参与组合）、`toIconifyJSON`/`toLexicon`、`drift`/`driftAll`（base namespaceVersion 漂移与 derived 表达式哈希漂移）。
+- 依赖快照：`references` 记录基础引用 `ReferenceSnapshot`；`dependencies` 记录 base 版本或 derived 表达式哈希；`marked-arrow` 等派生字可在表达式中继续引用其他派生字。
+- Node 清单工具 `@iconsome/expression/derived-node`：`loadDerivedRegistryFile`、`writeDerivedRegistryFile`、`loadDerivedRuntime`（供 site/compose 构建生成命名空间、预览、语义与过期元数据）。
+- CLI：
+  ```sh
+  pnpm expr derive heart-check 'row(example:check, interface:heart, gap=2)' --semantics semantics.json
+  pnpm expr derive --check
+  pnpm check:derived
+  ```
+  退出码：`0` 成功；`1` 求值/注册/校验失败（含派生字清单过期）；`2` 参数错误。

@@ -22,7 +22,7 @@
 - 画布尺寸：工具栏可修改画布宽高（同时更新 viewBox）。
 - 撤销/重做：所有编辑通过 `CompositionEditor` 进入统一历史；支持 `Ctrl/Cmd+Z` 撤销、`Ctrl/Cmd+Shift+Z` / `Ctrl+Y` 重做；`Delete` / `Backspace` 删除选中图层，`Esc` 取消选中。
 - 键盘操作：方向键微移选中图层 1 单位，`Shift + 方向键` 移动 10 单位；`Ctrl/Cmd+D` 复制选中图层；`Ctrl/Cmd+G` 分组、`Ctrl/Cmd+Shift+G` 取消分组；`Ctrl/Cmd++` / `Ctrl/Cmd+-` 放大/缩小，`Ctrl/Cmd+0` 适应画布（输入框聚焦时不触发这些快捷键）。
-- 命名空间数据：开发服务器通过 Vite 虚拟模块 `virtual:iconsome-sets` 读取 `sets/<prefix>/iconify.json`，并通过 `virtual:iconsome-lexicon` 读取可选 `sets/<prefix>/lexicon.json`；`NamespaceCatalog.getSemantics(reference)` 可读取聚合后的 senses/roles/anchors（别名解析到规范字形），供后续表达式与锚点组合使用。
+- 命名空间数据：开发服务器通过 Vite 虚拟模块 `virtual:iconsome-sets` 读取 `sets/<prefix>/iconify.json` 与 `derived/registry.json` 导出的派生命名空间，并通过 `virtual:iconsome-lexicon` 读取可选 `sets/<prefix>/lexicon.json` 与派生字语义；`NamespaceCatalog.getSemantics(reference)` 可读取聚合后的 senses/roles/anchors（别名解析到规范字形），供表达式与锚点组合使用。
 
 ## 造字表达式工作台（M25）
 
@@ -31,7 +31,7 @@
 - 错误保护：语法/求值失败（带错误码与字符偏移）在面板 `role=alert` 显示并定位输入光标，不修改当前画布或图层
 - 深链与分享：`?expr=<urlencoded expression>` 启动时自动求值还原；应用表达式或文档在带 `expr` 的 URL 中变化时会更新分享参数；「分享链接」复制带 `expr` 的 URL
 - 表达式源保存/打开：`.composition.json` 支持可选 `expression` 字段，打开时保留 expression 与解析后的 composition；保存时写入当前规范表达式
-- 「保存为派生字」入口：复制当前规范表达式并提示 M27 派生字注册表接入点
+- 「保存为派生字」：填写派生字名称后调用 `@iconsome/expression` 的 `DerivedRegistry` 求值并保存到同源 localStorage（prefix `local`），清单含规范表达式、path-only 快照、引用快照、依赖与依赖哈希；保存后立即在命名空间浏览器出现 `local` 命名空间，可继续作为新字根参与表达式组合，刷新后恢复；同源站点也可读取本地派生字
 - 表达式相关操作与复制使用现有 `copyTextToClipboard`；文件格式版本保持 1（新增可选字段向后兼容）
 - 门户导航与主题：顶栏提供「预览站点 / 单图标编辑器 / 组合编辑器」应用切换，主题按钮在跟随系统/浅色/深色间循环并与站点、draw 共享 `iconsome-site-theme` 偏好。
 - 跨应用深链：支持 `?namespace=<prefix>` 初始化命名空间浏览器，`?add=<prefix>:<name>` 自动添加并选中图标（同时切到该图标所属命名空间）；缺失引用时显示提示并保持空白画布。

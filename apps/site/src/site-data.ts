@@ -2,6 +2,15 @@ import type { PreviewNamespace } from '@iconsome/iconify'
 import type { GlyphSemantics, NamespaceLexicon } from '@iconsome/lexicon'
 import { findGlyphSemantics } from '@iconsome/lexicon'
 
+export interface SiteDerivedGlyph {
+  expression: string
+  references: Array<{ reference: string, canonicalName: string, namespaceVersion: string | null, width: number, height: number }>
+  dependencies: Array<{ reference: string, kind: 'base' | 'derived', version: string | null }>
+  stale: boolean
+  /** True for derived glyphs loaded from browser localStorage (not build assets). */
+  local?: boolean
+}
+
 export interface SiteIcon {
   namespace: string
   name: string
@@ -17,6 +26,10 @@ export interface SiteIcon {
   hidden: boolean
   /** Optional semantic sidecar data aggregated from `sets/<prefix>/lexicon.json`. */
   semantics?: GlyphSemantics
+  /** Canonical expression (base glyph: `prefix:name`; derived: full expression). */
+  expression?: string
+  /** Derived glyph metadata when this icon comes from a derived manifest. */
+  derived?: SiteDerivedGlyph
 }
 
 export interface SiteNamespace {
@@ -74,10 +87,14 @@ export interface SiteSearchToken {
 }
 
 /** Aggregates namespace preview data into deterministic site data. */
-export function buildSiteData(previews: PreviewNamespace[], lexicons: readonly NamespaceLexicon[] = []): SiteData {
+export function buildSiteData(
+  previews: PreviewNamespace[],
+  lexicons: readonly NamespaceLexicon[] = [],
+  derivedMetadata: Readonly<Record<string, SiteDerivedGlyph>> = {},
+): SiteData {
   const namespaces = [...previews]
     .sort((a, b) => compareStrings(a.prefix, b.prefix))
-    .map(preview => buildNamespace(preview, lexicons))
+    .map(preview => buildNamespace(preview, lexicons, derivedMetadata))
   return {
     namespaces,
     iconCount: namespaces.reduce((sum, namespace) => sum + namespace.iconCount, 0),
@@ -208,7 +225,7 @@ export function searchSiteIcons(
       if (kind === 'aliases' && !entry.isAlias)
         continue
       if (tokens.length > 0) {
-        const haystack = `${entry.reference} ${entry.name} ${entry.canonicalName} ${entry.semantics?.searchText ?? ''} ${metadataHaystack}`.toLowerCase()
+        const haystack = `${entry.reference} ${entry.name} ${entry.canonicalName} ${entry.expression ?? ''} ${entry.semantics?.searchText ?? ''} ${metadataHaystack}`.toLowerCase()
         const matches = tokens.every(token => token.exclude
           ? !haystack.includes(token.value)
           : haystack.includes(token.value))
@@ -221,21 +238,33 @@ export function searchSiteIcons(
   return results
 }
 
-function buildNamespace(preview: PreviewNamespace, lexicons: readonly NamespaceLexicon[]): SiteNamespace {
+function buildNamespace(
+  preview: PreviewNamespace,
+  lexicons: readonly NamespaceLexicon[],
+  derivedMetadata: Readonly<Record<string, SiteDerivedGlyph>>,
+): SiteNamespace {
   const icons: SiteIcon[] = preview.icons
-    .map(icon => ({
-      namespace: preview.prefix,
-      name: icon.name,
-      reference: `${preview.prefix}:${icon.name}`,
-      canonicalName: icon.name,
-      isAlias: false,
-      body: icon.body,
-      width: icon.width,
-      height: icon.height,
-      svg: icon.svg,
-      hidden: icon.hidden,
-      semantics: findGlyphSemantics(lexicons, preview.prefix, icon.name),
-    }))
+    .map((icon) => {
+      const reference = `${preview.prefix}:${icon.name}`
+      const derived = derivedMetadata[reference]
+      return {
+        namespace: preview.prefix,
+        name: icon.name,
+        reference,
+        canonicalName: icon.name,
+        isAlias: false,
+        body: icon.body,
+        width: icon.width,
+        height: icon.height,
+        svg: icon.svg,
+        hidden: icon.hidden,
+        semantics: findGlyphSemantics(lexicons, preview.prefix, icon.name),
+        expression: derived?.expression ?? reference,
+        ...(derived
+          ? { derived }
+          : {}),
+      }
+    })
     .sort((a, b) => compareStrings(a.name, b.name))
   const iconByName = new Map(icons.map(icon => [icon.name, icon]))
   const aliases: SiteIcon[] = []
@@ -249,6 +278,7 @@ function buildNamespace(preview: PreviewNamespace, lexicons: readonly NamespaceL
       reference: `${preview.prefix}:${alias.name}`,
       canonicalName: parent.name,
       isAlias: true,
+      expression: `${preview.prefix}:${alias.name}`,
     })
   }
   aliases.sort((a, b) => compareStrings(a.name, b.name))

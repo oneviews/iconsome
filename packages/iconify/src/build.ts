@@ -346,7 +346,7 @@ export function buildNamespace(directory: string, options: BuildNamespaceOptions
     throw new IconifyBuildError(issues.map(issue => `${issue.path}: ${issue.message} [${issue.code}]`).join('\n'), jsonDisplay)
   }
 
-  const preview = createPreview(artifact)
+  const preview = createPreviewNamespace(artifact)
   return {
     prefix,
     sourceDirectory: resolvedDirectory,
@@ -490,7 +490,7 @@ function canonicalInfo(
   return result
 }
 
-function createPreview(artifact: IconifyJSON): PreviewNamespace {
+export function createPreviewNamespace(artifact: IconifyJSON): PreviewNamespace {
   const width = artifact.width ?? 16
   const height = artifact.height ?? 16
   const icons: PreviewIcon[] = Object.keys(artifact.icons).sort(compareStrings).map((name) => {

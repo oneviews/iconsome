@@ -16,11 +16,11 @@
 | `packages/iconify` | `@iconsome/iconify` | Iconify 集合格式读写、命名空间校验、构建、导出、提交 CLI | `svg` |
 | `packages/weave` | `@iconsome/weave` | 命名空间引用解析（`prefix:name`）、组合树/图层模型、矢量合成 | `svg`、`iconify` |
 | `packages/lexicon` | `@iconsome/lexicon` | 语义词典侧车：多义项、多语言标签、角色、锚点与关系；schema/校验/查询/加载 | 无（不依赖其它 workspace 包；`./node` 使用 Node 内置模块） |
-| `packages/expression` | `@iconsome/expression` | 造字表达式语言：AST、parser/serializer、n 元组合求值器、限制与引用快照 | `svg`、`iconify`、`weave`、`lexicon` |
+| `packages/expression` | `@iconsome/expression` | 造字表达式语言：AST、parser/serializer、n 元组合求值器、限制与引用快照；派生字注册表/清单与派生导出辅助 | `svg`、`iconify`、`weave`、`lexicon` |
 | `packages/ui` | `@iconsome/ui` | 共享界面外壳：主题偏好、应用切换导航与共享样式；无业务包依赖 | 无（不依赖其它 workspace 包） |
 | `apps/draw` | `@iconsome/draw` | ① 单图标编辑器的 UI | `svg`、`ui` |
 | `apps/compose` | `@iconsome/compose` | ③ 组合编辑器的 UI | `svg`、`iconify`、`weave`、`ui` |
-| `apps/site` | `@iconsome/site` | 命名空间静态预览、统一门户与文档站点（构建期读取 `sets/` 预览数据） | `iconify`、`ui` |
+| `apps/site` | `@iconsome/site` | 命名空间静态预览、统一门户与文档站点（构建期读取 `sets/` 与 `derived/registry.json` 预览数据） | `iconify`、`lexicon`、`expression`、`ui` |
 
 依赖方向（只允许自上而下）：
 
@@ -30,7 +30,7 @@ iconify ──▶ svg
 weave ──▶ svg, iconify
 expression ──▶ svg, iconify, weave, lexicon
 compose ──▶ svg, iconify, weave, lexicon, expression, ui
-site ──▶ iconify, lexicon, ui
+site ──▶ iconify, lexicon, expression, ui
 ```
 
 规则：
@@ -41,7 +41,8 @@ site ──▶ iconify, lexicon, ui
 4. `packages/weave` 只处理“组合”领域：引用解析、图层/变换、合成；不关心文件系统/UI 状态。
 5. `packages/ui` 只提供跨应用界面外壳（主题偏好、应用切换导航、共享样式），不依赖业务包；`apps/*` 仍不得互相 import。
 6. `packages/lexicon` 只定义语义元数据与校验/查询，不依赖 UI；`sets/<prefix>/lexicon.json` 为可选侧车，`iconify.json` 保持标准 Iconify 结构。
-7. `packages/expression` 只处理声明式造字表达式与 path-only 几何求值，依赖 `svg/iconify/weave/lexicon`，不依赖 UI；描边/空心路径的布尔运算明确拒绝。
+7. `packages/expression` 只处理声明式造字表达式与 path-only 几何求值，依赖 `svg/iconify/weave/lexicon`，不依赖 UI；描边/空心路径的布尔运算明确拒绝；派生字清单 `derived/registry.json` 与加载器 `./derived-node` 不污染 `sets/`。
+8. `apps/site`/`apps/compose` 可读取 `derived/registry.json` 并通过标准 Iconify 命名空间消费派生字；Compose 本地保存的派生字写入同源 localStorage（prefix `local`），站点同源读取并合并预览/语义。
 
 ## 图标命名空间（`sets/`）
 
@@ -57,6 +58,7 @@ sets/
 - `iconify.json` 遵循 Iconify 的 icon set JSON 结构（`prefix`、`info`、`icons`、`aliases`、`width`/`height` 等）。
 - 缺省尺寸策略、字段要求与校验规则在 `packages/iconify` 的规范文档与校验器中落地（见 roadmap M2）。
 - `apps/site` 在开发/构建时调用 `@iconsome/iconify` 的构建 API 生成预览数据并静态展示（见 roadmap M4）。
+- 派生字单独存放在 `derived/registry.json`（`iconsome-derived` v1）：规范表达式、解析后的 path-only body/svg、基础引用快照、派生依赖哈希与可选语义记录；可通过 `iconify derived` 导出标准 Iconify JSON，也可作为新字根继续参与表达式组合。
 
 ## 演进预案
 
