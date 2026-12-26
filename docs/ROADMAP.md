@@ -2,7 +2,7 @@
 
 里程碑对应 GitHub Milestones 与 Project 看板；详细任务在 Issues 中跟踪。
 
-> 状态：**M0–M16 已完成**。
+> 状态：**M0–M17 已完成**。
 
 ## M0 工程基座（Epic #1）· ✅ 已完成
 
@@ -198,12 +198,22 @@
 
 退出条件：可通过 UI 管理图层显隐/锁定/透明度/重命名，并可在画布拖拽缩放与旋转手柄完成变换，`pnpm lint` / `typecheck` / `test` 全绿。
 
+## M17 site 图标资源直链与下载（Epic #133）· ✅ 已完成
+
+目标：让站点输出并暴露可直接引用的静态图标资源与下载能力。
+
+- `site`：Vite 插件构建时输出 `icons/<prefix>/<name>.svg`（含别名）与 `icons/<prefix>/iconify.json`；开发服务器提供同路径资源并对缺失资源返回 404（#147）
+- `site`：详情弹窗新增复制 SVG 链接、下载 SVG、下载命名空间 JSON（基于当前站点地址的绝对链接）；新增 `assets` 模块与单测（#147）
+- `deploy`：部署 workflow 增加对 `icons/example/check.svg` 与 `icons/example/iconify.json` 的 200/内容校验（#147）
+- 文档、changeset 与发布更新（#148）
+
+退出条件：站点构建包含完整静态图标/SVG/JSON 资源，详情弹窗可复制链接与下载，线上部署校验通过且 `pnpm lint` / `typecheck` / `test` / `site build` 全绿。
+
 ## Todo 队列（按逻辑顺序逐个推进）
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. [M17 site：图标资源直链与下载（Epic #133）](https://github.com/oneviews/iconsome/issues/133) → 静态 SVG/JSON 直链、复制链接、下载与部署校验
-2. [M18 工程与可访问性加固（Epic #134）](https://github.com/oneviews/iconsome/issues/134) → 关键路径 E2E/smoke、键盘/aria/对比度与使用示例
+1. [M18 工程与可访问性加固（Epic #134）](https://github.com/oneviews/iconsome/issues/134) → 关键路径 E2E/smoke、键盘/aria/对比度与使用示例
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 
