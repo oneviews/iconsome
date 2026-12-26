@@ -2,7 +2,7 @@
 
 里程碑对应 GitHub Milestones 与 Project 看板；详细任务在 Issues 中跟踪。
 
-> 状态：**M0–M12 已完成**。
+> 状态：**M0–M13 已完成**。
 
 ## M0 工程基座（Epic #1）· ✅ 已完成
 
@@ -154,12 +154,22 @@
 
 退出条件：可对选中元素进行变换/对齐与微移，导出预设生效且既有导出行为保持兼容，`pnpm lint` / `typecheck` / `test` 全绿。
 
+## M13 图标库贡献工具链与示例扩展（Epic #104）· ✅ 已完成
+
+目标：增强图标库贡献 CLI 与校验，并扩充多命名空间/多色/多尺寸示例素材。
+
+- `iconify`：新增 `updateNamespaceMeta` API 与 `iconify meta <prefix>`（name/author/license/version/category/tags/clear-tags/palette 模式，构建失败回滚）；`iconify init` 新增 `--width`/`--height` 尺寸选项与标签去重（#119 / #120）
+- `iconify` 校验增强：`info.total` 类型与数量一致性、`info.height`、version/category/tags/samples 非空与重复标签、author/license 可选字段类型（#119）
+- `sets`：新增 `interface`（6 图标 + 3 别名，24×24）与 `brand`（4 个多色图标，32×32 含 16×16 单图标覆盖）示例命名空间（#120）
+- 文档、changeset 与发布更新（#121）
+
+退出条件：贡献者可用 init/add/alias/remove/meta/list 维护命名空间并通过增强校验，仓库示例覆盖多命名空间/多色/多尺寸，`pnpm validate:sets` / `build:sets` 与 `pnpm lint` / `typecheck` / `test` 全绿。
+
 ## Todo 队列（按逻辑顺序逐个推进）
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. [contribute-m10 + m9-sets（Epic #104）](https://github.com/oneviews/iconsome/issues/104) → M13 图标库贡献工具链与示例扩展
-2. [site 后续体验（Epic #105）](https://github.com/oneviews/iconsome/issues/105) → M14 图标预览尺寸、复制 HTML/JSON 与集合页
-3. [split-set（Epic #106）](https://github.com/oneviews/iconsome/issues/106) → 拆分 iconsome-set 独立仓库（最后推进；需用户明确确认）
+1. [site 后续体验（Epic #105）](https://github.com/oneviews/iconsome/issues/105) → M14 图标预览尺寸、复制 HTML/JSON 与集合页
+2. [split-set（Epic #106）](https://github.com/oneviews/iconsome/issues/106) → 拆分 iconsome-set 独立仓库（最后推进；需用户明确确认）
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
