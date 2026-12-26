@@ -370,3 +370,75 @@ test('validateSetsRoot validates every namespace and missing roots', () => {
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('validates extended info fields, totals and duplicate tags', () => {
+  const base = validData()
+  const invalidTotalType = validateIconifyData({
+    ...base,
+    info: { ...base.info!, total: '2' },
+  })
+  assert.ok(codes(invalidTotalType).includes('invalid-info'))
+
+  const mismatchedTotal = validateIconifyData({
+    ...base,
+    info: { ...base.info!, total: 5 },
+  })
+  assert.ok(codes(mismatchedTotal).includes('info-total-mismatch'))
+  assert.deepEqual(validateIconifyData({
+    ...base,
+    info: { ...base.info!, total: 2 },
+  }), [])
+
+  const invalidHeight = validateIconifyData({
+    ...base,
+    info: { ...base.info!, height: [] },
+  })
+  assert.ok(codes(invalidHeight).includes('invalid-info'))
+  assert.ok(codes(validateIconifyData({
+    ...base,
+    info: { ...base.info!, height: 0 },
+  })).includes('invalid-info'))
+  assert.deepEqual(validateIconifyData({
+    ...base,
+    info: {
+      ...base.info!,
+      height: [24, 48],
+    },
+  }), [])
+
+  for (const info of [
+    { ...base.info!, version: '  ' },
+    { ...base.info!, category: '' },
+    {
+      ...base.info!,
+      tags: ['a', 'A'],
+    },
+    {
+      ...base.info!,
+      tags: [''],
+    },
+    {
+      ...base.info!,
+      samples: [''],
+    },
+  ]) {
+    const issues = validateIconifyData({ ...base, info })
+    assert.ok(issues.length > 0, JSON.stringify(info))
+  }
+  assert.ok(codes(validateIconifyData({
+    ...base,
+    info: {
+      ...base.info!,
+      tags: ['a', 'A'],
+    },
+  })).includes('duplicate-info-tag'))
+
+  assert.ok(codes(validateIconifyData({
+    ...base,
+    info: {
+      ...base.info!,
+      author: { name: 'x', email: 1 },
+      license: { title: 'MIT', spdx: 2, url: 3 },
+    },
+  })).includes('invalid-info'))
+})

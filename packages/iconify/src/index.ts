@@ -22,6 +22,7 @@ export {
   IconifyContributeError,
   listNamespaces,
   removeFromNamespace,
+  updateNamespaceMeta,
   upsertIconAlias,
 } from './contribute.ts'
 export type {
@@ -33,6 +34,8 @@ export type {
   ListNamespacesOptions,
   NamespaceListing,
   NamespaceListingAlias,
+  NamespaceMetaOptions,
+  NamespaceMetaResult,
   NamespaceScaffoldOptions,
   NamespaceScaffoldResult,
   RemoveFromNamespaceOptions,

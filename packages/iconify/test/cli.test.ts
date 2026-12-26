@@ -649,3 +649,109 @@ test('cli remove handles aliases, icon dependencies and last icon protection', (
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('cli meta updates namespace info, clears tags and validates options', () => {
+  const root = mkdtempSync(join(tmpdir(), 'iconsome-cli-meta-'))
+  try {
+    const setsRoot = join(root, 'sets')
+    assert.equal(runCli([
+      'init',
+      'acme',
+      '--sets',
+      setsRoot,
+      '--name',
+      'Acme',
+      '--tag',
+      'initial',
+    ]).status, 0)
+    const circleSvg = join(root, 'circle.svg')
+    writeFileSync(circleSvg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor"/></svg>')
+    assert.equal(runCli([
+      'add',
+      'acme',
+      'circle',
+      circleSvg,
+      '--sets',
+      setsRoot,
+    ]).status, 0)
+
+    const updated = runCli([
+      'meta',
+      'acme',
+      '--sets',
+      setsRoot,
+      '--name',
+      'Acme Pro',
+      '--author',
+      'Bob',
+      '--license',
+      'CC0',
+      '--version',
+      '3.0.0',
+      '--category',
+      'Interface',
+      '--tag',
+      'one',
+      '--tag',
+      'two',
+      '--palette-only',
+    ])
+    assert.equal(updated.status, 0, updated.stderr)
+    assert.match(updated.stdout, /\[META\] acme -> .*version: 3\.0\.0/)
+    const manifest = JSON.parse(readFileSync(join(setsRoot, 'acme', 'iconify.json'), 'utf8')) as IconifyJSON
+    assert.equal(manifest.info?.name, 'Acme Pro')
+    const author = Array.isArray(manifest.info?.author)
+      ? manifest.info.author[0]
+      : manifest.info?.author
+    const license = Array.isArray(manifest.info?.license)
+      ? manifest.info.license[0]
+      : manifest.info?.license
+    assert.equal(author?.name, 'Bob')
+    assert.equal(license?.spdx, 'CC0')
+    assert.equal(manifest.info?.version, '3.0.0')
+    assert.equal(manifest.info?.category, 'Interface')
+    assert.deepEqual(manifest.info?.tags, ['one', 'two'])
+    assert.equal(manifest.info?.palette, 'only')
+    assert.ok(manifest.icons.circle)
+
+    const cleared = runCli([
+      'meta',
+      'acme',
+      '--sets',
+      setsRoot,
+      '--clear-tags',
+      '--no-palette',
+    ])
+    assert.equal(cleared.status, 0, cleared.stderr)
+    const clearedManifest = JSON.parse(readFileSync(join(setsRoot, 'acme', 'iconify.json'), 'utf8')) as IconifyJSON
+    assert.equal(clearedManifest.info?.tags, undefined)
+    assert.equal(clearedManifest.info?.palette, false)
+
+    assert.equal(runCli(['meta', 'acme', '--sets', setsRoot]).status, 2)
+    assert.equal(runCli([
+      'meta',
+      'acme',
+      '--sets',
+      setsRoot,
+      '--clear-tags',
+      '--tag',
+      'x',
+    ]).status, 2)
+    assert.equal(runCli(['meta']).status, 2)
+    assert.equal(runCli(['meta', '--help']).status, 0)
+    assert.equal(runCli(['meta', 'acme', '--unknown']).status, 2)
+    const missing = runCli([
+      'meta',
+      'ghost',
+      '--sets',
+      setsRoot,
+      '--name',
+      'X',
+    ])
+    assert.equal(missing.status, 1)
+    assert.match(missing.stderr, /namespace-not-found/)
+  }
+  finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

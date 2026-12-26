@@ -197,6 +197,18 @@ export function validateIconifyData(data: unknown, options: ValidateIconifyDataO
     }
   }
 
+  const info = isRecord(data.info)
+    ? data.info
+    : null
+  if (info && typeof info.total === 'number' && Number.isInteger(info.total) && info.total >= 0 && isRecord(icons)) {
+    const aliasCount = isRecord(data.aliases)
+      ? Object.keys(data.aliases).length
+      : 0
+    const actual = Object.keys(icons).length + aliasCount
+    if (info.total !== actual)
+      add('info-total-mismatch', 'info.total', `info.total 为 ${info.total}，与实际图标 + 别名数量 ${actual} 不一致`)
+  }
+
   return issues
 }
 
@@ -640,14 +652,37 @@ function validateInfo(data: Record<string, unknown>, add: AddIssue): void {
     add('invalid-info', 'info.name', 'info.name 必须是非空字符串')
   if (info.palette !== undefined && typeof info.palette !== 'boolean' && info.palette !== 'only')
     add('invalid-info', 'info.palette', 'info.palette 只能是 boolean 或 "only"')
-  if (info.tags !== undefined && (!Array.isArray(info.tags) || info.tags.some(tag => typeof tag !== 'string')))
-    add('invalid-info', 'info.tags', 'info.tags 必须是字符串数组')
-  if (info.samples !== undefined && (!Array.isArray(info.samples) || info.samples.some(sample => typeof sample !== 'string')))
-    add('invalid-info', 'info.samples', 'info.samples 必须是字符串数组')
-  if (info.version !== undefined && typeof info.version !== 'string')
-    add('invalid-info', 'info.version', 'info.version 必须是字符串')
-  if (info.category !== undefined && typeof info.category !== 'string')
-    add('invalid-info', 'info.category', 'info.category 必须是字符串')
+  if (info.total !== undefined && (typeof info.total !== 'number' || !Number.isInteger(info.total) || info.total < 0))
+    add('invalid-info', 'info.total', 'info.total 必须是非负整数')
+  if (info.height !== undefined) {
+    const heights = Array.isArray(info.height)
+      ? info.height
+      : [info.height]
+    if (heights.length === 0 || heights.some(height => typeof height !== 'number' || !Number.isFinite(height) || height <= 0))
+      add('invalid-info', 'info.height', 'info.height 必须是大于 0 的数字或非空正数数组')
+  }
+  if (info.tags !== undefined) {
+    if (!Array.isArray(info.tags) || info.tags.some(tag => typeof tag !== 'string')) {
+      add('invalid-info', 'info.tags', 'info.tags 必须是字符串数组')
+    }
+    else {
+      const normalized = info.tags.map(tag => tag.trim().toLowerCase())
+      if (normalized.includes(''))
+        add('invalid-info', 'info.tags', 'info.tags 不能包含空标签')
+      if (new Set(normalized).size !== normalized.length)
+        add('duplicate-info-tag', 'info.tags', 'info.tags 包含重复标签')
+    }
+  }
+  if (info.samples !== undefined) {
+    if (!Array.isArray(info.samples) || info.samples.some(sample => typeof sample !== 'string'))
+      add('invalid-info', 'info.samples', 'info.samples 必须是字符串数组')
+    else if (info.samples.some(sample => sample.trim() === ''))
+      add('invalid-info', 'info.samples', 'info.samples 不能包含空字符串')
+  }
+  if (info.version !== undefined && (typeof info.version !== 'string' || info.version.trim() === ''))
+    add('invalid-info', 'info.version', 'info.version 必须是非空字符串')
+  if (info.category !== undefined && (typeof info.category !== 'string' || info.category.trim() === ''))
+    add('invalid-info', 'info.category', 'info.category 必须是非空字符串')
   validateInfoPeople(info.author, 'info.author', add)
   validateInfoLicenses(info.license, 'info.license', add)
 }
@@ -658,8 +693,18 @@ function validateInfoPeople(value: unknown, location: string, add: AddIssue): vo
   const people = Array.isArray(value)
     ? value
     : [value]
-  if (people.some(person => !isRecord(person) || typeof person.name !== 'string' || person.name.trim() === ''))
+  if (people.some(person => !isRecord(person) || typeof person.name !== 'string' || person.name.trim() === '')) {
     add('invalid-info', location, `${location} 必须是包含 name 的对象或对象数组`)
+    return
+  }
+  for (const person of people) {
+    if (!isRecord(person))
+      continue
+    if (person.url !== undefined && typeof person.url !== 'string')
+      add('invalid-info', `${location}.url`, `${location}.url 必须是字符串`)
+    if (person.email !== undefined && typeof person.email !== 'string')
+      add('invalid-info', `${location}.email`, `${location}.email 必须是字符串`)
+  }
 }
 
 function validateInfoLicenses(value: unknown, location: string, add: AddIssue): void {
@@ -668,8 +713,18 @@ function validateInfoLicenses(value: unknown, location: string, add: AddIssue): 
   const licenses = Array.isArray(value)
     ? value
     : [value]
-  if (licenses.some(license => !isRecord(license) || typeof license.title !== 'string' || license.title.trim() === ''))
+  if (licenses.some(license => !isRecord(license) || typeof license.title !== 'string' || license.title.trim() === '')) {
     add('invalid-info', location, `${location} 必须是包含 title 的对象或对象数组`)
+    return
+  }
+  for (const license of licenses) {
+    if (!isRecord(license))
+      continue
+    if (license.spdx !== undefined && typeof license.spdx !== 'string')
+      add('invalid-info', `${location}.spdx`, `${location}.spdx 必须是字符串`)
+    if (license.url !== undefined && typeof license.url !== 'string')
+      add('invalid-info', `${location}.url`, `${location}.url 必须是字符串`)
+  }
 }
 
 function validateRequiredDimension(data: Record<string, unknown>, key: 'width' | 'height', add: AddIssue): void {

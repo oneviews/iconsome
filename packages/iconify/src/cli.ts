@@ -12,6 +12,7 @@ import {
   IconifyContributeError,
   listNamespaces,
   removeFromNamespace,
+  updateNamespaceMeta,
   upsertIconAlias,
 } from './contribute.ts'
 import { ICONIFY_JSON_FILENAME } from './schema.ts'
@@ -136,12 +137,37 @@ const LIST_USAGE = `用法：iconify list [prefix] [选项]
   2  参数错误
 `
 
+const META_USAGE = `用法：iconify meta <prefix> [选项]
+
+更新命名空间 iconify.json 的 info 元数据并重建清单（不修改图标与别名）。
+
+选项：
+  --sets <dir>      sets 根目录（默认：sets）
+  --name <name>     更新 info.name
+  --author <name>   更新 info.author.name
+  --license <id>    更新 info.license.title / spdx
+  --version <ver>   更新 info.version
+  --category <cat>  更新 info.category
+  --tag <tag>       替换 info.tags（可重复）
+  --clear-tags      清空 info.tags（与 --tag 互斥）
+  --palette         标记为多色（palette: true）
+  --palette-only    标记为纯多色（palette: "only"）
+  --no-palette      标记为非多色（palette: false）
+  -h, --help        显示帮助
+
+退出码：
+  0  更新成功
+  1  更新失败（命名空间/清单缺失、参数值非法、构建失败等）
+  2  参数错误
+`
+
 const USAGE = `用法：iconify validate [选项] [路径...]
       iconify build [选项] [路径...]
       iconify init <prefix> [选项]
       iconify add <prefix> <icon-name> <svg-file> [选项]
       iconify alias <prefix> <alias-name> <parent> [选项]
       iconify remove <prefix> <name> [选项]
+      iconify meta <prefix> [选项]
       iconify list [prefix] [选项]
 
 可用命令：
@@ -151,6 +177,7 @@ const USAGE = `用法：iconify validate [选项] [路径...]
   add       添加/替换图标源文件并同步 iconify.json（详见 iconify add --help）
   alias     添加/更新别名（详见 iconify alias --help）
   remove    移除图标或别名（详见 iconify remove --help）
+  meta      更新命名空间 info 元数据（详见 iconify meta --help）
   list      列出命名空间与条目（详见 iconify list --help）
 
 退出码：0 成功；1 校验/构建/贡献命令失败或路径不存在；2 参数错误
@@ -212,6 +239,20 @@ interface RemoveCliOptions {
   help: boolean
 }
 
+interface MetaCliOptions {
+  prefix?: string
+  setsRoot?: string
+  name?: string
+  author?: string
+  license?: string
+  version?: string
+  category?: string
+  tags?: string[]
+  clearTags: boolean
+  palette?: boolean | 'only'
+  help: boolean
+}
+
 interface ListCliOptions {
   prefix?: string
   setsRoot?: string
@@ -231,6 +272,8 @@ export function runCli(argv: string[]): number {
     return runAliasCli(rest)
   if (first === 'remove')
     return runRemoveCli(rest)
+  if (first === 'meta')
+    return runMetaCli(rest)
   if (first === 'list')
     return runListCli(rest)
   if (first === 'validate')
@@ -703,6 +746,50 @@ function runRemoveCli(argv: string[]): number {
   }
 }
 
+function runMetaCli(argv: string[]): number {
+  const parsed = parseMetaArgs(argv)
+  if ('error' in parsed) {
+    console.error(parsed.error)
+    console.error(META_USAGE)
+    return 2
+  }
+  if (parsed.help) {
+    console.log(META_USAGE)
+    return 0
+  }
+  if (!parsed.prefix) {
+    console.error('缺少命名空间 prefix')
+    console.error(META_USAGE)
+    return 2
+  }
+
+  const baseDir = defaultBaseDir()
+  const setsRoot = parsed.setsRoot
+    ? resolve(baseDir, parsed.setsRoot)
+    : DEFAULT_SETS_PATH
+  try {
+    const result = updateNamespaceMeta({
+      prefix: parsed.prefix,
+      setsRoot,
+      name: parsed.name,
+      author: parsed.author,
+      license: parsed.license,
+      version: parsed.version,
+      category: parsed.category,
+      tags: parsed.tags,
+      clearTags: parsed.clearTags,
+      palette: parsed.palette,
+    })
+    const version = result.manifest.info?.version ?? '-'
+    console.log(`[META] ${result.prefix} -> ${displayCliPath(result.manifestPath, baseDir)} (updated: ${result.changes.join(', ')}, version: ${version})`)
+    return 0
+  }
+  catch (error) {
+    reportContributeError('更新元数据失败', error)
+    return 1
+  }
+}
+
 function runListCli(argv: string[]): number {
   const parsed = parseListArgs(argv)
   if ('error' in parsed) {
@@ -870,6 +957,121 @@ function parseRemoveArgs(argv: string[]): RemoveCliOptions | { error: string } {
     return { error: `多余的参数：${positionals.slice(2).join(' ')}` }
   options.prefix = positionals[0]
   options.name = positionals[1]
+  return options
+}
+
+function parseMetaArgs(argv: string[]): MetaCliOptions | { error: string } {
+  const options: MetaCliOptions = { clearTags: false, help: false }
+  const positionals: string[] = []
+  let positionalOnly = false
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!
+    if (!positionalOnly && arg === '--') {
+      positionalOnly = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--help' || arg === '-h')) {
+      options.help = true
+      continue
+    }
+    if (!positionalOnly && arg === '--clear-tags') {
+      options.clearTags = true
+      continue
+    }
+    if (!positionalOnly && arg === '--palette') {
+      options.palette = true
+      continue
+    }
+    if (!positionalOnly && arg === '--palette-only') {
+      options.palette = 'only'
+      continue
+    }
+    if (!positionalOnly && arg === '--no-palette') {
+      options.palette = false
+      continue
+    }
+    if (!positionalOnly && (arg === '--sets' || arg.startsWith('--sets='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.setsRoot = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--name' || arg.startsWith('--name='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.name = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--author' || arg.startsWith('--author='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.author = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--license' || arg.startsWith('--license='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.license = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--version' || arg.startsWith('--version='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.version = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--category' || arg.startsWith('--category='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.category = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--tag' || arg.startsWith('--tag='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.tags = options.tags ?? []
+      options.tags.push(result.value!)
+      continue
+    }
+    if (!positionalOnly && arg.startsWith('-'))
+      return { error: `未知选项：${arg}` }
+    positionals.push(arg)
+  }
+  if (options.help)
+    return options
+  if (positionals.length === 0)
+    return { error: '缺少命名空间 prefix' }
+  if (positionals.length > 1)
+    return { error: `多余的参数：${positionals.slice(1).join(' ')}` }
+  options.prefix = positionals[0]
+  if (options.clearTags && options.tags && options.tags.length > 0)
+    return { error: '--clear-tags 不能与 --tag 同时使用' }
+  if (
+    options.name === undefined
+    && options.author === undefined
+    && options.license === undefined
+    && options.version === undefined
+    && options.category === undefined
+    && options.tags === undefined
+    && !options.clearTags
+    && options.palette === undefined
+  ) {
+    return { error: '至少指定一个要更新的字段（如 --name / --author / --tag / --palette）' }
+  }
   return options
 }
 
