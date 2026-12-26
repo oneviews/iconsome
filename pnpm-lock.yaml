@@ -32,6 +32,9 @@ importers:
       '@iconsome/svg':
         specifier: workspace:*
         version: link:../../packages/svg
+      '@iconsome/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@iconsome/weave':
         specifier: workspace:*
         version: link:../../packages/weave
@@ -45,6 +48,9 @@ importers:
       '@iconsome/svg':
         specifier: workspace:*
         version: link:../../packages/svg
+      '@iconsome/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
     devDependencies:
       vite:
         specifier: ^8.4.6
@@ -55,6 +61,9 @@ importers:
       '@iconsome/iconify':
         specifier: workspace:*
         version: link:../../packages/iconify
+      '@iconsome/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
     devDependencies:
       vite:
         specifier: ^8.4.6
@@ -67,6 +76,8 @@ importers:
         version: link:../svg
 
   packages/svg: {}
+
+  packages/ui: {}
 
   packages/weave:
     dependencies:

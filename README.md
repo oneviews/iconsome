@@ -23,7 +23,8 @@ iconsome/
 ├── packages/
 │   ├── svg/             # 共用：SVG 解析/规范化/序列化/几何
 │   ├── iconify/         # ② Iconify 命名空间（icon set）schema / 校验 / 构建 / 导出 / 提交
-│   └── weave/           # ③ 组合内核：命名空间引用解析、组合树、矢量合成
+│   ├── weave/           # ③ 组合内核：命名空间引用解析、组合树、矢量合成
+│   └── ui/              # 共享界面外壳：主题偏好、应用切换导航与共享样式
 ├── sets/                # ② 的产物：sets/<prefix>/iconify.json + icons/*.svg
 ├── docs/                # 架构、路线图
 ├── .github/             # CI、Issue / PR 模板
@@ -33,18 +34,18 @@ iconsome/
 ## 依赖方向
 
 ```text
-draw     ──▶ svg
+draw     ──▶ svg, ui
 iconify  ──▶ svg
 weave    ──▶ svg, iconify
-compose  ──▶ svg, iconify, weave
-site     ──▶ iconify
+compose  ──▶ svg, iconify, weave, ui
+site     ──▶ iconify, ui
 ```
 
 规则：依赖只能自上而下；`apps/*` 之间互不引用；`svg` 不包含业务概念。
 
 ## 快速示例
 
-- 在线站点：https://icon.thousandone.io/ （站点构建同时输出 `icons/<prefix>/<name>.svg` 与 `icons/<prefix>/iconify.json` 资源直链）
+- 在线站点：https://icon.thousandone.io/ （统一门户：首页有 draw / compose 入口卡片，顶栏三应用切换，主题偏好共享；构建同时输出 `icons/<prefix>/<name>.svg` 与 `icons/<prefix>/iconify.json` 资源直链）
 - 线上单图标编辑器：https://icon.thousandone.io/draw/
 - 线上组合编辑器：https://icon.thousandone.io/compose/
 - 示例资源直链：https://icon.thousandone.io/icons/example/check.svg 、https://icon.thousandone.io/icons/example/iconify.json

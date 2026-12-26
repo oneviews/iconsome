@@ -1,4 +1,5 @@
 import type { PathCommand, Point, SvgDocument, SvgElement, SvgNode } from '@iconsome/svg'
+import type { SiteThemePreference, ThemeStorageLike } from '@iconsome/ui'
 import type { FileHandleLike } from './browser-files.ts'
 import type { DrawTool, ElementReorderDirection } from './elements.ts'
 import type { ExportSizePreset, SvgExportOptions } from './export.ts'
@@ -10,6 +11,15 @@ import type { ElementPath } from './tree.ts'
 import type { ViewSize, ViewState } from './view.ts'
 import type { DrawWorkspaceState, ViewBox } from './workspace.ts'
 import { getAttribute, getRootElement, parsePathData, serializePathData } from '@iconsome/svg'
+import {
+  applySiteThemeToDocument,
+  loadSiteThemePreference,
+  mountWorkbenchNav,
+  nextSiteThemePreference,
+  resolveSiteTheme,
+  saveSiteThemePreference,
+  siteThemeLabel,
+} from '@iconsome/ui'
 import { copyTextToClipboard, openSvgFile, saveSvgFile } from './browser-files.ts'
 import {
   appendElement,
@@ -120,6 +130,7 @@ const SHELL_HTML = `
       <span class="brand-mark" aria-hidden="true">◈</span>
       <span class="brand-name">iconsome <strong>draw</strong></span>
     </div>
+    <span class="app-switcher-slot" data-role="app-switcher"></span>
     <div class="toolbar-actions" role="toolbar" aria-label="工具栏">
       <button type="button" class="tool-button" data-action="new" title="新建空白图标">新建</button>
       <button type="button" class="tool-button" data-action="open" title="打开本地 SVG（Ctrl/Cmd+O）">打开</button>
@@ -143,6 +154,7 @@ const SHELL_HTML = `
       <span class="doc-name" data-role="doc-name"></span>
       <span class="doc-state" data-role="doc-state"></span>
     </div>
+    <button type="button" class="tool-button compact theme-toggle" data-role="theme-toggle" aria-label="切换主题">主题：跟随系统</button>
   </header>
   <div class="banner" data-role="banner" role="status" hidden></div>
   <main class="workspace">
@@ -237,6 +249,9 @@ export class DrawApp {
   private readonly exportSizeEl: HTMLSelectElement
   private readonly exportFitEl: HTMLInputElement
   private readonly exportOptimizeEl: HTMLInputElement
+  private readonly themeToggleEl: HTMLButtonElement
+  private readonly prefersDarkQuery: MediaQueryList | null
+  private themePreference: SiteThemePreference
 
   private state: DrawWorkspaceState = createNewWorkspaceState()
   private rootElement: SvgElement
@@ -286,6 +301,12 @@ export class DrawApp {
     this.exportSizeEl = this.query<HTMLSelectElement>('[data-role="export-size"]')
     this.exportFitEl = this.query<HTMLInputElement>('[data-role="export-fit"]')
     this.exportOptimizeEl = this.query<HTMLInputElement>('[data-role="export-optimize"]')
+    this.themeToggleEl = this.query<HTMLButtonElement>('[data-role="theme-toggle"]')
+    this.prefersDarkQuery = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)')
+      : null
+    this.themePreference = loadSiteThemePreference(DrawApp.readThemeStorage())
+    mountWorkbenchNav(this.query<HTMLElement>('[data-role="app-switcher"]'), 'draw', document)
 
     this.rootElement = getRootElement(this.state.document)
     this.currentViewBox = resolveDocumentViewBox(this.state.document)
@@ -298,8 +319,18 @@ export class DrawApp {
       button.addEventListener('click', () => this.handleViewAction(button.dataset.viewAction ?? ''))
     for (const button of root.querySelectorAll<HTMLButtonElement>('[data-tool]'))
       button.addEventListener('click', () => this.setActiveTool(button.dataset.tool as DrawTool))
+    this.themeToggleEl.addEventListener('click', () => {
+      this.themePreference = nextSiteThemePreference(this.themePreference)
+      saveSiteThemePreference(this.themePreference, DrawApp.readThemeStorage())
+      this.applyTheme()
+    })
+    this.prefersDarkQuery?.addEventListener('change', () => {
+      if (this.themePreference === 'system')
+        this.applyTheme()
+    })
 
     this.updateToolUi()
+    this.applyTheme()
 
     window.addEventListener('keydown', this.handleKeyDown)
     window.addEventListener('keyup', this.handleKeyUp)
@@ -366,6 +397,25 @@ export class DrawApp {
     catch (error) {
       this.showBanner(`保存失败：${errorMessage(error)}`, 'error')
     }
+  }
+
+  private static readThemeStorage(): ThemeStorageLike | null {
+    try {
+      return window.localStorage
+    }
+    catch {
+      return null
+    }
+  }
+
+  private applyTheme(): void {
+    const resolved = resolveSiteTheme(this.themePreference, this.prefersDarkQuery?.matches ?? false)
+    applySiteThemeToDocument(document.documentElement, resolved)
+    const label = siteThemeLabel(this.themePreference)
+    this.themeToggleEl.textContent = label
+    this.themeToggleEl.setAttribute('aria-label', `${label}，点击切换主题`)
+    this.themeToggleEl.setAttribute('aria-pressed', String(this.themePreference !== 'system'))
+    this.themeToggleEl.title = '切换主题（跟随系统 / 浅色 / 深色）'
   }
 
   private loadDocumentState(next: DrawWorkspaceState): void {

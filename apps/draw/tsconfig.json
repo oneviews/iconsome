@@ -10,6 +10,6 @@
     "emitDeclarationOnly": true,
     "outDir": "dist"
   },
-  "references": [{ "path": "../../packages/svg" }],
+  "references": [{ "path": "../../packages/svg" }, { "path": "../../packages/ui" }],
   "include": ["src", "test"]
 }

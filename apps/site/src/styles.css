@@ -190,6 +190,41 @@ code {
   color: var(--muted);
 }
 
+.editor-entry-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  max-width: 720px;
+  margin: 0 0 20px;
+}
+
+.editor-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.editor-entry:hover {
+  border-color: var(--hover-border);
+  box-shadow: var(--hover-shadow);
+}
+
+.editor-entry strong {
+  font-size: 14px;
+}
+
+.editor-entry span {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
 .stats {
   display: flex;
   flex-wrap: wrap;

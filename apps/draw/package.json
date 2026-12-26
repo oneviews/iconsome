@@ -21,7 +21,8 @@
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
-    "@iconsome/svg": "workspace:*"
+    "@iconsome/svg": "workspace:*",
+    "@iconsome/ui": "workspace:*"
   },
   "devDependencies": {
     "vite": "^8.4.6"

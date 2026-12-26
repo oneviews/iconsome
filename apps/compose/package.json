@@ -23,6 +23,7 @@
   "dependencies": {
     "@iconsome/iconify": "workspace:*",
     "@iconsome/svg": "workspace:*",
+    "@iconsome/ui": "workspace:*",
     "@iconsome/weave": "workspace:*"
   },
   "devDependencies": {

@@ -1,10 +1,20 @@
 import type { IconifyJSON } from '@iconsome/iconify/schema'
+import type { SiteThemePreference, ThemeStorageLike } from '@iconsome/ui'
 import type { BooleanOperation, CompositionDocument, CompositionReferenceReport, IconLayer, Layer, LayerTransform, ReferenceSnapshot } from '@iconsome/weave'
 import type { AlignMode, ArrangeBox, DistributeAxis, LayerOffset } from './arrange.ts'
 import type { FileHandleLike } from './browser-files.ts'
 import type { IconEntry } from './catalog.ts'
 import type { SnapGuide } from './guides.ts'
 import { applyMatrix } from '@iconsome/svg'
+import {
+  applySiteThemeToDocument,
+  loadSiteThemePreference,
+  mountWorkbenchNav,
+  nextSiteThemePreference,
+  resolveSiteTheme,
+  saveSiteThemePreference,
+  siteThemeLabel,
+} from '@iconsome/ui'
 import {
   createReferenceSnapshots,
   DEFAULT_ICON_HEIGHT,
@@ -104,6 +114,7 @@ const SHELL_HTML = `
       <span class="brand-mark" aria-hidden="true">◈</span>
       <span class="brand-name">iconsome <strong>compose</strong></span>
     </div>
+    <span class="app-switcher-slot" data-role="app-switcher"></span>
     <div class="toolbar-actions" role="toolbar" aria-label="工具栏">
       <button type="button" class="tool-button" data-action="undo" title="撤销（Ctrl/Cmd+Z）" disabled>撤销</button>
       <button type="button" class="tool-button" data-action="redo" title="重做（Ctrl/Cmd+Shift+Z）" disabled>重做</button>
@@ -125,6 +136,7 @@ const SHELL_HTML = `
       <span class="doc-state" data-role="doc-state"></span>
       <span class="doc-state" data-role="layer-count"></span>
     </div>
+    <button type="button" class="mini-button theme-toggle" data-role="theme-toggle" aria-label="切换主题">主题：跟随系统</button>
   </header>
   <div class="banner" data-role="banner" role="status" hidden></div>
   <div class="reference-bar" data-role="reference-bar" role="status" hidden></div>
@@ -272,6 +284,41 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   const layerOpacityInput = queryElement<HTMLInputElement>(root, '[data-layer-field="opacity"]')
   const layerVisibleInput = queryElement<HTMLInputElement>(root, '[data-layer-field="visible"]')
   const layerLockedInput = queryElement<HTMLInputElement>(root, '[data-layer-field="locked"]')
+  const themeToggle = queryElement<HTMLButtonElement>(root, '[data-role="theme-toggle"]')
+  const prefersDarkQuery = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-color-scheme: dark)')
+    : null
+  let themePreference: SiteThemePreference = loadSiteThemePreference(readThemeStorage())
+  mountWorkbenchNav(queryElement<HTMLElement>(root, '[data-role="app-switcher"]'), 'compose', document)
+
+  function readThemeStorage(): ThemeStorageLike | null {
+    try {
+      return window.localStorage
+    }
+    catch {
+      return null
+    }
+  }
+
+  function applyTheme(): void {
+    const resolved = resolveSiteTheme(themePreference, prefersDarkQuery?.matches ?? false)
+    applySiteThemeToDocument(document.documentElement, resolved)
+    const label = siteThemeLabel(themePreference)
+    themeToggle.textContent = label
+    themeToggle.setAttribute('aria-label', `${label}，点击切换主题`)
+    themeToggle.setAttribute('aria-pressed', String(themePreference !== 'system'))
+    themeToggle.title = '切换主题（跟随系统 / 浅色 / 深色）'
+  }
+
+  themeToggle.addEventListener('click', () => {
+    themePreference = nextSiteThemePreference(themePreference)
+    saveSiteThemePreference(themePreference, readThemeStorage())
+    applyTheme()
+  })
+  prefersDarkQuery?.addEventListener('change', () => {
+    if (themePreference === 'system')
+      applyTheme()
+  })
 
   let catalog: NamespaceCatalog
   try {
@@ -1685,6 +1732,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   renderNamespaceOptions()
   renderIconGrid()
   renderStatePanels()
+  applyTheme()
 
   return { state }
 }

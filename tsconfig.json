@@ -3,6 +3,7 @@
     { "path": "./packages/svg" },
     { "path": "./packages/iconify" },
     { "path": "./packages/weave" },
+    { "path": "./packages/ui" },
     { "path": "./apps/draw" },
     { "path": "./apps/compose" }
   ],

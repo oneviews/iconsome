@@ -11,12 +11,13 @@ iconsome 是面向 Iconify 生态的图标工作台，三个核心能力 + 静�
 | ① 单图标编辑器 | `apps/draw` + `packages/svg` | 编辑单个 SVG 图标：画布、节点/路径、属性、导出 |
 | ② Iconify 命名空间 | `packages/iconify` + `sets/` | 命名空间（icon set）schema、校验、构建、导出、贡献 CLI |
 | ③ 命名空间组合编辑器 | `apps/compose` + `packages/weave` | 引用 ≥2 个命名空间图标做图层组合、变换、合成与导出 |
-| 静态预览站点 | `apps/site` | 将 `sets/` 命名空间预览数据展示为可静态托管的文档 / 预览站点 |
+| 静态预览站点 | `apps/site` | 将 `sets/` 命名空间预览数据展示为可静态托管的文档 / 预览站点，并作为三应用统一门户 |
+| 共享界面外壳 | `packages/ui` | 三应用共享的主题偏好（`iconsome-site-theme`）、应用切换导航与共享样式，无业务包依赖 |
 
 ```text
 iconsome/
 ├── apps/{draw,compose,site}/   # 应用（Vite）
-├── packages/{svg,iconify,weave}/ # 共用库
+├── packages/{svg,iconify,weave,ui}/ # 共用库
 ├── sets/<prefix>/              # Iconify 命名空间源：iconify.json + icons/*.svg
 ├── docs/                       # 架构、路线图、贡献指南
 └── .github/                    # CI、部署 workflow、Issue / PR 模板
@@ -28,7 +29,7 @@ iconsome/
 
 1. [README.md](README.md) — 项目概览、仓库结构、开发命令
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 能力边界、包职责、依赖方向
-3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M9）
+3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M20）
 4. [CONTRIBUTING.md](CONTRIBUTING.md) — 分支、提交、PR、CI 与合并规范
 5. [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md) 与 [sets/README.md](sets/README.md) — 图标 / 命名空间规范
 6. 涉及包的 README：`packages/*/README.md`、`apps/*/README.md`
@@ -65,11 +66,11 @@ CI 与本地一致：`check`（PR 规范 + lint / typecheck / test）与 `iconif
 只允许自上而下依赖（详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)）：
 
 ```text
-draw     ──▶ svg
+draw     ──▶ svg, ui
 iconify  ──▶ svg
 weave    ──▶ svg, iconify
-compose  ──▶ svg, iconify, weave
-site     ──▶ iconify
+compose  ──▶ svg, iconify, weave, ui
+site     ──▶ iconify, ui
 ```
 
 禁止项：
@@ -78,6 +79,7 @@ site     ──▶ iconify
 - `packages/svg` 不依赖任何 workspace 包，不出现 icon / namespace / editor 等业务概念。
 - `packages/iconify` 不依赖 UI 框架，保证可在 CI / CLI / 外部贡献者环境独立运行。
 - `packages/weave` 只处理组合领域，不关心文件系统 / UI 状态。
+- `packages/ui` 只放三应用共享的界面外壳（主题偏好、应用切换导航、共享样式），不依赖业务包，也不反向依赖任何 `apps/*`。
 - 不要绕过 CI / 分支保护直接向 `main` 推送；不要提交密钥、token、私钥、`.env`。
 - 不要修改本机其它仓库（例如 `~/macos`）；不要修改 GitHub 账号级安全设置，除非用户明确同意。
 
@@ -125,7 +127,7 @@ site     ──▶ iconify
   4. 涉及新建仓库、账号级设置、迁移或其它不可逆操作的方向放最后，并在开工前再次取得用户明确批准（⛔ 人工门）。
 - **开始与收尾**：开始某方向时，将对应 Epic（及第一个任务）设为 `In Progress`；完成后关闭任务、Epic 与里程碑，卡片设为 `Done`，更新 `docs/ROADMAP.md` 与本节队列，再进入下一个 Todo。
 - **优先级字段**：`p1` 为当前有序队列中的待推进项，`p2` 为排在后面或需要用户确认的项；顺序以本节队列与 Todo 条目为准，调整顺序时同步更新 issue 与本文件。
-- **当前 Todo 波次（按序）**：暂无待办（M15–M18 已完成；新方向先建 Epic 并加入 Project #2 `Todo` 后再按本原则推进）
+- **当前 Todo 波次（按序）**：M21 跨应用动作闭环（Epic [#163](https://github.com/oneviews/iconsome/issues/163)，任务 [#166](https://github.com/oneviews/iconsome/issues/166)、[#167](https://github.com/oneviews/iconsome/issues/167)）；M20 已完成
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）
@@ -185,7 +187,7 @@ gh label create "priority: p2" --description "低优先级" --color ededed
 - **只允许通过 [.github/workflows/deploy.yml](.github/workflows/deploy.yml) 部署**：触发为 `workflow_dispatch` 与 `push tags: ['v*']`（PR 不触发）。**禁止在本机手工修改服务器文件 / nginx 配置**；主机初始化仅在人工门批准后执行 `scripts/init-done.sh`。
 - 部署密钥只存放在 GitHub Secrets：`DEPLOY_SSH_KEY`（私钥）、`DEPLOY_HOST`（`143.198.142.18`）、`DEPLOY_USER`（`one`）；仅部署 job 的部署步骤注入，日志不打印私钥。禁止把任何 secret 值写入仓库、PR、Issue 或日志。
 - 部署流程：Checkout → `pnpm install --frozen-lockfile` → `pnpm build`（构建 `apps/site/dist`、`apps/draw/dist`、`apps/compose/dist`）→ 发布到 `/srv/iconsome/releases/<GITHUB_SHA>/`（site 到根目录，draw 到 `draw/`，compose 到 `compose/`）→ `ln -sfn` 原子切换 `/srv/iconsome/current` → `sudo -n nginx -t && sudo -n systemctl reload nginx` → `curl` 校验站点首页、`/healthz`、资源直链 `/icons/example/check.svg` / `/icons/example/iconify.json`，以及 `/draw/`、`/compose/` 的 HTML 与相对 JS 资源。
-- 线上地址：站点 https://icon.thousandone.io/ 、单图标编辑器 https://icon.thousandone.io/draw/ 、组合编辑器 https://icon.thousandone.io/compose/ （draw/compose 使用 `base: './'` 相对资源路径以支持子路径部署）。
+- 线上地址：站点 https://icon.thousandone.io/ 、单图标编辑器 https://icon.thousandone.io/draw/ 、组合编辑器 https://icon.thousandone.io/compose/ （draw/compose 使用 `base: './'` 相对资源路径以支持子路径部署）。三应用顶栏共享「预览站点 / 单图标编辑器 / 组合编辑器」应用切换与 `iconsome-site-theme` 主题偏好。
 - 回滚方式（保留历史 `releases/`，无需重建）：
   ```sh
   ssh done 'ls -1t /srv/iconsome/releases'
