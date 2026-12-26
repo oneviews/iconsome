@@ -66,7 +66,7 @@ test('resolves preview icons across namespaces and caches them', () => {
   const dot = catalog.getIcon('other:dot')
   assert.equal(check?.reference, 'example:check')
   assert.equal(check?.width, 24)
-  assert.ok(check?.svg.includes('M20 6 9 17l-5-5'))
+  assert.ok(check?.svg.includes('M20 6 L9 17 L4 12'))
   assert.equal(dot?.canonicalName, 'dot')
   assert.equal(catalog.getIcon('example:check'), check)
   assert.equal(catalog.getIcon('other:missing'), undefined)

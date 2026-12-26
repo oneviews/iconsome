@@ -293,8 +293,9 @@ test('cli add normalizes a source SVG, syncs the manifest and supports --force',
 
     const manifestPath = join(setsRoot, 'acme', 'iconify.json')
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as IconifyJSON
-    assert.ok(manifest.icons.circle?.body.includes('cx="12"'))
-    assert.ok(manifest.icons.circle?.body.includes('r="8"'))
+    assert.ok(manifest.icons.circle?.body.startsWith('<path '))
+    assert.ok(manifest.icons.circle?.body.includes('fill="none"'))
+    assert.ok(manifest.icons.circle?.body.includes('stroke="currentColor"'))
     assert.equal(manifest.info?.total, 1)
     assert.match(manifest.info?.version ?? '', /^0\.1\.0\+[0-9a-f]{8}$/)
     const sourceText = readFileSync(join(setsRoot, 'acme', 'icons', 'circle.svg'), 'utf8')
@@ -332,8 +333,8 @@ test('cli add normalizes a source SVG, syncs the manifest and supports --force',
     assert.equal(updated.status, 0, updated.stderr)
     assert.match(updated.stdout, /\[UPDATED\] acme:circle -> /)
     const updatedManifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as IconifyJSON
-    assert.ok(updatedManifest.icons.circle?.body.includes('cx="4"'))
-    assert.ok(updatedManifest.icons.circle?.body.includes('r="2"'))
+    assert.ok(updatedManifest.icons.circle?.body.startsWith('<path '))
+    assert.ok(updatedManifest.icons.circle?.body.includes('fill="currentColor"'))
 
     const help = runCli(['add', '--help'])
     assert.equal(help.status, 0)

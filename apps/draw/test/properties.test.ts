@@ -22,7 +22,6 @@ test('accepts valid color values and rejects invalid ones', () => {
     'rgb(12, 34, 56)',
     'rgba(0 0 0 / 50%)',
     'hsl(120deg 50% 50%)',
-    'url(#gradient)',
     'var(--brand)',
   ]) {
     assert.equal(isValidColorValue(value), true, `expected ${value} to be valid`)
@@ -35,6 +34,7 @@ test('accepts valid color values and rejects invalid ones', () => {
     'not-a-color',
     'rgb()',
     'javascript:alert(1)',
+    'url(#gradient)',
     'url(http://x)',
     'red; background: blue',
   ]) {
@@ -47,7 +47,7 @@ test('validatePropertyValue handles color properties', () => {
   assert.deepEqual(validatePropertyValue('stroke', ''), { ok: true, value: null })
   assert.deepEqual(validatePropertyValue('fill', 'nope'), {
     ok: false,
-    message: '无效的颜色值（支持 none / #hex / 颜色名 / rgb() / url(#id)）',
+    message: '无效的颜色值（支持 none / currentColor / #hex / 颜色名 / rgb()）',
   })
 })
 

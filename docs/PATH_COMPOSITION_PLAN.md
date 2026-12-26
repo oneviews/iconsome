@@ -1,6 +1,6 @@
 # Path-first 与造字组合语言改造计划
 
-状态：规划完成，待按 Todo 队列逐阶段实施（M22–M27）
+状态：M22 已完成（#173），M23–M27 待按 Todo 队列逐阶段实施
 关联 Epic：[Epic #172 Path-first 与造字组合语言改造](https://github.com/oneviews/iconsome/issues/172)
 规划任务：[Task #179 落盘改造计划](https://github.com/oneviews/iconsome/issues/179)
 
@@ -33,10 +33,10 @@ iconsome 从“图标库 + 编辑器”收敛为：
 规范字形的 `body` 只允许：
 
 - 几何元素：`<path>`（可多个）
-- 受控展示属性白名单（最终集合在 M22 固化，初始建议）：
+- 受控展示属性白名单（M22 已固化）：
   - `d`
-  - `fill` / `fill-rule` / `fill-opacity`
-  - `stroke` / `stroke-width` / `stroke-linecap` / `stroke-linejoin` / `stroke-opacity`
+  - `color` / `fill` / `fill-rule` / `fill-opacity`
+  - `stroke` / `stroke-width` / `stroke-linecap` / `stroke-linejoin` / `stroke-miterlimit` / `stroke-opacity`
   - `opacity`
   - `clip-rule`
 - 推荐颜色约定：单色主题图标使用 `fill="currentColor"` / `stroke="currentColor"`；多色图标用多个 `<path>` 固定颜色或显式样式。
@@ -46,7 +46,12 @@ iconsome 从“图标库 + 编辑器”收敛为：
 - 基础形状（`rect` / `circle` / `ellipse` / `line` / `polyline` / `polygon`）在导入/构建/绘制提交时转为 path。
 - `transform` 优先烘焙进 path 坐标；图标级 Iconify transform（rotate/hFlip/vFlip/left/top）仍保留在字形/解析层。
 - 不允许 `<g>` / `<defs>` / `<style>` / 内联事件 / 外部引用进入规范 body。
-- **描边策略（M22 决策门）**：规范字形允许 path 上的 `stroke` 属性；布尔运算只作用于可填充闭合几何，描边图标通过 `outline()` 展开为轮廓 path 后才能参与布尔，或明确拒绝并提示。M22 需要固化默认策略与转换边界。
+- **描边策略（M22 已固化）**：规范字形保留 path 上的 `stroke` 等展示属性；布尔运算只作用于 path 几何数据。当前 compose 布尔统一解析 path 的 `d` 几何；精确的描边轮廓展开（`outline()`）在 M24 作为独立能力实现，不把视觉描边误当作填充布尔。
+- **规范化约定（M22 已落地）**：
+  - 默认路径精度为 4 位小数；基础形状转 path，root/group/element `transform` 与 viewBox 平移烘焙进 path 坐标。
+  - 支持 `path` / `rect` / `circle` / `ellipse` / `line` / `polyline` / `polygon` 与 `g` 容器；移除注释、`title`/`desc`/`metadata`/`defs`/`style`/`script`/`foreignObject` 与动画；`text`/`use`/`image` 等可见不支持元素报错。
+  - 内联 `style` 中的受控展示属性转换为 path 属性；`url(...)` 渐变/引用、事件属性、`id`/`class` 不进入规范 body。
+  - `packages/svg` 提供 `canonicalizeSvgDocument` / `shapeToPathData` / `normalizePathData`；`@iconsome/iconify` 规范化与校验强制 path-only；`apps/draw` 形状工具直接生成 path，打开/导出/保存统一规范化。
 
 ### 2. 字库与语义词典
 
@@ -142,7 +147,7 @@ iconsome 从“图标库 + 编辑器”收敛为：
 | 里程碑 | 任务 | 范围与交付 | 验收标准 | 依赖 |
 |---|---|---|---|---|
 | 规划 | [#179](https://github.com/oneviews/iconsome/issues/179) | 落盘本计划，更新 ROADMAP/AGENTS Todo 队列 | 文档合并且 backlog 入队 | — |
-| M22 Path-only 规范化基座 | [#173](https://github.com/oneviews/iconsome/issues/173) | canonical 规则与属性白名单；形状转 path、transform 烘焙、精度/格式规范化；Iconify normalize/validate 并迁移现有 sets；draw 形状工具产出/提交 path、属性/节点编辑统一 | 全部 `sets/` path-only 且校验通过；视觉回归通过；draw 节点编辑与 compose 布尔覆盖全部规范几何 | #179 |
+| M22 Path-only 规范化基座（✅ 已完成） | [#173](https://github.com/oneviews/iconsome/issues/173) | canonical 规则与属性白名单；形状转 path、transform 烘焙、精度/格式规范化；Iconify normalize/validate 并迁移现有 sets；draw 形状工具产出/提交 path、属性/节点编辑统一 | 全部 `sets/` path-only 且校验通过；视觉回归通过；draw 节点编辑与 compose 布尔覆盖全部规范几何 | #179 |
 | M23 语义词典与多语义字库 | [#174](https://github.com/oneviews/iconsome/issues/174) | 语义词典 schema（senses/labels/roles/anchors/related）；侧车加载 API 与校验；Iconify 输出兼容；site 语义检索与 compose 锚点读取 | 一字多义可查询；中英标签/角色/锚点可用；标准 Iconify 导出不破坏 | #173 |
 | M24 造字表达式语言与求值器 | [#175](https://github.com/oneviews/iconsome/issues/175) | AST/parser/serializer/evaluator；n 元布尔与布局/指事操作；样式传播；描边 outline 策略；错误/限制/循环检测/版本快照 | 2+ 图标表达式确定性求值为 path-only SVG；AST↔规范字符串往返；错误清晰 | #173、#174 |
 | M25 compose 表达式双向工作台 | [#176](https://github.com/oneviews/iconsome/issues/176) | compose 画布↔AST↔规范字符串双向同步；表达式面板/错误定位；保存/打开/深链 `?expr=`；派生字保存入口 | 表达式↔画布双向一致；分享/刷新可还原；错误不破坏画布 | #173、#175 |
@@ -151,8 +156,8 @@ iconsome 从“图标库 + 编辑器”收敛为：
 
 ## 五、决策门（开阶段时必须先固化）
 
-1. **描边与布尔（M22/M24）**：规范字形保留 stroke 属性；`outline()` 展开后参与布尔，或对描边图标禁止布尔并提示；记录转换保真边界。
-2. **属性白名单与精度（M22）**：最终 canonical 属性集合、默认精度/量化网格、transform 烘焙策略与错误处理。
+1. **描边与布尔（M24，M22 已固化基础策略）**：规范字形保留 stroke 属性；`outline()` 展开后参与布尔，或对描边图标明确提示；记录转换保真边界。
+2. **属性白名单与精度（M22 已固化）**：最终 canonical 属性集合、默认 4 位小数精度、transform 烘焙与不支持的 SVG 特性错误策略。
 3. **语义词典范围（M23）**：侧车文件路径/格式、角色词表、锚点定义；避免语义模型过度膨胀。
 4. **表达式规范（M24）**：规范函数名/参数、布局网格与锚点规则、样式传播、结果尺寸/viewBox 规则、限制参数。
 5. **派生字存储与版本（M27）**：派生字注册表位置、命名空间/前缀分配、版本快照与再导出策略。

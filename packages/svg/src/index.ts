@@ -1,5 +1,29 @@
 export { computeElementBBox, computePathBBox, transformBBox, unionBBox } from './bbox.ts'
 export type { BBox, ElementBBoxOptions } from './bbox.ts'
+export {
+  CANONICAL_PATH_ATTRIBUTE_SET,
+  CANONICAL_PATH_ATTRIBUTES,
+  CANONICAL_PATH_PRESENTATION_ATTRIBUTE_SET,
+  CANONICAL_PATH_PRESENTATION_ATTRIBUTES,
+  canonicalizeSvgDocument,
+  ellipseToPathData,
+  formatCanonicalNumber,
+  lineToPathData,
+  normalizePathData,
+  normalizePrecision,
+  polylineToPathData,
+  rectToPathData,
+  shapeToPathData,
+  SvgCanonicalizeError,
+  transformCanonicalPathData,
+} from './canonical.ts'
+export type {
+  CanonicalizeSvgOptions,
+  EllipsePathInput,
+  LinePathInput,
+  RectPathInput,
+  SvgCanonicalizeErrorCode,
+} from './canonical.ts'
 export { SvgParseError } from './errors.ts'
 export {
   applyMatrix,

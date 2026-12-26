@@ -19,29 +19,27 @@ Iconify 命名空间（icon set / `prefix`）的 schema、校验、构建、导�
 
 将 `icons/<name>.svg` 规范化成 `iconify.json` 的 `body` 与尺寸（`NormalizedIcon`：`{ body, width, height }`），实现基于 `@iconsome/svg`，纯函数、可直接在 Node/CI 运行。`normalizedIconToSvg(icon)` 可还原为独立 SVG 源文件（用于回写/预览）。
 
+**核心规则：M22 起输出为 path-only canonical body** —— 只包含一个或多个 `<path>`，以及受控展示属性白名单；不支持全量 SVG 兼容。
+
 ### 尺寸与 viewBox
 
 - 输入必须是可解析的 SVG，根元素必须是 `<svg>`，且必须包含合法 `viewBox="minX minY width height"`（宽高 > 0）；缺失或非法会抛出带错误码的 `IconNormalizeError`。
-- 输出的 `width` / `height` 取自 viewBox（保留最多 6 位小数）；`viewBox` 原点统一到 `0 0`：当 `minX/minY` 非 0 时，内容包裹在 `<g transform="translate(-minX -minY)">` 中。
-- 不再保留根元素的 `width` / `height` / `viewBox` 等布局属性；根元素上的可继承表现属性（`fill`、`stroke`、`stroke-width`、`opacity`、`style` 等）会移到包裹 `<g>` 上以保持外观。
+- 输出的 `width` / `height` 取自 viewBox（保留最多 6 位小数）；`viewBox` 原点统一到 `0 0`：当 `minX/minY` 非 0 时，通过矩阵烘焙把 `translate(-minX, -minY)` 应用到 path 坐标，不再生成 `<g>` 包裹。
+- 不再保留根元素的 `width` / `height` / `viewBox` 等布局属性；根元素/分组上的可继承展示属性（`fill`、`stroke`、`stroke-width`、`opacity`、`color` 等）会展开到每条 path 上以保持外观。
 - 不缩放图形本身；命名空间默认尺寸（如 24×24）由 `iconify.json` 的 `width` / `height` 声明，图标尺寸不同时由构建流程决定是否在图标条目上覆盖。
 
-### 颜色
+### 几何与属性
 
-- **原样保留**所有颜色值：`currentColor`、`none`、命名色、`#hex`、`rgb()/rgba()/hsl()`、`url(#id)` 以及 `style` 中的颜色声明，不做自动重着色或格式转换。
-- 需要主题适配的图标应在源文件中使用 `currentColor`；多色图标在 `info.palette` 中声明。
-
-### 属性与元素保留策略
-
-- **属性白名单**：只保留标准 SVG 几何 / 表现 / 结构 / 渐变 / 滤镜 / 裁剪等属性（如 `d`、`transform`、`fill`、`stroke-*`、`opacity`、`clip-path`、`mask`、`filter`、`gradientUnits`、`stdDeviation`…）；`id` / `class` / `style` 保留，以便引用 `<defs>`、`url(#id)` 与样式。
-- **移除非规范内容**：`data-*`、`aria-*`、`role`、`focusable`、事件属性 `on*`、未知自定义属性、编辑元数据命名空间属性（`inkscape:*`、`sodipodi:*`、`sketch:*` 等）全部剔除；`xmlns` / `xmlns:*` 不进入 body。
-- **元素处理**：移除 `<script>`、`<foreignObject>`、`<metadata>`、`<title>`、`<desc>` 与动画元素（`animate*`/`set`/`discard`）；非 SVG 命名空间或未知元素丢弃；`<defs>` / `<style>` / 渐变 / 裁剪 / 遮罩 / 滤镜保留。`xlink:href` 转为 `href`，`javascript:` 协议的 `href` 会被剔除。
-- **文本与空白**：注释与纯空白文本节点移除；`<text>` 等有意义的文本内容保留。属性统一按名称排序、使用双引号，空元素统一为自闭合标签，输出紧凑无换行。
+- **几何元素**：只输出 `<path>`。输入支持 `path`、`rect`（含 `rx/ry`）、`circle`、`ellipse`、`line`、`polyline`、`polygon`，以及 `g` 容器；基础形状转换为 path，`transform` 与 viewBox 平移烘焙进 path 坐标。
+- **展示属性白名单**：`d`、`color`、`fill`、`fill-opacity`、`fill-rule`、`stroke`、`stroke-opacity`、`stroke-width`、`stroke-linecap`、`stroke-linejoin`、`stroke-miterlimit`、`opacity`、`clip-rule`；其余属性（`id`、`class`、`style`、`data-*`、`aria-*`、事件/未知属性等）不进入 body。
+- **精度**：path 坐标默认归整到 4 位小数；输出属性按名称排序、双引号、空元素自闭合、紧凑无换行。
+- **颜色**：保留 `currentColor`、`none`、命名色、`#hex`、`rgb()/rgba()/hsl()` 等受控颜色值；不支持 `url(#id)` / 渐变 / 外部引用（会抛出 `unsupported-svg`）；内联 `style` 中的受控展示属性转换为属性。
+- **元素处理**：移除非渲染/不安全内容：`title`、`desc`、`metadata`、`defs`、`script`、`style`（元素）、`foreignObject`、动画元素、注释与纯空白文本；`text` / `use` / `image` 等可见但不支持的元素会报 `unsupported-svg`，避免静默丢失图形。
 - **幂等性**：对同一输入重复调用结果一致；`normalizeIconSvg(normalizedIconToSvg(result))` 与 `result` 完全一致。
 
 ### 错误
 
-`IconNormalizeError` 带 `code`（`empty` / `invalid-svg` / `invalid-root` / `missing-viewbox` / `invalid-viewbox` / `empty-body`）与可读中文消息，适用于 CLI / CI 直接定位问题。
+`IconNormalizeError` 带 `code`（`empty` / `invalid-svg` / `invalid-root` / `missing-viewbox` / `invalid-viewbox` / `empty-body` / `unsupported-svg` / `invalid-geometry`）与可读中文消息，适用于 CLI / CI 直接定位问题。
 
 ## 贡献工具（`iconify init` / `add` / `alias` / `remove` / `meta` / `list`）
 
@@ -103,7 +101,7 @@ node packages/iconify/src/cli.ts --json sets        # JSON 输出
   - JSON：重复键检测（`findDuplicateJsonKeys`）、未知字段、`info` 元信息类型；`info.total` 必须为非负整数且与实际图标 + 别名数量一致；`info.height` 为正数或非空正数数组；`info.version`/`info.category` 非空；`info.tags` 非空且大小写不敏感唯一；`info.author` / `info.license` 的可选字段类型校验。
   - 命名与重复：非法 prefix / 图标名 / 保留名；`icons` 与 `aliases` 重名；源文件名大小写重复。
   - 尺寸：顶层 `width` / `height` 必填且为正数；图标覆盖尺寸为正数且与源文件 viewBox 一致；无覆盖时须与命名空间默认尺寸一致。
-  - body：非空、合法 SVG 标记、不含外层 `<svg>`、不包含 `script` / `foreignObject` / `on*` / `javascript:`；必须与对应 `icons/<name>.svg` 的规范化结果一致。
+  - body：非空、合法 SVG 标记、不含外层 `<svg>`；必须为 path-only（只允许 `<path>` 与属性白名单，禁止 `g` / `rect` / `circle` 等其它元素及 `id`/`class`/`style` 属性）；路径 `d` 必须可解析；必须与对应 `icons/<name>.svg` 的规范化结果一致。
   - aliases：`parent` 必须存在且为 `icons` 中的图标；alias 不含 `body` 且不应有独立源文件；每个图标必须有对应源文件。
 - 常用错误码：`invalid-prefix`、`prefix-mismatch`、`invalid-icon-name`、`duplicate-name`、`duplicate-json-key`、`duplicate-info-tag`、`info-total-mismatch`、`duplicate-source-file`、`invalid-size`、`size-mismatch`、`empty-body`、`invalid-body`、`unsafe-body`、`body-mismatch`、`missing-source`、`orphan-source`、`alias-source-file`、`invalid-alias-parent`、`invalid-source`。
 - 程序 API：`validateIconifyData(data, options?)`、`validateNamespaceDirectory(dir, options?)`、`validateSetsRoot(setsRoot, options?)`、`findDuplicateJsonKeys(json)`。

@@ -37,6 +37,38 @@ const normalized = normalizeSvgText(source, {
 - 序列化会规范化标签内部空白（属性之间输出单个空格）；元素间的文本/空白节点默认原样保留。
 - 纯函数、零外部依赖，可在 Node / CI 中直接运行。
 
+## Path-only 规范化（canonical）
+
+```ts
+import {
+  CANONICAL_PATH_ATTRIBUTES,
+  canonicalizeSvgDocument,
+  ellipseToPathData,
+  lineToPathData,
+  normalizePathData,
+  parseSvg,
+  rectToPathData,
+  shapeToPathData,
+} from '@iconsome/svg'
+
+// 基础图形 → 规范 path 数据
+rectToPathData({ x: 2, y: 3, width: 8, height: 4 }) // M2 3 H10 V7 H2 Z
+ellipseToPathData({ cx: 12, cy: 12, rx: 8, ry: 8 })
+lineToPathData({ x1: 1, y1: 2, x2: 5, y2: 6 })
+normalizePathData('M0 0h24v24H0z') // M0 0 H24 V24 H0 Z
+
+// 整个文档 → 仅含 <path> 的规范文档（形状转换、transform/viewBox 烘焙、属性继承展开）
+const canonical = canonicalizeSvgDocument(parseSvg(source), {
+  precision: 4,
+  translateViewBox: true,
+})
+```
+
+- 规范几何只允许 `<path>`；展示属性白名单见 `CANONICAL_PATH_ATTRIBUTES`（`d`、`color`、`fill*`、`stroke*`、`opacity`、`clip-rule`），不保留 `id` / `class` / `style` / 事件属性。
+- 支持输入基础形状 `rect`（含 `rx/ry`）、`circle`、`ellipse`、`line`、`polyline`、`polygon` 与 `g` 容器；`transform` 与 viewBox 平移烘焙进 path 坐标。
+- 内联 `style` 中的受控展示属性会转换为属性；`url(...)` 渐变引用、`text` / `use` / `image` 等不支持元素抛出 `SvgCanonicalizeError`（带 `code`）。
+- 默认保留 4 位小数；`shapeToPathData(element, precision)` 可直接读取单个元素的几何属性。
+
 ## 几何与变换
 
 ```ts
