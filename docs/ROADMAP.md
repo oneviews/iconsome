@@ -2,7 +2,7 @@
 
 里程碑对应 GitHub Milestones 与 Project 看板；详细任务在 Issues 中跟踪。
 
-> 状态：**M0–M15 已完成**。
+> 状态：**M0–M16 已完成**。
 
 ## M0 工程基座（Epic #1）· ✅ 已完成
 
@@ -187,13 +187,23 @@
 
 退出条件：空白新建后可绘制矩形/椭圆/线段并移动/复制/删除/调整层级，保存导出合法 SVG，`pnpm lint` / `typecheck` / `test` 全绿。
 
+## M16 compose 图层属性与画布直接操作（Epic #132）· ✅ 已完成
+
+目标：为组合编辑器补齐图层模型属性的 UI 入口与画布直接变换手柄。
+
+- `compose`：状态层新增 `updateLayerProperties` / `updateSelectedLayerProperties`（名称/显示/锁定/不透明度校验与撤销），锁定图层禁止画布选择、拖拽、变换、删除、复制、排序、分组与布尔（#142）
+- `compose`：检查器新增图层名称、不透明度、显示/锁定控件；图层列表新增隐藏/锁定标记与快速显隐/锁定按钮（#142）
+- `compose`：单选未锁定图层时选中框提供四角等比缩放手柄与顶部旋转手柄（`Shift` 15° 吸附、中心锚点、实时预览、松手单步提交）；新增 `handles` 模块与单测（#142）
+- 文档、changeset 与发布更新（#143）
+
+退出条件：可通过 UI 管理图层显隐/锁定/透明度/重命名，并可在画布拖拽缩放与旋转手柄完成变换，`pnpm lint` / `typecheck` / `test` 全绿。
+
 ## Todo 队列（按逻辑顺序逐个推进）
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. [M16 compose：图层属性与画布直接操作（Epic #132）](https://github.com/oneviews/iconsome/issues/132) → 显隐/锁定/透明度/重命名与画布缩放旋转手柄
-2. [M17 site：图标资源直链与下载（Epic #133）](https://github.com/oneviews/iconsome/issues/133) → 静态 SVG/JSON 直链、复制链接、下载与部署校验
-3. [M18 工程与可访问性加固（Epic #134）](https://github.com/oneviews/iconsome/issues/134) → 关键路径 E2E/smoke、键盘/aria/对比度与使用示例
+1. [M17 site：图标资源直链与下载（Epic #133）](https://github.com/oneviews/iconsome/issues/133) → 静态 SVG/JSON 直链、复制链接、下载与部署校验
+2. [M18 工程与可访问性加固（Epic #134）](https://github.com/oneviews/iconsome/issues/134) → 关键路径 E2E/smoke、键盘/aria/对比度与使用示例
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 
