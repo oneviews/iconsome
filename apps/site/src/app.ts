@@ -1,6 +1,7 @@
 import type { PreviewNamespace } from '@iconsome/iconify'
 import type { SiteRoute } from './routes.ts'
 import type { SiteData, SiteIcon, SiteIconKind, SiteNamespace } from './site-data.ts'
+import { applySiteThemeToDocument, mountWorkbenchNav } from '@iconsome/ui'
 import {
   buildIconAssetPath,
   buildIconDownloadName,
@@ -54,6 +55,7 @@ const SHELL_HTML = `
       <a href="#/icons" data-role="nav-collection">全部图标</a>
     </nav>
     <span class="site-tagline">Iconify 命名空间预览</span>
+    <span class="app-switcher-slot" data-role="app-switcher"></span>
     <button type="button" class="ghost-button theme-toggle" data-action="cycle-theme" aria-label="切换主题">主题：跟随系统</button>
   </header>
   <main id="main-content" class="site-main" data-role="view" tabindex="-1"></main>
@@ -122,6 +124,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   const downloadJsonLink = queryElement<HTMLAnchorElement>(root, '[data-role="download-json"]')
   const toast = queryElement<HTMLElement>(root, '[data-role="toast"]')
   const themeToggle = queryElement<HTMLButtonElement>(root, '[data-action="cycle-theme"]')
+  const appSwitcher = queryElement<HTMLElement>(root, '[data-role="app-switcher"]')
+  mountWorkbenchNav(appSwitcher, 'site', document)
   const prefersDarkQuery = typeof window.matchMedia === 'function'
     ? window.matchMedia('(prefers-color-scheme: dark)')
     : null
@@ -153,9 +157,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
 
   function applyTheme(): void {
     const resolved = resolveSiteTheme(themePreference, prefersDarkQuery?.matches ?? false)
-    const rootElement = document.documentElement
-    rootElement.dataset.theme = resolved
-    rootElement.style.colorScheme = resolved
+    applySiteThemeToDocument(document.documentElement, resolved)
     const label = siteThemeLabel(themePreference)
     themeToggle.textContent = label
     themeToggle.setAttribute('aria-label', `${label}，点击切换主题`)
@@ -263,12 +265,14 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         <h1>命名空间</h1>
         <p class="hero-lead">还没有可预览的命名空间。</p>
         <p class="empty-hint">请在仓库 <code>sets/&lt;prefix&gt;/iconify.json</code> 添加命名空间后重新构建站点。</p>
+        ${renderEditorEntries()}
       </section>`
       return
     }
     view.innerHTML = `<section class="hero">
       <h1>命名空间</h1>
       <p class="hero-lead">浏览 iconsome 的 Iconify 命名空间与图标，支持搜索、预览，并复制 <code>prefix:name</code> 引用或 SVG 源码。</p>
+      ${renderEditorEntries()}
       <div class="stats">
         <span class="stat"><strong>${data.namespaces.length}</strong> 个命名空间</span>
         <span class="stat"><strong>${data.iconCount}</strong> 个图标</span>
@@ -281,6 +285,19 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     </section>
     <section class="home-content" data-role="home-content"></section>`
     renderHomeContent()
+  }
+
+  function renderEditorEntries(): string {
+    return `<div class="editor-entry-grid" aria-label="编辑器入口">
+      <a class="editor-entry" href="/draw/">
+        <strong>单图标编辑器</strong>
+        <span>绘制、调整并导出单个 SVG 图标</span>
+      </a>
+      <a class="editor-entry" href="/compose/">
+        <strong>组合编辑器</strong>
+        <span>把命名空间图标组合成新图形</span>
+      </a>
+    </div>`
   }
 
   function renderHomeFilters(): string {
