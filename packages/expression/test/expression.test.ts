@@ -188,6 +188,22 @@ test('supports mark with semantic anchors and rejects disallowed anchors', () =>
   assert.equal((centered.body.match(/<path /g) ?? []).length, 2)
 })
 
+test('supports raw path atoms and transform pivot/opacity options', () => {
+  const raw = evaluateExpression('path(d="M0 0 H10 V10 H0 Z", fill="currentColor", height=48, width=48)', shapeContext())
+  assert.equal(raw.width, 48)
+  assert.equal(raw.height, 48)
+  assert.equal(raw.body, '<path d="M0 0 H10 V10 H0 Z" fill="currentColor"/>')
+  assert.equal(raw.references.length, 0)
+
+  const transformed = evaluateExpression('transform(path(d="M0 0 H10 V10 H0 Z", width=48, height=48), opacity=0.5, pivotX=0, pivotY=0, rotate=90, x=1, y=2)', shapeContext())
+  assert.equal(transformed.width, 48)
+  assert.equal(transformed.height, 48)
+  assert.match(transformed.body, /opacity="0.5"/)
+  assert.match(transformed.body, /^<path d="M1 2 L1 12 L-9 12 L-9 2 Z"/)
+  expectError(() => evaluateExpression('path(width=24)', shapeContext()), 'invalid-option', /d/)
+  expectError(() => evaluateExpression('transform(path(d="M0 0 H1"), opacity=1.5)', shapeContext()), 'invalid-option')
+})
+
 test('supports transform and at with canonical option sorting', () => {
   const transformed = evaluateExpression('transform(example:check, flipX=true, rotate=90, scale=2, x=1, y=2)', REAL_CONTEXT)
   assert.equal(transformed.width, 24)

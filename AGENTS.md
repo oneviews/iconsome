@@ -73,7 +73,7 @@ draw     ──▶ svg, ui
 iconify  ──▶ svg
 weave    ──▶ svg, iconify
 expression ──▶ svg, iconify, weave, lexicon
-compose  ──▶ svg, iconify, weave, lexicon, ui
+compose  ──▶ svg, iconify, weave, lexicon, expression, ui
 site     ──▶ iconify, lexicon, ui
 ```
 
@@ -137,7 +137,8 @@ site     ──▶ iconify, lexicon, ui
   - M22 Path-only 规范化基座（[#173](https://github.com/oneviews/iconsome/issues/173)）· ✅ 已完成
   - M23 语义词典与多语义字库（[#174](https://github.com/oneviews/iconsome/issues/174)）· ✅ 已完成
   - M24 造字表达式语言与求值器（[#175](https://github.com/oneviews/iconsome/issues/175)）· ✅ 已完成
-  - 下一步：M25 compose 表达式双向工作台（[#176](https://github.com/oneviews/iconsome/issues/176)）→ M26 路径最小化与传输优化（[#177](https://github.com/oneviews/iconsome/issues/177)）→ M27 派生字闭环与站点/CLI 集成（[#178](https://github.com/oneviews/iconsome/issues/178)）
+  - M25 compose 表达式双向工作台（[#176](https://github.com/oneviews/iconsome/issues/176)）· ✅ 已完成
+  - 下一步：M26 路径最小化与传输优化（[#177](https://github.com/oneviews/iconsome/issues/177)）→ M27 派生字闭环与站点/CLI 集成（[#178](https://github.com/oneviews/iconsome/issues/178)）
   - 按上述顺序逐个里程碑推进，同一时刻只推进一个方向。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 

@@ -29,7 +29,7 @@ draw ──▶ svg, ui
 iconify ──▶ svg
 weave ──▶ svg, iconify
 expression ──▶ svg, iconify, weave, lexicon
-compose ──▶ svg, iconify, weave, lexicon, ui
+compose ──▶ svg, iconify, weave, lexicon, expression, ui
 site ──▶ iconify, lexicon, ui
 ```
 

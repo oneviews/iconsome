@@ -21,6 +21,7 @@
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
+    "@iconsome/expression": "workspace:*",
     "@iconsome/iconify": "workspace:*",
     "@iconsome/lexicon": "workspace:*",
     "@iconsome/svg": "workspace:*",

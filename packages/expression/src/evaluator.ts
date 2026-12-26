@@ -144,6 +144,9 @@ const OPERATION_OPTIONS: Readonly<Record<string, readonly string[]>> = {
   transform: [
     'flipX',
     'flipY',
+    'opacity',
+    'pivotX',
+    'pivotY',
     'rotate',
     'scale',
     'scaleX',
@@ -152,6 +155,7 @@ const OPERATION_OPTIONS: Readonly<Record<string, readonly string[]>> = {
     'y',
   ],
   at: ['height', 'width', 'x', 'y'],
+  path: ['d', 'height', 'width'],
 }
 
 /** Evaluates an icon composition expression deterministically into path-only SVG. */
@@ -170,19 +174,25 @@ export function evaluateExpression(
   if (canonicalSource.length > limits.maxLength)
     throw new ExpressionError('length-limit', `表达式长度 ${canonicalSource.length} 超过上限 ${limits.maxLength}`)
   const precision = options.precision ?? 4
+  const calculationPrecision = Math.max(precision, 8)
   const registry = options.registry ?? new NamespaceRegistry(options.namespaces ?? [])
   const context: EvaluationContext = {
     registry,
     lexicons: options.lexicons ?? [],
     definitions: options.definitions ?? {},
     limits,
-    precision,
+    precision: calculationPrecision,
     references: new Map(),
     stack: [],
     nodeCount: 0,
   }
   const graphic = evaluateNode(ast, context, 0)
-  const body = graphic.paths.map(path => serializePath(path)).join('')
+  const body = graphic.paths
+    .map(path => serializePath({
+      d: normalizePathData(path.d, precision),
+      attributes: path.attributes,
+    }))
+    .join('')
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${formatCanonicalNumber(graphic.width, precision)} ${formatCanonicalNumber(graphic.height, precision)}">${body}</svg>`
   return {
     source: canonicalSource,
@@ -275,6 +285,8 @@ function evaluateCall(
       return evaluateTransform(node, args(), context)
     case 'at':
       return evaluateAt(node, args(), context)
+    case 'path':
+      return evaluatePath(node, context)
     default:
       throw new ExpressionError('unknown-operation', `未知的造字操作 "${node.name}"`)
   }
@@ -282,11 +294,11 @@ function evaluateCall(
 
 function validateOptions(node: Extract<ExpressionNode, { type: 'call' }>, context: EvaluationContext): void {
   const allowed = OPERATION_OPTIONS[node.name] ?? []
-  const isBoolean = BOOLEAN_OPERATIONS.has(node.name)
+  const allowStyle = BOOLEAN_OPERATIONS.has(node.name) || node.name === 'path'
   for (const key of Object.keys(node.options)) {
     if (allowed.includes(key))
       continue
-    if (isBoolean && STYLE_OPTION_KEYS.has(key))
+    if (allowStyle && STYLE_OPTION_KEYS.has(key))
       continue
     throw new ExpressionError('invalid-option', `操作 ${node.name} 不支持选项 "${key}"`)
   }
@@ -536,12 +548,15 @@ function evaluateTransform(
   const y = readFiniteNumberOption(node, 'y', 0)
   const flipX = readBooleanOption(node, 'flipX', false)
   const flipY = readBooleanOption(node, 'flipY', false)
+  const opacity = readOptionalUnitNumberOption(node, 'opacity')
   const cx = child.width / 2
   const cy = child.height / 2
+  const pivotX = readOptionalFiniteNumberOption(node, 'pivotX') ?? cx
+  const pivotY = readOptionalFiniteNumberOption(node, 'pivotY') ?? cy
   let matrix = identityMatrix()
   if (x !== 0 || y !== 0)
     matrix = multiplyMatrices(matrix, translateMatrix(x, y))
-  matrix = multiplyMatrices(matrix, translateMatrix(cx, cy))
+  matrix = multiplyMatrices(matrix, translateMatrix(pivotX, pivotY))
   if (rotate !== 0)
     matrix = multiplyMatrices(matrix, rotateMatrix(rotate))
   if (scaleX !== 1 || scaleY !== 1)
@@ -553,13 +568,60 @@ function evaluateTransform(
       ? -1
       : 1))
   }
-  matrix = multiplyMatrices(matrix, translateMatrix(-cx, -cy))
+  matrix = multiplyMatrices(matrix, translateMatrix(-pivotX, -pivotY))
+  let result = transformGraphic(child, matrix, context.precision)
+  if (opacity !== undefined && opacity !== 1) {
+    result = {
+      ...result,
+      paths: result.paths.map((path) => {
+        const existing = path.attributes.opacity === undefined
+          ? 1
+          : Number(path.attributes.opacity)
+        const value = Number.isFinite(existing)
+          ? existing * opacity
+          : opacity
+        const attributes = { ...path.attributes }
+        if (value === 1)
+          delete attributes.opacity
+        else
+          attributes.opacity = formatCanonicalNumber(value, context.precision)
+        return { ...path, attributes }
+      }),
+    }
+  }
   return {
-    ...transformGraphic(child, matrix, context.precision),
+    ...result,
     ...(child.sourceReference
       ? { sourceReference: child.sourceReference }
       : {}),
   }
+}
+
+function evaluatePath(
+  node: Extract<ExpressionNode, { type: 'call' }>,
+  context: EvaluationContext,
+): Graphic {
+  requireArgumentCount(node, 0, 0)
+  const d = node.options.d
+  if (typeof d !== 'string' || d.trim() === '')
+    throw new ExpressionError('invalid-option', '操作 path 需要非空字符串选项 d')
+  const width = readPositiveNumberOption(node, 'width') ?? 24
+  const height = readPositiveNumberOption(node, 'height') ?? 24
+  const attributes: Record<string, string> = {}
+  for (const key of CANONICAL_PATH_PRESENTATION_ATTRIBUTES) {
+    if (Object.hasOwn(node.options, key))
+      attributes[key] = optionStyleValue(node, key)
+  }
+  return finalizeGraphic({
+    width,
+    height,
+    paths: [
+      {
+        d: normalizePathData(d, context.precision),
+        attributes,
+      },
+    ],
+  }, context.precision)
 }
 
 function evaluateAt(
@@ -779,6 +841,24 @@ function serializePath(path: GraphicPath): string {
 
 function readOptionValue(node: Extract<ExpressionNode, { type: 'call' }>, key: string): ExpressionValue | undefined {
   return node.options[key]
+}
+
+function readOptionalFiniteNumberOption(node: Extract<ExpressionNode, { type: 'call' }>, key: string): number | undefined {
+  const value = readOptionValue(node, key)
+  if (value === undefined)
+    return undefined
+  if (typeof value !== 'number' || !Number.isFinite(value))
+    throw new ExpressionError('invalid-option', `操作 ${node.name} 的选项 ${key} 必须是有限数字`)
+  return value
+}
+
+function readOptionalUnitNumberOption(node: Extract<ExpressionNode, { type: 'call' }>, key: string): number | undefined {
+  const value = readOptionalFiniteNumberOption(node, key)
+  if (value === undefined)
+    return undefined
+  if (value < 0 || value > 1)
+    throw new ExpressionError('invalid-option', `操作 ${node.name} 的选项 ${key} 必须是 0 到 1 之间的数字`)
+  return value
 }
 
 function readFiniteNumberOption(node: Extract<ExpressionNode, { type: 'call' }>, key: string, fallback: number): number {

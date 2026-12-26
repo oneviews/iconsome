@@ -1,3 +1,4 @@
+import { EXPRESSION_PACKAGE_NAME } from '@iconsome/expression'
 import { ICONIFY_PACKAGE_NAME } from '@iconsome/iconify'
 import { LEXICON_PACKAGE_NAME } from '@iconsome/lexicon'
 import { SVG_PACKAGE_NAME } from '@iconsome/svg'
@@ -10,5 +11,6 @@ export const COMPOSE_DEPENDS_ON = [
   ICONIFY_PACKAGE_NAME,
   WEAVE_PACKAGE_NAME,
   LEXICON_PACKAGE_NAME,
+  EXPRESSION_PACKAGE_NAME,
   UI_PACKAGE_NAME,
 ] as const

@@ -6,6 +6,7 @@ import type { AlignMode, ArrangeBox, DistributeAxis, LayerOffset } from './arran
 import type { FileHandleLike } from './browser-files.ts'
 import type { IconEntry } from './catalog.ts'
 import type { SnapGuide } from './guides.ts'
+import { ExpressionError } from '@iconsome/expression'
 import { applyMatrix } from '@iconsome/svg'
 import {
   applySiteThemeToDocument,
@@ -25,6 +26,7 @@ import {
   layerWorldMatrix,
   removeLayer,
   reResolveCompositionReferences,
+  serializeComposition,
   synthesizeComposition,
   updateLayer,
 } from '@iconsome/weave'
@@ -37,6 +39,7 @@ import {
   SVG_FILE_TYPE,
 } from './browser-files.ts'
 import { NamespaceCatalog } from './catalog.ts'
+import { composeDocumentToExpression, expressionToComposeDocument } from './expression.ts'
 import {
   createComposeFile,
   exportCompositionSvg,
@@ -178,6 +181,20 @@ const SHELL_HTML = `
       <div class="canvas-stage" data-role="canvas-stage">
         <div class="canvas-host" data-role="canvas-host"></div>
       </div>
+      <section class="expression-panel" data-role="expression-panel" aria-label="造字表达式">
+        <div class="expression-header">
+          <label class="expression-label" for="expression-input">表达式</label>
+          <span class="expression-hint" data-role="expression-hint">画布 ↔ 规范表达式双向同步</span>
+          <div class="expression-actions" role="group" aria-label="表达式操作">
+            <button type="button" class="mini-button primary" data-expression-action="apply" title="应用表达式到画布（Ctrl/Cmd+Enter）">应用</button>
+            <button type="button" class="mini-button" data-expression-action="copy" title="复制当前规范表达式">复制表达式</button>
+            <button type="button" class="mini-button" data-expression-action="share" title="复制带 expr 参数的分享链接">分享链接</button>
+            <button type="button" class="mini-button" data-expression-action="derived" title="保存为派生字（M27 接入注册表）">保存为派生字</button>
+          </div>
+        </div>
+        <textarea id="expression-input" class="expression-input" data-role="expression-input" rows="2" spellcheck="false" aria-label="造字表达式" placeholder="例如：overlay(example:check, interface:heart)"></textarea>
+        <div class="expression-error" data-role="expression-error" role="alert" hidden></div>
+      </section>
     </section>
     <aside class="panel inspector-panel" aria-label="图层与属性">
       <div class="panel-header">
@@ -258,6 +275,9 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   const iconGrid = queryElement<HTMLElement>(root, '[data-role="icon-grid"]')
   const canvasStage = queryElement<HTMLElement>(root, '[data-role="canvas-stage"]')
   const canvasHost = queryElement<HTMLElement>(root, '[data-role="canvas-host"]')
+  const expressionInput = queryElement<HTMLTextAreaElement>(root, '[data-role="expression-input"]')
+  const expressionError = queryElement<HTMLElement>(root, '[data-role="expression-error"]')
+  const expressionActions = queryElement<HTMLElement>(root, '.expression-actions')
   const viewControls = queryElement<HTMLElement>(root, '.canvas-view-controls')
   const zoomLevel = queryElement<HTMLElement>(root, '[data-role="zoom-level"]')
   const zoomInButton = queryElement<HTMLButtonElement>(root, '[data-view-action="zoom-in"]')
@@ -364,6 +384,8 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     hasIssues: false,
     issueLayerIds: [],
   }
+  let expressionText = ''
+  let expressionSnapshot: string | null = serializeComposition(state.document)
 
   function refreshReferenceReport(): void {
     referenceReport = inspectCompositionReferences(state.document, catalog.registry, referenceSnapshots)
@@ -372,6 +394,139 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   function forgetSnapshot(layerId: string): void {
     if (Object.hasOwn(referenceSnapshots, layerId))
       delete referenceSnapshots[layerId]
+  }
+
+  function showExpressionError(error: unknown | null): void {
+    if (error === null) {
+      expressionError.hidden = true
+      expressionError.textContent = ''
+      expressionInput.removeAttribute('aria-invalid')
+      return
+    }
+    if (error instanceof ExpressionError) {
+      expressionError.textContent = `[${error.code}] ${error.message}`
+      if (error.offset !== null) {
+        const position = Math.min(error.offset, expressionInput.value.length)
+        expressionInput.selectionStart = position
+        expressionInput.selectionEnd = position
+      }
+    }
+    else {
+      expressionError.textContent = errorMessage(error)
+    }
+    expressionError.hidden = false
+    expressionInput.setAttribute('aria-invalid', 'true')
+  }
+
+  function updateExpressionUrl(expression: string, force = false): void {
+    const trimmed = expression.trim()
+    if (trimmed === '' && !force)
+      return
+    const url = new URL(window.location.href)
+    if (!force && !url.searchParams.has('expr'))
+      return
+    if (trimmed === '')
+      url.searchParams.delete('expr')
+    else
+      url.searchParams.set('expr', trimmed)
+    url.searchParams.delete('namespace')
+    url.searchParams.delete('add')
+    window.history.replaceState(null, '', url.toString())
+  }
+
+  function syncExpressionFromDocument(force = false): void {
+    const snapshot = serializeComposition(state.document)
+    if (!force && snapshot === expressionSnapshot)
+      return
+    expressionSnapshot = snapshot
+    try {
+      const expression = composeDocumentToExpression(state.document)
+      expressionText = expression
+      expressionInput.value = expression
+      showExpressionError(null)
+      updateExpressionUrl(expression)
+    }
+    catch (error) {
+      showExpressionError(error)
+    }
+  }
+
+  function applyExpressionText(source: string): boolean {
+    const trimmed = source.trim()
+    if (trimmed === '') {
+      showExpressionError(new Error('表达式不能为空'))
+      return false
+    }
+    try {
+      const imported = expressionToComposeDocument(trimmed, {
+        registry: catalog.registry,
+        lexicons: options.lexicons ?? [],
+      })
+      const snapshot = serializeComposition(imported.document)
+      expressionSnapshot = snapshot
+      expressionText = imported.source
+      expressionInput.value = imported.source
+      showExpressionError(null)
+      referenceSnapshots = {}
+      fileHandle = null
+      savedSnapshot = null
+      view = createComposeView()
+      state.load(imported.document, state.name)
+      renderStatePanels()
+      updateExpressionUrl(expressionText, true)
+      showBanner(`已应用表达式：${expressionText}`, 'info')
+      return true
+    }
+    catch (error) {
+      showExpressionError(error)
+      showBanner(`表达式求值失败：${errorMessage(error)}`)
+      return false
+    }
+  }
+
+  async function handleExpressionApply(): Promise<void> {
+    applyExpressionText(expressionInput.value)
+  }
+
+  async function handleExpressionCopy(): Promise<void> {
+    try {
+      const expression = expressionInput.value.trim() || expressionText.trim()
+      await copyTextToClipboard(expression)
+      showBanner('已复制规范表达式', 'info')
+    }
+    catch (error) {
+      showBanner(`复制表达式失败：${errorMessage(error)}`)
+    }
+  }
+
+  async function handleExpressionShare(): Promise<void> {
+    try {
+      const expression = expressionInput.value.trim() || expressionText.trim()
+      const url = new URL(window.location.href)
+      url.searchParams.delete('namespace')
+      url.searchParams.delete('add')
+      if (expression === '')
+        url.searchParams.delete('expr')
+      else
+        url.searchParams.set('expr', expression)
+      window.history.replaceState(null, '', url.toString())
+      await copyTextToClipboard(url.toString())
+      showBanner('已复制表达式分享链接', 'info')
+    }
+    catch (error) {
+      showBanner(`生成分享链接失败：${errorMessage(error)}`)
+    }
+  }
+
+  async function handleSaveDerived(): Promise<void> {
+    try {
+      const expression = expressionInput.value.trim() || expressionText.trim()
+      await copyTextToClipboard(expression)
+      showBanner('已复制派生字表达式；派生字注册将在 M27 接入', 'info')
+    }
+    catch (error) {
+      showBanner(`保存派生字失败：${errorMessage(error)}`)
+    }
   }
 
   function renderReferenceBar(): void {
@@ -400,7 +555,13 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   }
 
   function currentFileSnapshot(): string {
-    return serializeComposeFile(createComposeFile(state.name, state.document, { references: referenceSnapshots }), { pretty: false })
+    const file = createComposeFile(state.name, state.document, {
+      references: referenceSnapshots,
+      ...(expressionText.trim() === ''
+        ? {}
+        : { expression: expressionText }),
+    })
+    return serializeComposeFile(file, { pretty: false })
   }
 
   function updateDocState(): void {
@@ -913,6 +1074,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     renderLayerList()
     renderLayerActions()
     renderInspector()
+    syncExpressionFromDocument()
     updateDocState()
     const doc = state.document
     layerCount.textContent = `${doc.layers.length} 个图层 · ${formatNumber(doc.width)}×${formatNumber(doc.height)}`
@@ -1186,7 +1348,12 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   async function handleSave(): Promise<void> {
     try {
       const references = createReferenceSnapshots(state.document, catalog.registry)
-      const file = createComposeFile(state.name, state.document, { references })
+      const file = createComposeFile(state.name, state.document, {
+        references,
+        ...(expressionText.trim() === ''
+          ? {}
+          : { expression: expressionText }),
+      })
       const snapshot = serializeComposeFile(file, { pretty: false })
       const text = serializeComposeFile(file, { pretty: true })
       const saved = await saveTextFile({
@@ -1220,9 +1387,30 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       state.load(file.composition, file.name)
       view = createComposeView()
       savedSnapshot = serializeComposeFile(
-        createComposeFile(file.name, file.composition, { references }),
+        createComposeFile(file.name, file.composition, {
+          references,
+          ...(file.expression === undefined
+            ? {}
+            : { expression: file.expression }),
+        }),
         { pretty: false },
       )
+      expressionSnapshot = serializeComposition(state.document)
+      if (file.expression !== undefined) {
+        expressionText = file.expression
+      }
+      else {
+        try {
+          expressionText = composeDocumentToExpression(state.document)
+        }
+        catch (error) {
+          expressionText = ''
+          showExpressionError(error)
+        }
+      }
+      expressionInput.value = expressionText
+      if (file.expression !== undefined)
+        showExpressionError(null)
       updateDocState()
       renderStatePanels()
       showBanner(`已打开组合「${file.name}」`, 'info')
@@ -1320,6 +1508,29 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   }
 
   // --- Event wiring ---
+
+  expressionActions.addEventListener('click', (event) => {
+    const button = (event.target as Element | null)?.closest<HTMLElement>('button[data-expression-action]')
+    const action = button?.getAttribute('data-expression-action')
+    if (action === 'apply')
+      void handleExpressionApply()
+    else if (action === 'copy')
+      void handleExpressionCopy()
+    else if (action === 'share')
+      void handleExpressionShare()
+    else if (action === 'derived')
+      void handleSaveDerived()
+  })
+  expressionInput.addEventListener('input', () => {
+    if (!expressionError.hidden)
+      showExpressionError(null)
+  })
+  expressionInput.addEventListener('keydown', (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+      event.preventDefault()
+      void handleExpressionApply()
+    }
+  })
 
   namespaceSelect.addEventListener('change', () => {
     renderIconGrid()
@@ -1738,8 +1949,13 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   if (launch.namespace && namespaces.some(namespace => namespace.prefix === launch.namespace))
     namespaceSelect.value = launch.namespace
   renderIconGrid()
+  if (!launch.expression)
+    syncExpressionFromDocument(true)
   renderStatePanels()
-  if (launch.reference) {
+  if (launch.expression) {
+    applyExpressionText(launch.expression)
+  }
+  else if (launch.reference) {
     const entry = catalog.getIcon(launch.reference)
     if (!entry) {
       showBanner(`无法从链接添加图标：未找到 ${launch.reference}`)

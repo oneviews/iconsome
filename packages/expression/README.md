@@ -4,7 +4,7 @@ iconsome 造字表达式语言 v1：AST、解析、规范序列化与确定性 p
 
 - 依赖：`@iconsome/svg`、`@iconsome/iconify`、`@iconsome/weave`、`@iconsome/lexicon`
 - 语法：`prefix:name` 原子；操作使用函数式 n 元调用 `op(arg1, arg2, option=value)`；规范字符串按选项名排序
-- 求值输出：`body`（path-only canonical）、`svg`（独立 SVG）、`width` / `height`、`references`（引用快照）
+- 求值输出：`body`（path-only canonical，默认 4 位小数，内部计算使用更高精度减少多次变换误差）、`svg`（独立 SVG）、`width` / `height`、`references`（引用快照）
 
 ## 操作
 
@@ -16,8 +16,9 @@ iconsome 造字表达式语言 v1：AST、解析、规范序列化与确定性 p
 | `column` | ≥2 表达式；`gap`、`padding`、`align=left/center/right` | 纵向排列 |
 | `enclose` | ≥2 表达式；`padding` | 居中包围组合（第一个为外层，后续叠放其中） |
 | `mark` | 2 表达式；`anchor`（默认 `top-right`）、`scale` | 指事：将 marker 定位到 base 的语义锚点；若 base 有 lexicon anchors 且不包含指定 anchor 则报错 |
-| `transform` | 1 表达式；`scale`/`scaleX`/`scaleY`、`rotate`、`x`、`y`、`flipX`、`flipY` | 绕画布中心变换 |
+| `transform` | 1 表达式；`scale`/`scaleX`/`scaleY`、`rotate`、`x`、`y`、`flipX`、`flipY`、`pivotX`/`pivotY`（默认画布中心）、`opacity` | 绕 pivot 变换；`opacity` 乘以路径不透明度 |
 | `at` | 1 表达式；`x`、`y`、`width`、`height` | 显式平移定位，默认画布在原尺寸上扩展正偏移 |
+| `path` | 无位置参数；`d`（必填）、`width`/`height`（默认 24）、受控展示属性 | 原生 path 原子，用于 compose 内联图层/布尔结果的可逆表达式序列化 |
 
 ## 明确边界
 
