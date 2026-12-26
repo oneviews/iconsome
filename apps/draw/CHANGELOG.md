@@ -1,5 +1,11 @@
 # @iconsome/draw
 
+## 0.3.0
+
+### Minor Changes
+
+- 635415a: Add shape drawing tools (rectangle, ellipse/line) with drag preview and Shift constraints, canvas drag-to-move, element duplicate/delete, layer ordering actions, and keyboard tool shortcuts to the draw editor.
+
 ## 0.2.0
 
 ### Minor Changes
