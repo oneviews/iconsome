@@ -45,6 +45,13 @@ export interface SelectOptions {
   additive?: boolean
 }
 
+export interface LayerPropertiesPatch {
+  name?: string
+  visible?: boolean
+  locked?: boolean
+  opacity?: number
+}
+
 /**
  * Editable composition state for the compose app: wraps the weave undoable editor with
  * selection and convenience transform operations. DOM free, usable from tests.
@@ -185,9 +192,57 @@ export class ComposeState {
     return id
   }
 
+  isLayerLocked(layerId: string): boolean {
+    return Boolean(findLayer(this.document, layerId)?.locked)
+  }
+
+  /** Updates basic layer properties (name/visible/locked/opacity) with validation. */
+  updateLayerProperties(layerId: string, patch: LayerPropertiesPatch): boolean {
+    const layer = findLayer(this.document, layerId)
+    if (!layer)
+      return false
+    const update: Record<string, unknown> = {}
+    if (patch.name !== undefined) {
+      const name = patch.name.trim()
+      if (!name)
+        return false
+      if (name !== layer.name)
+        update.name = name
+    }
+    if (patch.visible !== undefined) {
+      if (typeof patch.visible !== 'boolean')
+        return false
+      if (patch.visible !== layer.visible)
+        update.visible = patch.visible
+    }
+    if (patch.locked !== undefined) {
+      if (typeof patch.locked !== 'boolean')
+        return false
+      if (patch.locked !== layer.locked)
+        update.locked = patch.locked
+    }
+    if (patch.opacity !== undefined) {
+      if (typeof patch.opacity !== 'number' || !Number.isFinite(patch.opacity) || patch.opacity < 0 || patch.opacity > 1)
+        return false
+      if (patch.opacity !== layer.opacity)
+        update.opacity = patch.opacity
+    }
+    if (Object.keys(update).length === 0)
+      return false
+    this.editor.updateLayer(layerId, update)
+    this.emit()
+    return true
+  }
+
+  updateSelectedLayerProperties(patch: LayerPropertiesPatch): boolean {
+    if (!this.selected)
+      return false
+    return this.updateLayerProperties(this.selected, patch)
+  }
+
   updateSelectedTransform(patch: Partial<LayerTransform>): boolean {
     const layer = this.selectedLayer
-    if (!layer)
+    if (!layer || layer.locked)
       return false
     for (const value of Object.values(patch)) {
       if (typeof value !== 'number' || !Number.isFinite(value))
@@ -227,17 +282,23 @@ export class ComposeState {
     if (byId.size === 0)
       return false
     let next = this.document
+    let changed = false
     for (const [layerId, offset] of byId) {
       const layer = findLayer(next, layerId)
       if (!layer)
         return false
+      if (layer.locked)
+        continue
       next = updateLayer(next, layerId, {
         transform: {
           x: layer.transform.x + offset.dx,
           y: layer.transform.y + offset.dy,
         },
       })
+      changed = true
     }
+    if (!changed)
+      return false
     this.editor.applyDocument(next)
     this.emit()
     return true
@@ -272,7 +333,8 @@ export class ComposeState {
     let next = this.document
     let removed = false
     for (const layerId of this.selectedIds) {
-      if (!findLayer(next, layerId))
+      const layer = findLayer(next, layerId)
+      if (!layer || layer.locked)
         continue
       next = removeLayer(next, layerId)
       removed = true
@@ -280,8 +342,13 @@ export class ComposeState {
     if (!removed)
       return false
     this.editor.applyDocument(next)
-    this.selected = null
-    this.selectedSet.clear()
+    const remaining = new Set<string>()
+    for (const id of this.selectedIds) {
+      if (findLayer(next, id))
+        remaining.add(id)
+    }
+    this.selectedSet = remaining
+    this.selected = this.lastSelectedId()
     this.emit()
     return true
   }
@@ -293,7 +360,7 @@ export class ComposeState {
     const clonedIds: string[] = []
     for (const layerId of this.selectedIds) {
       const entry = findEntryIn(next, layerId)
-      if (!entry)
+      if (!entry || entry.layer.locked)
         continue
       const taken = collectLayerIds(next)
       const clone = cloneLayer(entry.layer, taken)
@@ -321,7 +388,7 @@ export class ComposeState {
     if (!this.selected)
       return false
     const entry = findEntryIn(this.document, this.selected)
-    if (!entry)
+    if (!entry || entry.layer.locked)
       return false
     const targetIndex = reorderTargetIndex(entry.index, entry.siblings.length, direction)
     if (targetIndex === null)
@@ -338,7 +405,7 @@ export class ComposeState {
     if (!this.selected)
       return false
     const entry = findEntryIn(this.document, this.selected)
-    if (!entry)
+    if (!entry || entry.layer.locked)
       return false
     return reorderTargetIndex(entry.index, entry.siblings.length, direction) !== null
   }
@@ -352,7 +419,7 @@ export class ComposeState {
     if (entries.includes(null))
       return null
     const first = entries[0]!
-    if (entries.some(entry => entry!.parentId !== first.parentId))
+    if (entries.some(entry => entry!.parentId !== first.parentId || entry!.layer.locked))
       return null
     const selectedSet = new Set(ids)
     const siblings = first.siblings
@@ -387,7 +454,7 @@ export class ComposeState {
     if (!this.selected)
       return false
     const entry = findEntryIn(this.document, this.selected)
-    if (!entry || entry.layer.type !== 'group')
+    if (!entry || entry.layer.type !== 'group' || entry.layer.locked)
       return false
     const group = entry.layer
     const children = group.children.map(child => ({
@@ -409,6 +476,8 @@ export class ComposeState {
 
   /** Applies a weave boolean operation to 2+ selected layers, replacing them with a path layer. */
   booleanSelected(operation: BooleanOperation, registry: NamespaceRegistry): string | null {
+    if (this.selectedLayers.some(layer => layer.locked))
+      return null
     const result = booleanCompositionLayers(this.document, this.selectedIds, registry, operation)
     if (!result)
       return null
@@ -450,7 +519,7 @@ export class ComposeState {
     let changed = false
     for (const layerId of this.selectedIds) {
       const layer = findLayer(next, layerId)
-      if (!layer)
+      if (!layer || layer.locked)
         continue
       next = updateLayer(next, layerId, {
         transform: patch(layer),
