@@ -2,6 +2,7 @@ import { validateIconName, validatePrefixName } from '@iconsome/iconify/schema'
 
 export type SiteRoute
   = | { view: 'home' }
+    | { view: 'collection' }
     | { view: 'namespace', prefix: string, icon?: string }
 
 /** Parses a location hash into a route; unknown or malformed paths fall back to home. */
@@ -12,6 +13,8 @@ export function parseSiteHash(hash: string): SiteRoute {
   const normalized = withoutHash.replace(/^\/+|\/+$/g, '')
   if (normalized === '')
     return { view: 'home' }
+  if (normalized === 'icons')
+    return { view: 'collection' }
   const segments = normalized.split('/')
   if (segments.length < 1 || segments.length > 2)
     return { view: 'home' }
@@ -42,6 +45,8 @@ export function parseSiteHash(hash: string): SiteRoute {
 export function buildSiteHash(route: SiteRoute): string {
   if (route.view === 'home')
     return '#/'
+  if (route.view === 'collection')
+    return '#/icons'
   const base = `#/${encodeURIComponent(route.prefix)}`
   return route.icon === undefined
     ? base

@@ -44,3 +44,12 @@ test('builds hashes that round-trip', () => {
   })
   assert.deepEqual(parseSiteHash(buildSiteHash({ view: 'home' })), { view: 'home' })
 })
+
+test('parses and builds the standalone collection route', () => {
+  assert.deepEqual(parseSiteHash('#/icons'), { view: 'collection' })
+  assert.deepEqual(parseSiteHash('#/icons/'), { view: 'collection' })
+  assert.equal(buildSiteHash({ view: 'collection' }), '#/icons')
+  // `icons` is reserved so subpaths fall back to home/namespace rules.
+  assert.deepEqual(parseSiteHash('#/icons/extra'), { view: 'home' })
+  assert.deepEqual(parseSiteHash('#/icons/extra/more'), { view: 'home' })
+})

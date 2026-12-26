@@ -1,6 +1,13 @@
 import type { PreviewNamespace } from '@iconsome/iconify'
 import type { SiteRoute } from './routes.ts'
 import type { SiteData, SiteIcon, SiteIconKind, SiteNamespace } from './site-data.ts'
+import {
+  formatSitePreviewSize,
+  loadSitePreviewSize,
+  parseSitePreviewSize,
+  saveSitePreviewSize,
+  SITE_PREVIEW_SIZES,
+} from './preview.ts'
 import { buildSiteHash, parseSiteHash } from './routes.ts'
 import {
   buildSiteData,
@@ -10,6 +17,7 @@ import {
   listSiteTags,
   searchSiteIcons,
 } from './site-data.ts'
+import { buildIconifyHtmlSnippet, buildIconJsonSnippet } from './snippets.ts'
 import {
   loadSiteThemePreference,
   nextSiteThemePreference,
@@ -35,6 +43,7 @@ const SHELL_HTML = `
     </a>
     <nav class="site-nav" aria-label="主导航">
       <a href="#/" data-role="nav-home">命名空间</a>
+      <a href="#/icons" data-role="nav-collection">全部图标</a>
     </nav>
     <span class="site-tagline">Iconify 命名空间预览</span>
     <button type="button" class="ghost-button theme-toggle" data-action="cycle-theme" aria-label="切换主题">主题：跟随系统</button>
@@ -52,7 +61,13 @@ const SHELL_HTML = `
       <button type="button" class="ghost-button" data-action="close-dialog">关闭</button>
     </div>
     <div class="dialog-body">
-      <div class="dialog-preview" data-role="dialog-preview"></div>
+      <div class="dialog-preview-column">
+        <div class="preview-size-controls" data-role="preview-size-controls" role="group" aria-label="预览尺寸">
+          <span class="preview-size-label">预览</span>
+          ${SITE_PREVIEW_SIZES.map(size => `<button type="button" class="preview-size-button" data-preview-size="${size}" aria-pressed="false">${size}</button>`).join('')}
+        </div>
+        <div class="dialog-preview" data-role="dialog-preview"></div>
+      </div>
       <div class="dialog-info">
         <p class="dialog-reference">
           <code data-role="dialog-reference"></code>
@@ -63,6 +78,8 @@ const SHELL_HTML = `
         <div class="dialog-actions">
           <button type="button" class="mini-button" data-action="copy-link">复制链接</button>
           <button type="button" class="mini-button" data-action="copy-iconify">复制 Iconify 用法</button>
+          <button type="button" class="mini-button" data-action="copy-html">复制 HTML</button>
+          <button type="button" class="mini-button" data-action="copy-json">复制 JSON</button>
           <button type="button" class="mini-button" data-action="copy-svg">复制 SVG 源码</button>
           <button type="button" class="mini-button" data-action="copy-body">复制 body</button>
         </div>
@@ -83,6 +100,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   const dialogPrefix = queryElement<HTMLElement>(root, '[data-role="dialog-prefix"]')
   const dialogName = queryElement<HTMLElement>(root, '[data-role="dialog-name"]')
   const dialogPreview = queryElement<HTMLElement>(root, '[data-role="dialog-preview"]')
+  const previewSizeControls = queryElement<HTMLElement>(root, '[data-role="preview-size-controls"]')
   const dialogReference = queryElement<HTMLElement>(root, '[data-role="dialog-reference"]')
   const dialogMeta = queryElement<HTMLElement>(root, '[data-role="dialog-meta"]')
   const dialogAlias = queryElement<HTMLElement>(root, '[data-role="dialog-alias"]')
@@ -93,12 +111,17 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     ? window.matchMedia('(prefers-color-scheme: dark)')
     : null
   let themePreference = loadSiteThemePreference(readThemeStorage())
+  let previewSize = loadSitePreviewSize(readThemeStorage())
 
   let route: SiteRoute = { view: 'home' }
   let renderedViewKey: string | null = null
   let homeQuery = ''
   let homeCategory = ''
   let homeTag = ''
+  let collectionQuery = ''
+  let collectionCategory = ''
+  let collectionTag = ''
+  let collectionKind: SiteIconKind = 'all'
   let namespaceQuery = ''
   let namespaceKind: SiteIconKind = 'all'
   let currentIcon: SiteIcon | null = null
@@ -147,9 +170,11 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   }
 
   function viewKey(next: SiteRoute): string {
-    return next.view === 'home'
-      ? 'home'
-      : `namespace:${next.prefix}`
+    if (next.view === 'home')
+      return 'home'
+    if (next.view === 'collection')
+      return 'collection'
+    return `namespace:${next.prefix}`
   }
 
   function renderRoute(): void {
@@ -157,7 +182,15 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     const nextKey = viewKey(next)
     const sameView = nextKey === renderedViewKey
     route = next
-    if (route.view === 'namespace') {
+    if (route.view === 'collection') {
+      if (!sameView) {
+        renderedViewKey = 'collection'
+        renderCollectionView()
+      }
+      document.title = '全部图标 · iconsome site'
+      closeDialogWithoutSync()
+    }
+    else if (route.view === 'namespace') {
       const namespace = findNamespace(data, route.prefix)
       if (namespace) {
         if (!sameView) {
@@ -301,6 +334,121 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       : ''}</div>${renderIconGrid(results, true)}`
   }
 
+  function renderCollectionFilters(): string {
+    const categories = listSiteCategories(data)
+    const tags = listSiteTags(data)
+    const active = collectionFiltersActive()
+    return `<div class="filter-bar" data-role="collection-filters">
+      <label class="filter-field">
+        <span>分类</span>
+        <select data-filter="collection-category" aria-label="按分类筛选全部图标">
+          <option value="">全部分类</option>
+          ${categories.map(category => `<option value="${escapeHtml(category)}"${category === collectionCategory
+            ? ' selected'
+            : ''}>${escapeHtml(category)}</option>`).join('')}
+        </select>
+      </label>
+      <label class="filter-field">
+        <span>标签</span>
+        <select data-filter="collection-tag" aria-label="按标签筛选全部图标">
+          <option value="">全部标签</option>
+          ${tags.map(tag => `<option value="${escapeHtml(tag)}"${tag === collectionTag
+            ? ' selected'
+            : ''}>${escapeHtml(tag)}</option>`).join('')}
+        </select>
+      </label>
+      <button type="button" class="mini-button" data-action="clear-collection-filters"${active
+        ? ''
+        : ' disabled'}>清除筛选</button>
+    </div>`
+  }
+
+  function collectionFiltersActive(): boolean {
+    return collectionQuery.trim() !== '' || collectionCategory !== '' || collectionTag !== ''
+  }
+
+  function renderCollectionView(): void {
+    if (data.namespaces.length === 0) {
+      view.innerHTML = `<section class="hero">
+        <nav class="breadcrumb"><a href="#/">← 所有命名空间</a></nav>
+        <h1>全部图标</h1>
+        <p class="empty-hint">还没有可浏览的图标。</p>
+      </section>`
+      return
+    }
+    view.innerHTML = `<section class="hero">
+      <nav class="breadcrumb"><a href="#/">← 所有命名空间</a></nav>
+      <h1>全部图标</h1>
+      <p class="hero-lead">浏览全部命名空间的图标与别名，可按分类/标签筛选或输入关键词搜索。</p>
+      <div class="search-box">
+        <input type="search" data-role="site-search" value="${escapeHtml(collectionQuery)}" placeholder="搜索全部图标（名称 / 别名 / prefix / 分类 / 标签；支持 -排除与 \"短语\"）" aria-label="搜索全部图标" autocomplete="off" />
+      </div>
+      ${renderCollectionFilters()}
+      <div class="collection-toolbar" data-role="collection-kind-filters" role="group" aria-label="图标类型筛选">
+        <button type="button" class="filter-chip" data-collection-kind="all" aria-pressed="false">全部</button>
+        <button type="button" class="filter-chip" data-collection-kind="icons" aria-pressed="false">图标</button>
+        <button type="button" class="filter-chip" data-collection-kind="aliases" aria-pressed="false">别名</button>
+      </div>
+    </section>
+    <div class="results-meta" data-role="results-meta"></div>
+    <div data-role="collection-results"></div>`
+    refreshCollectionResults()
+  }
+
+  function refreshCollectionResults(): void {
+    const clearButton = view.querySelector<HTMLButtonElement>('[data-action="clear-collection-filters"]')
+    if (clearButton)
+      clearButton.disabled = !collectionFiltersActive()
+    const categorySelect = view.querySelector<HTMLSelectElement>('[data-filter="collection-category"]')
+    if (categorySelect && categorySelect.value !== collectionCategory)
+      categorySelect.value = collectionCategory
+    const tagSelect = view.querySelector<HTMLSelectElement>('[data-filter="collection-tag"]')
+    if (tagSelect && tagSelect.value !== collectionTag)
+      tagSelect.value = collectionTag
+
+    const allFiltered = searchSiteIcons(data, collectionQuery, {
+      category: collectionCategory || undefined,
+      tag: collectionTag || undefined,
+    })
+    const iconCount = allFiltered.filter(icon => !icon.isAlias).length
+    const aliasCount = allFiltered.length - iconCount
+    const results = collectionKind === 'all'
+      ? allFiltered
+      : allFiltered.filter(icon => collectionKind === 'aliases'
+          ? icon.isAlias
+          : !icon.isAlias)
+
+    const kindCounts: Record<SiteIconKind, number> = {
+      all: allFiltered.length,
+      icons: iconCount,
+      aliases: aliasCount,
+    }
+    for (const button of view.querySelectorAll<HTMLButtonElement>('[data-collection-kind]')) {
+      const kind = button.getAttribute('data-collection-kind')
+      if (kind !== 'all' && kind !== 'icons' && kind !== 'aliases')
+        continue
+      const labels: Record<SiteIconKind, string> = {
+        all: '全部',
+        icons: '图标',
+        aliases: '别名',
+      }
+      button.textContent = `${labels[kind]} (${kindCounts[kind]})`
+      button.setAttribute('aria-pressed', String(kind === collectionKind))
+    }
+
+    const meta = view.querySelector<HTMLElement>('[data-role="results-meta"]')
+    if (meta) {
+      const active = collectionFiltersActive() || collectionKind !== 'all'
+      const total = iconCount + aliasCount
+      meta.textContent = active
+        ? `匹配 ${results.length} / ${total} 个图标（${iconCount} 图标 + ${aliasCount} 别名）`
+        : `共 ${data.iconCount + data.aliasCount} 个条目（${data.iconCount} 图标 + ${data.aliasCount} 别名 · ${data.namespaces.length} 个命名空间）`
+    }
+    const container = view.querySelector<HTMLElement>('[data-role="collection-results"]')
+    if (container)
+      container.innerHTML = renderIconGrid(results, true)
+  }
+
   function renderNamespaceView(namespace: SiteNamespace): void {
     const meta = describeNamespace(namespace)
     view.innerHTML = `<nav class="breadcrumb"><a href="#/">← 所有命名空间</a></nav>
@@ -342,6 +490,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   function refreshResults(): void {
     if (route.view === 'home') {
       renderHomeContent()
+      return
+    }
+    if (route.view === 'collection') {
+      refreshCollectionResults()
       return
     }
     const namespace = findNamespace(data, route.prefix)
@@ -435,8 +587,15 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     return items
   }
 
+  function applyPreviewSize(): void {
+    dialogPreview.style.setProperty('--preview-size', formatSitePreviewSize(previewSize))
+    for (const button of previewSizeControls.querySelectorAll<HTMLButtonElement>('[data-preview-size]'))
+      button.setAttribute('aria-pressed', String(parseSitePreviewSize(button.getAttribute('data-preview-size')) === previewSize))
+  }
+
   function openIconDialog(icon: SiteIcon): void {
     currentIcon = icon
+    applyPreviewSize()
     const namespace = findNamespace(data, icon.namespace)
     document.title = `${icon.name} · ${namespace?.name ?? icon.namespace} · iconsome site`
     dialogPrefix.textContent = icon.namespace
@@ -518,6 +677,23 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       refreshResults()
       return
     }
+    if (action === 'clear-collection-filters') {
+      collectionQuery = ''
+      collectionCategory = ''
+      collectionTag = ''
+      const searchInput = view.querySelector<HTMLInputElement>('[data-role="site-search"]')
+      if (searchInput)
+        searchInput.value = ''
+      refreshResults()
+      return
+    }
+    const collectionKindButton = target?.closest<HTMLElement>('[data-collection-kind]')
+    const collectionKindValue = collectionKindButton?.getAttribute('data-collection-kind')
+    if (collectionKindValue === 'all' || collectionKindValue === 'icons' || collectionKindValue === 'aliases') {
+      collectionKind = collectionKindValue
+      refreshResults()
+      return
+    }
     const kindButton = target?.closest<HTMLElement>('[data-kind]')
     const kind = kindButton?.getAttribute('data-kind')
     if (kind === 'all' || kind === 'icons' || kind === 'aliases') {
@@ -532,6 +708,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       return
     if (route.view === 'home')
       homeQuery = input.value
+    else if (route.view === 'collection')
+      collectionQuery = input.value
     else
       namespaceQuery = input.value
     refreshResults()
@@ -546,6 +724,14 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     }
     else if (filter === 'home-tag') {
       homeTag = select!.value
+      refreshResults()
+    }
+    else if (filter === 'collection-category') {
+      collectionCategory = select!.value
+      refreshResults()
+    }
+    else if (filter === 'collection-tag') {
+      collectionTag = select!.value
       refreshResults()
     }
   })
@@ -567,6 +753,14 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     }
     if (action === 'copy-iconify' && currentIcon) {
       void copyText(`<span class="iconify" data-icon="${currentIcon.reference}"></span>`, '已复制 Iconify 用法')
+      return
+    }
+    if (action === 'copy-html' && currentIcon) {
+      void copyText(buildIconifyHtmlSnippet(currentIcon), '已复制 HTML 片段')
+      return
+    }
+    if (action === 'copy-json' && currentIcon) {
+      void copyText(buildIconJsonSnippet(currentIcon), '已复制 JSON')
       return
     }
     if (action === 'copy-svg' && currentIcon) {
@@ -600,6 +794,14 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     else if (typeof prefersDarkQuery.addListener === 'function')
       prefersDarkQuery.addListener(handleSystemThemeChange)
   }
+  previewSizeControls.addEventListener('click', (event) => {
+    const button = (event.target as Element | null)?.closest<HTMLElement>('[data-preview-size]')
+    if (!button)
+      return
+    previewSize = parseSitePreviewSize(button.getAttribute('data-preview-size'))
+    saveSitePreviewSize(previewSize, readThemeStorage())
+    applyPreviewSize()
+  })
   window.addEventListener('hashchange', renderRoute)
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
@@ -621,6 +823,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     input.select()
   })
   applyTheme()
+  applyPreviewSize()
   renderRoute()
 
   return { data }
