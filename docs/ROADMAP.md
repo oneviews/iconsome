@@ -253,11 +253,32 @@
 
 退出条件：站点图标详情可一键在 draw 打开对应 SVG、在 compose 预选命名空间并添加图标；深链在子路径部署下正常工作且 `pnpm smoke` 全绿。
 
+## 规划中的下一阶段：Path-first 与造字组合语言（Epic #172）
+
+方向：把 iconsome 收敛为 path-first 图标工作台与造字组合语言：命名空间是字库，path 是唯一几何规范，字符串表达式是造字公式，派生字是可继续组合的新字根。完整规范、架构、决策门与验收标准见 [docs/PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
+
+计划已落盘（[#179](https://github.com/oneviews/iconsome/issues/179)），尚未开始实施；按逻辑顺序逐个里程碑推进：
+
+1. **M22 Path-only 规范化基座**（[#173](https://github.com/oneviews/iconsome/issues/173)）— canonical 规则、形状→path、transform 烘焙、Iconify 规范化/校验与现有 sets 迁移、draw path 统一
+2. **M23 语义词典与多语义字库**（[#174](https://github.com/oneviews/iconsome/issues/174)）— 独立语义侧车：多义项、多语言标签、角色、锚点、关系；Iconify 标准输出兼容
+3. **M24 造字表达式语言与求值器**（[#175](https://github.com/oneviews/iconsome/issues/175)）— AST/parser/serializer/evaluator、n 元布尔与布局/指事运算、样式传播、限制与版本快照
+4. **M25 compose 表达式双向工作台**（[#176](https://github.com/oneviews/iconsome/issues/176)）— 画布 ↔ AST ↔ 规范字符串双向同步、表达式面板与深链
+5. **M26 路径最小化与传输优化**（[#177](https://github.com/oneviews/iconsome/issues/177)）— path 优化器、预算指标、表达式字典缓存、Brotli/gzip 与缓存
+6. **M27 派生字闭环与站点/CLI 集成**（[#178](https://github.com/oneviews/iconsome/issues/178)）— 派生字注册/版本、派生命名空间与导出、site/CLI 闭环
+
 ## Todo 队列（按逻辑顺序逐个推进）
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-暂无待办。新方向请先创建 Epic issue 并加入 Project #2 `Todo`，再按 [AGENTS.md](../AGENTS.md) 的任务编排原则推进。
+1. **Path-first 与造字组合语言改造**（Epic #172，计划 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)）
+   - M22 Path-only 规范化基座（#173）
+   - M23 语义词典与多语义字库（#174）
+   - M24 造字表达式语言与求值器（#175）
+   - M25 compose 表达式双向工作台（#176）
+   - M26 路径最小化与传输优化（#177）
+   - M27 派生字闭环与站点/CLI 集成（#178）
+
+> 按 [AGENTS.md](../AGENTS.md) 的任务编排原则逐个里程碑推进；新方向先建 Epic issue 并加入 Project #2 `Todo`。
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 

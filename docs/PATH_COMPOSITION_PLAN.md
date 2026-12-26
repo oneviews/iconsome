@@ -1,0 +1,189 @@
+# Path-first 与造字组合语言改造计划
+
+状态：规划完成，待按 Todo 队列逐阶段实施（M22–M27）
+关联 Epic：[Epic #172 Path-first 与造字组合语言改造](https://github.com/oneviews/iconsome/issues/172)
+规划任务：[Task #179 落盘改造计划](https://github.com/oneviews/iconsome/issues/179)
+
+## 一、方向与目标
+
+iconsome 从“图标库 + 编辑器”收敛为：
+
+> 以 `path` 为唯一几何规范、以命名空间为字库、以字符串表达式为造字公式的图标工作台。
+
+核心目标：
+
+1. **Path-first**：只支持受控的 path-only SVG 子集，不追求全量 SVG 兼容；外部 SVG 在入口处规范化。
+2. **字库**：Iconify 命名空间承担字形地址与发布封装；多语义通过 Iconify 之上的独立语义词典表达。
+3. **造字法**：字符串表达式支持两个及以上图标的叠加、结构组合与逻辑（布尔）运算，求值为 path-only SVG。
+4. **闭包**：表达式生成的派生字可以保存为新的字根，继续参与后续组合。
+5. **最小化**：在几何编码、表达式字典和网络传输三层建立可度量的压缩体系。
+6. **可复现**：表达式 + 锁定/记录的命名空间版本可以确定性生成同一结果。
+
+### 非目标
+
+- 不实现完整 SVG 兼容：不支持 `defs` / 渐变 / 滤镜 / CSS / 脚本 / 事件属性 / 外部引用 / 动画等。
+- 不把 Iconify 命名法改造成完整语义数据库；不破坏 Iconify 标准 JSON 的导入导出兼容性。
+- 不执行任意脚本或代码表达式；表达式语言是声明式、有限算子、可校验的。
+- 不追求数学意义上的全局最短路径编码；目标是在可见误差约束下建立大小、质量与可编辑性的帕累托方案。
+
+## 二、核心设计规范
+
+### 1. 规范字形（Canonical Glyph）
+
+规范字形的 `body` 只允许：
+
+- 几何元素：`<path>`（可多个）
+- 受控展示属性白名单（最终集合在 M22 固化，初始建议）：
+  - `d`
+  - `fill` / `fill-rule` / `fill-opacity`
+  - `stroke` / `stroke-width` / `stroke-linecap` / `stroke-linejoin` / `stroke-opacity`
+  - `opacity`
+  - `clip-rule`
+- 推荐颜色约定：单色主题图标使用 `fill="currentColor"` / `stroke="currentColor"`；多色图标用多个 `<path>` 固定颜色或显式样式。
+
+规范化规则：
+
+- 基础形状（`rect` / `circle` / `ellipse` / `line` / `polyline` / `polygon`）在导入/构建/绘制提交时转为 path。
+- `transform` 优先烘焙进 path 坐标；图标级 Iconify transform（rotate/hFlip/vFlip/left/top）仍保留在字形/解析层。
+- 不允许 `<g>` / `<defs>` / `<style>` / 内联事件 / 外部引用进入规范 body。
+- **描边策略（M22 决策门）**：规范字形允许 path 上的 `stroke` 属性；布尔运算只作用于可填充闭合几何，描边图标通过 `outline()` 展开为轮廓 path 后才能参与布尔，或明确拒绝并提示。M22 需要固化默认策略与转换边界。
+
+### 2. 字库与语义词典
+
+- 字形层：`prefix:name` 唯一地址，存在于 `sets/<prefix>/iconify.json`，输出标准 Iconify JSON。
+- 语义层：独立语义词典（拟采用 `sets/<prefix>/lexicon.json` 或等价侧车文件），记录：
+  - `senses`：多义项 ID、多语言 labels（zh/en 等）
+  - `roles`：语义字根、标记/指事符、部件等角色
+  - `anchors`：可组合锚点 / 指示位置
+  - `related` / 同义关系 / 来源
+- 语义层与字形为多对多关系；Iconify 输出不依赖语义层也能被消费。
+- 别名用于字形层兼容（同义名、历史名）；语义多义主要由语义词典表达。
+- 派生字可以注册为普通命名空间中的 `prefix:name`，同时对内保留原始表达式、依赖快照与语义记录。
+
+### 3. 造字表达式
+
+采用**函数式、n 元、规范字符串**作为保存与分享格式（可选可读糖语法后续再加，规范 AST 不变）：
+
+- 原子：`prefix:name`（以及已注册派生字引用）
+- 运算族：
+  - 叠加/结构：`overlay`、`row`、`column`、`grid`、`enclose`
+  - 指事/标记：`mark(base, marker, anchor=...)`
+  - 变换/定位：`transform`、`at`（显式坐标入口）
+  - 布尔：`union`、`intersect`、`subtract`，可选 `xor`
+- n 元语义：`union` / `intersect` 可结合且顺序无关；`subtract(a, b, c)` 表示第一个图形减去其余全部图形；`overlay` / 布局顺序有影响（明确从底到顶或从左到右）。
+- 坐标与布局：使用统一逻辑网格（如默认 24×24）与锚点/包围盒规则，默认无需绝对坐标；布局参数可显式给 gap/align/scale。
+- 样式传播：
+  - 叠加/布局保留子图标样式；
+  - 布尔输出默认继承第一个操作数样式或显式指定结果样式；
+  - 不同颜色/描边的子图通常应使用 `overlay`，不应用布尔混合。
+- 求值：`字符串 → parser → AST → 规范化 → 引用解析 → 布局/变换/布尔 → path-only SVG + 元数据`。
+- 安全与限制：禁止代码执行；限制嵌套深度、操作数数量、输出尺寸与节点数；检测循环引用；错误定位到字符串区间。
+- 版本：表达式记录引用快照/版本；基础命名空间升级时能检测并提示 stale 变化。
+
+### 4. 派生字与字库闭包
+
+派生字记录至少包含：
+
+- 标识：`prefix:name`
+- 源表达式：规范字符串 + AST（如需要）
+- 解析结果：path-only body、宽高/viewBox
+- 依赖：命名空间版本或引用快照
+- 可选语义记录
+
+派生字导出为标准 Iconify 字形；在系统内可以继续作为字根被表达式引用。
+
+### 5. 最小化原则
+
+分三层治理：
+
+1. **几何层**：规范化编码、精度量化、相对/简写命令、删冗余/合并同样子路径、误差阈值内曲线简化/拟合；区分可编辑规范版本与交付优化版本。
+2. **表达式字典层**：派生字优先保存/传输表达式 + 共享字库引用，按表达式与版本哈希缓存解析后的 SVG；独立导出时再展开为 path。
+3. **传输层**：Brotli 优先、gzip fallback、内容哈希 immutable 缓存、按命名空间/页面打包 JSON/字库资源、HTTP/2/3；测量 raw / gzip / Brotli 字节。
+
+无实用全局数学最优解：建立“字节大小 - 视觉误差 - 可编辑性”的 Pareto 指标、误差度量与 CI 预算，在预算内选最小候选。
+
+## 三、目标架构与数据流
+
+```text
+字形/几何层：  @iconsome/svg  ←  @iconsome/iconify（规范字形 + Iconify 导出）
+                  ▲
+组合内核：      @iconsome/weave（引用解析、变换、布局/布尔、合成）
+
+语义层：        @iconsome/lexicon（可选侧车：多义项、角色、锚点、关系）
+
+表达式层：      @iconsome/expression（AST / parser / serializer / evaluator）
+                  ├─ 依赖 svg、iconify、weave、lexicon
+                  └─ 为 compose / site / CLI 提供字符串求值
+
+应用层：
+  draw       ──▶ svg, ui                                  （字根/单字编辑）
+  compose    ──▶ svg, iconify, weave, lexicon, expression, ui （造字工作台）
+  site       ──▶ iconify, lexicon, expression, ui          （字库门户/预览）
+```
+
+> 新包 `@iconsome/lexicon`、`@iconsome/expression` 为拟定边界，具体命名和依赖图在各阶段开工时同步写入 `docs/ARCHITECTURE.md` 与 `AGENTS.md`；`apps/*` 仍禁止互相引用。
+
+数据流：
+
+```text
+字根 SVG / 表达式字符串
+  → 规范化（path-only + 受控展示属性）
+  → 语义词典（可选：多义、角色、锚点）
+  → 表达式 AST / 规范字符串
+  → 求值（布局 / 变换 / 布尔）
+  → 规范 path-only 结果
+  → 派生字注册 / 站点预览 / 导出 Iconify / 优化与传输
+```
+
+## 四、里程碑与任务队列
+
+按顺序逐个推进；每个里程碑完成后关闭对应 issue 与 milestone，更新 `docs/ROADMAP.md`、`AGENTS.md` 队列，按需 changeset / 发布 / 部署。以下任务已加入 Project #2 `Todo`：
+
+| 里程碑 | 任务 | 范围与交付 | 验收标准 | 依赖 |
+|---|---|---|---|---|
+| 规划 | [#179](https://github.com/oneviews/iconsome/issues/179) | 落盘本计划，更新 ROADMAP/AGENTS Todo 队列 | 文档合并且 backlog 入队 | — |
+| M22 Path-only 规范化基座 | [#173](https://github.com/oneviews/iconsome/issues/173) | canonical 规则与属性白名单；形状转 path、transform 烘焙、精度/格式规范化；Iconify normalize/validate 并迁移现有 sets；draw 形状工具产出/提交 path、属性/节点编辑统一 | 全部 `sets/` path-only 且校验通过；视觉回归通过；draw 节点编辑与 compose 布尔覆盖全部规范几何 | #179 |
+| M23 语义词典与多语义字库 | [#174](https://github.com/oneviews/iconsome/issues/174) | 语义词典 schema（senses/labels/roles/anchors/related）；侧车加载 API 与校验；Iconify 输出兼容；site 语义检索与 compose 锚点读取 | 一字多义可查询；中英标签/角色/锚点可用；标准 Iconify 导出不破坏 | #173 |
+| M24 造字表达式语言与求值器 | [#175](https://github.com/oneviews/iconsome/issues/175) | AST/parser/serializer/evaluator；n 元布尔与布局/指事操作；样式传播；描边 outline 策略；错误/限制/循环检测/版本快照 | 2+ 图标表达式确定性求值为 path-only SVG；AST↔规范字符串往返；错误清晰 | #173、#174 |
+| M25 compose 表达式双向工作台 | [#176](https://github.com/oneviews/iconsome/issues/176) | compose 画布↔AST↔规范字符串双向同步；表达式面板/错误定位；保存/打开/深链 `?expr=`；派生字保存入口 | 表达式↔画布双向一致；分享/刷新可还原；错误不破坏画布 | #173、#175 |
+| M26 路径最小化与传输优化 | [#177](https://github.com/oneviews/iconsome/issues/177) | path 优化器（精度/相对简写/去冗余/合并/拟合）与误差阈值；构建预算与指标；表达式字典缓存；Brotli/gzip 与缓存配置及线上验证 | 优化保持视觉阈值内；CI 大小/复杂度预算生效；线上压缩生效并报告指标 | #173、#175 |
+| M27 派生字闭环与站点/CLI 集成 | [#178](https://github.com/oneviews/iconsome/issues/178) | 派生字注册表与版本快照；派生命名空间构建/Iconify 导出；iconify CLI/API；site 语义搜索、表达式复制/深链、派生字预览 | 字符串生成→保存→再组合闭环；站点/CLI 可用；线上验证通过 | #174、#175、#176、#177 |
+
+## 五、决策门（开阶段时必须先固化）
+
+1. **描边与布尔（M22/M24）**：规范字形保留 stroke 属性；`outline()` 展开后参与布尔，或对描边图标禁止布尔并提示；记录转换保真边界。
+2. **属性白名单与精度（M22）**：最终 canonical 属性集合、默认精度/量化网格、transform 烘焙策略与错误处理。
+3. **语义词典范围（M23）**：侧车文件路径/格式、角色词表、锚点定义；避免语义模型过度膨胀。
+4. **表达式规范（M24）**：规范函数名/参数、布局网格与锚点规则、样式传播、结果尺寸/viewBox 规则、限制参数。
+5. **派生字存储与版本（M27）**：派生字注册表位置、命名空间/前缀分配、版本快照与再导出策略。
+6. **最小化指标（M26）**：误差度量（几何偏差/栅格差异）、交付/编辑双版本策略、各项字节与节点预算。
+
+## 六、质量、性能与验证
+
+每个涉及代码/行为的里程碑必须：
+
+- 通过 `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm smoke`（涉及 sets 时含 `validate:sets`，涉及部署时验证线上入口与压缩）。
+- 规范化/迁移类改动提供**视觉回归**：现有示例图标在目标尺寸（至少 16/24/48 px）渲染差异在阈值内。
+- 表达式/求值/优化提供**确定性快照测试**与错误用例；AST ↔ 规范字符串往返测试。
+- 浏览器验证关键路径：站点语义/深链、compose 表达式双向、draw path 编辑、派生存取。
+- M26 起实施构建预算与压缩指标：raw / gzip / Brotli 字节、命令数/节点数、最大小数位、渲染误差；在 CI 或构建报告中可见。
+- 每个里程碑包含对应文档/README、changeset（影响包行为时）与发布/部署流程。
+
+## 七、风险与缓解
+
+| 风险 | 影响 | 缓解 |
+|---|---|---|
+| 描边转轮廓复杂、几何误差难控 | 布尔结果失真或描边图标不可布尔 | M22 固化“保留 stroke + outline() 明确边界”；先支持基础图形转 path；布尔拒绝不可填充输入 |
+| 路径精度/优化与布尔叠加误差 | 多次组合后几何漂移 | 确定性量化策略、误差预算、组合/简化测试快照；保留规范精度版本 |
+| 语义词典过度设计 | 维护成本高、贡献门槛上升 | M23 只实现最小可用 senses/labels/roles/anchors/related；侧车可选；Iconify 标准输出不依赖 |
+| 表达式语法/优先级混乱 | 用户难写、难回写、难兼容 | 规范函数式 n 元语法，显示层可加糖；AST 为唯一真源；语法版本化 |
+| 表达式递归/注入/DoS | 安全与性能风险 | 声明式白名单算子；禁用脚本/外部引用；深度/数量/尺寸/超时限制；循环检测 |
+| path 体积增长超出预期 | 站点/接口变大 | 三层最小化（几何/表达式/传输）；CI 预算；派生字优先表达式与缓存 |
+| 历史 sets 迁移破坏图标视觉 | 现有站点/编辑器回归 | 自动规范化 + 双读兼容 + 视觉回归；M22 单独迁移并验证 |
+| 派生字与基础字库版本漂移 | 同一表达式结果变化 | 引用快照/版本锁定 + stale 提示 + 缓存键包含版本；M27 固化策略 |
+
+## 八、执行方式
+
+1. 当前唯一待办方向为 Path-first 与造字组合语言；从 M22（#173）开始按队列逐个推进，同一时刻只推进一个里程碑。
+2. 每个里程碑开工：对应卡片 `Status` 设 `In Progress`，必要时在各阶段进一步拆分子任务；完成后关闭任务/里程碑并通过 PR 更新文档与版本/部署。
+3. 里程碑之间的顺序依赖见上表；未经确认不跳过前置规范直接堆 UI 功能。
