@@ -1,5 +1,11 @@
 # @iconsome/site
 
+## 0.4.0
+
+### Minor Changes
+
+- 9c0d151: Add icon dialog preview size switching with persisted preference, HTML/JSON copy snippets, and a standalone `#/icons` all-icons collection page with search and category/tag/type filters.
+
 ## 0.3.1
 
 ### Patch Changes
