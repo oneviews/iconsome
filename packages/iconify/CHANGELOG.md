@@ -1,5 +1,11 @@
 # @iconsome/iconify
 
+## 0.4.0
+
+### Minor Changes
+
+- 819d13a: Add `updateNamespaceMeta` API and `iconify meta` command, `iconify init` width/height options, stronger info metadata validation, and new `sets/interface` and `sets/brand` example namespaces (multi-color and multi-size).
+
 ## 0.3.0
 
 ### Minor Changes
