@@ -15,6 +15,7 @@ import {
   updateNamespaceMeta,
   upsertIconAlias,
 } from './contribute.ts'
+import { readDerivedManifestFile, writeDerivedNamespace } from './derived.ts'
 import { ICONIFY_JSON_FILENAME } from './schema.ts'
 import { validateNamespaceDirectory, validateSetsRoot } from './validate.ts'
 
@@ -163,6 +164,23 @@ const META_USAGE = `用法：iconify meta <prefix> [选项]
   2  参数错误
 `
 
+const DERIVED_USAGE = `用法：iconify derived <manifest-file> [选项]
+
+从 iconsome-derived 派生字清单导出标准 Iconify 命名空间目录
+（<out>/iconify.json 与 <out>/preview.json，路径为规范 path-only body）。
+
+选项：
+  --out <dir>    输出目录（默认：dist/iconify/derived）
+  --name <name>  导出命名空间显示名称（默认：Derived glyphs）
+  --json         以 JSON 输出导出摘要
+  -h, --help     显示帮助
+
+退出码：
+  0  导出成功
+  1  导出失败（清单缺失/无效/校验失败等）
+  2  参数错误
+`
+
 const USAGE = `用法：iconify validate [选项] [路径...]
       iconify build [选项] [路径...]
       iconify init <prefix> [选项]
@@ -171,6 +189,7 @@ const USAGE = `用法：iconify validate [选项] [路径...]
       iconify remove <prefix> <name> [选项]
       iconify meta <prefix> [选项]
       iconify list [prefix] [选项]
+      iconify derived <manifest-file> [选项]
 
 可用命令：
   validate  校验命名空间（默认命令；详见 iconify validate --help）
@@ -181,6 +200,7 @@ const USAGE = `用法：iconify validate [选项] [路径...]
   remove    移除图标或别名（详见 iconify remove --help）
   meta      更新命名空间 info 元数据（详见 iconify meta --help）
   list      列出命名空间与条目（详见 iconify list --help）
+  derived   从派生字清单导出标准 Iconify 命名空间（详见 iconify derived --help）
 
 退出码：0 成功；1 校验/构建/贡献命令失败或路径不存在；2 参数错误
 `
@@ -282,6 +302,8 @@ export function runCli(argv: string[]): number {
     return runListCli(rest)
   if (first === 'validate')
     return runValidateCli(rest)
+  if (first === 'derived')
+    return runDerivedCli(rest)
   if (first === '--help' || first === '-h') {
     console.log(USAGE)
     return 0
@@ -1195,6 +1217,95 @@ function parseBuildArgs(argv: string[]): BuildCliOptions | { error: string } {
     options.paths.push(arg)
   }
   return options
+}
+
+interface DerivedCliOptions {
+  manifestPath?: string
+  outDir: string
+  name?: string
+  json: boolean
+  help: boolean
+}
+
+function parseDerivedArgs(argv: string[]): DerivedCliOptions | { error: string } {
+  const options: DerivedCliOptions = {
+    outDir: 'dist/iconify/derived',
+    json: false,
+    help: false,
+  }
+  const positionals: string[] = []
+  for (let index = 0; index < argv.length; index++) {
+    const arg = argv[index]!
+    if (arg === '-h' || arg === '--help') {
+      options.help = true
+      continue
+    }
+    if (arg === '--json') {
+      options.json = true
+      continue
+    }
+    if (arg === '--out' || arg === '--name') {
+      const value = argv[++index]
+      if (!value)
+        return { error: `${arg} 缺少参数` }
+      if (arg === '--out')
+        options.outDir = value
+      else
+        options.name = value
+      continue
+    }
+    if (arg.startsWith('-'))
+      return { error: `未知选项：${arg}` }
+    positionals.push(arg)
+  }
+  if (options.help)
+    return options
+  if (positionals.length === 0)
+    return { error: '缺少派生字清单文件路径' }
+  if (positionals.length > 1)
+    return { error: `多余的参数：${positionals.slice(1).join(' ')}` }
+  options.manifestPath = positionals[0]
+  return options
+}
+
+function runDerivedCli(argv: string[]): number {
+  const parsed = parseDerivedArgs(argv)
+  if ('error' in parsed) {
+    console.error(parsed.error)
+    console.error(DERIVED_USAGE)
+    return 2
+  }
+  if (parsed.help) {
+    console.log(DERIVED_USAGE)
+    return 0
+  }
+  const baseDir = defaultBaseDir()
+  const manifestPath = resolve(baseDir, parsed.manifestPath!)
+  const outDir = resolve(baseDir, parsed.outDir)
+  try {
+    const manifest = readDerivedManifestFile(manifestPath)
+    const result = writeDerivedNamespace(manifest, outDir, {
+      ...(parsed.name === undefined
+        ? {}
+        : { name: parsed.name }),
+    })
+    if (parsed.json) {
+      console.log(JSON.stringify({
+        prefix: result.namespace.prefix,
+        iconCount: Object.keys(result.namespace.artifact.icons).length,
+        version: result.namespace.artifact.info?.version ?? null,
+        iconifyJson: result.iconifyJsonPath,
+        previewJson: result.previewJsonPath,
+      }, null, 2))
+      return 0
+    }
+    console.log(`[DERIVED] ${result.namespace.prefix}: ${Object.keys(result.namespace.artifact.icons).length} 个图标 -> ${displayCliPath(result.iconifyJsonPath, baseDir)}`)
+    return 0
+  }
+  catch (error) {
+    console.error(`派生字导出失败：${errorMessage(error)}`)
+    return 1
+  }
 }
 
 function defaultBaseDir(): string {

@@ -1,0 +1,154 @@
+{
+  "format": "iconsome-derived",
+  "formatVersion": 1,
+  "prefix": "derived",
+  "version": "0.1.0+b096b7e5260d80e8",
+  "glyphs": {
+    "heart-check": {
+      "reference": "derived:heart-check",
+      "expression": "row(example:check, interface:heart, gap=2)",
+      "body": "<path d=\"M20 6 L9 17 L4 12\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/><path d=\"M38 20 S31 15.5 31 10 A4 4 0 0 1 38 7.4 A4 4 0 0 1 45 10 C45 15.5 38 20 38 20 Z\" fill=\"currentColor\"/>",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 50 24\"><path d=\"M20 6 L9 17 L4 12\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/><path d=\"M38 20 S31 15.5 31 10 A4 4 0 0 1 38 7.4 A4 4 0 0 1 45 10 C45 15.5 38 20 38 20 Z\" fill=\"currentColor\"/></svg>",
+      "width": 50,
+      "height": 24,
+      "references": [
+        {
+          "reference": "example:check",
+          "canonicalName": "check",
+          "namespaceVersion": "0.1.0+a769df99",
+          "width": 24,
+          "height": 24
+        },
+        {
+          "reference": "interface:heart",
+          "canonicalName": "heart",
+          "namespaceVersion": "0.1.0+ac2734da",
+          "width": 24,
+          "height": 24
+        }
+      ],
+      "dependencies": [
+        {
+          "reference": "example:check",
+          "kind": "base",
+          "version": "0.1.0+a769df99"
+        },
+        {
+          "reference": "interface:heart",
+          "kind": "base",
+          "version": "0.1.0+ac2734da"
+        }
+      ],
+      "semantics": {
+        "senses": [
+          {
+            "id": "emotion.love-check",
+            "labels": {
+              "zh": "心形勾选",
+              "en": "heart check"
+            },
+            "description": "爱心与勾选组合，表示喜爱与确认",
+            "roles": [
+              "symbol",
+              "marker"
+            ],
+            "tags": [
+              "derived",
+              "compose"
+            ]
+          }
+        ],
+        "roles": [
+          "marker",
+          "symbol"
+        ],
+        "anchors": [
+          "center"
+        ],
+        "related": [
+          "example:check",
+          "interface:heart"
+        ]
+      }
+    },
+    "marked-arrow": {
+      "reference": "derived:marked-arrow",
+      "expression": "row(derived:heart-check, example:arrow-right, gap=2)",
+      "body": "<path d=\"M20 6 L9 17 L4 12\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/><path d=\"M38 20 S31 15.5 31 10 A4 4 0 0 1 38 7.4 A4 4 0 0 1 45 10 C45 15.5 38 20 38 20 Z\" fill=\"currentColor\"/><path d=\"M57 12 L71 12 M65 6 L71 12 L65 18\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/>",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 76 24\"><path d=\"M20 6 L9 17 L4 12\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/><path d=\"M38 20 S31 15.5 31 10 A4 4 0 0 1 38 7.4 A4 4 0 0 1 45 10 C45 15.5 38 20 38 20 Z\" fill=\"currentColor\"/><path d=\"M57 12 L71 12 M65 6 L71 12 L65 18\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/></svg>",
+      "width": 76,
+      "height": 24,
+      "references": [
+        {
+          "reference": "example:arrow-right",
+          "canonicalName": "arrow-right",
+          "namespaceVersion": "0.1.0+a769df99",
+          "width": 24,
+          "height": 24
+        },
+        {
+          "reference": "example:check",
+          "canonicalName": "check",
+          "namespaceVersion": "0.1.0+a769df99",
+          "width": 24,
+          "height": 24
+        },
+        {
+          "reference": "interface:heart",
+          "canonicalName": "heart",
+          "namespaceVersion": "0.1.0+ac2734da",
+          "width": 24,
+          "height": 24
+        }
+      ],
+      "dependencies": [
+        {
+          "reference": "derived:heart-check",
+          "kind": "derived",
+          "version": "fd84f56f2551ff8e"
+        },
+        {
+          "reference": "example:arrow-right",
+          "kind": "base",
+          "version": "0.1.0+a769df99"
+        },
+        {
+          "reference": "example:check",
+          "kind": "base",
+          "version": "0.1.0+a769df99"
+        },
+        {
+          "reference": "interface:heart",
+          "kind": "base",
+          "version": "0.1.0+ac2734da"
+        }
+      ],
+      "semantics": {
+        "senses": [
+          {
+            "id": "action.love-next",
+            "labels": {
+              "zh": "心形勾选向右",
+              "en": "loved check next"
+            },
+            "description": "由派生字继续组合出的新字根示例",
+            "roles": [
+              "symbol",
+              "marker"
+            ],
+            "tags": [
+              "derived",
+              "closure"
+            ]
+          }
+        ],
+        "roles": [
+          "marker"
+        ],
+        "anchors": [
+          "center"
+        ]
+      }
+    }
+  }
+}

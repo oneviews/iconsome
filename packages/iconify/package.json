@@ -34,6 +34,11 @@
       "types": "./src/optimize.ts",
       "import": "./src/optimize.ts",
       "default": "./src/optimize.ts"
+    },
+    "./derived": {
+      "types": "./src/derived.ts",
+      "import": "./src/derived.ts",
+      "default": "./src/derived.ts"
     }
   },
   "types": "./src/index.ts",

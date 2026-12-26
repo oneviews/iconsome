@@ -24,6 +24,16 @@
       "types": "./src/evaluator.ts",
       "import": "./src/evaluator.ts",
       "default": "./src/evaluator.ts"
+    },
+    "./derived": {
+      "types": "./src/derived.ts",
+      "import": "./src/derived.ts",
+      "default": "./src/derived.ts"
+    },
+    "./derived-node": {
+      "types": "./src/derived-node.ts",
+      "import": "./src/derived-node.ts",
+      "default": "./src/derived-node.ts"
     }
   },
   "types": "./src/index.ts",

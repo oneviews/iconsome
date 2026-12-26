@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import process from 'node:process'
 import { buildSetsRoot } from './build.ts'
+import { buildDerivedNamespace, readDerivedManifestFile } from './derived.ts'
 import {
   checkNamespaceBudget,
   DEFAULT_NAMESPACE_BUDGET,
@@ -15,6 +16,7 @@ const USAGE = `用法：metrics [选项]
 
 选项：
   --sets <dir>   sets 根目录（默认：sets）
+  --derived <file> 派生字清单（默认：derived/registry.json；不存在则跳过）
   --out <file>   写入 JSON 报告（默认：dist/iconify/metrics.json）
   --json         以 JSON 输出到 stdout
   --no-check     不因预算超限失败（仍输出违规项）
@@ -23,6 +25,7 @@ const USAGE = `用法：metrics [选项]
 
 interface Options {
   sets: string
+  derived: string
   out: string
   json: boolean
   check: boolean
@@ -31,6 +34,7 @@ interface Options {
 function parseArgs(argv: string[]): Options | { error: string } | { help: true } {
   const options: Options = {
     sets: 'sets',
+    derived: 'derived/registry.json',
     out: 'dist/iconify/metrics.json',
     json: false,
     check: true,
@@ -47,12 +51,14 @@ function parseArgs(argv: string[]): Options | { error: string } | { help: true }
       options.check = false
       continue
     }
-    if (arg === '--sets' || arg === '--out') {
+    if (arg === '--sets' || arg === '--derived' || arg === '--out') {
       const value = argv[++index]
       if (!value)
         return { error: `${arg} 缺少参数` }
       if (arg === '--sets')
         options.sets = value
+      else if (arg === '--derived')
+        options.derived = value
       else
         options.out = value
       continue
@@ -139,6 +145,13 @@ function main(argv: string[]): number {
   for (const item of built) {
     const optimized = optimizeIconArtifact(item.artifact, { checkBudget: false })
     namespaces.push({ prefix: item.prefix, metrics: optimized.metrics })
+    violations.push(...checkNamespaceBudget(optimized.metrics, DEFAULT_NAMESPACE_BUDGET))
+  }
+  const derivedPath = resolve(parsed.derived)
+  if (existsSync(derivedPath)) {
+    const derived = buildDerivedNamespace(readDerivedManifestFile(derivedPath))
+    const optimized = optimizeIconArtifact(derived.artifact, { checkBudget: false })
+    namespaces.push({ prefix: derived.prefix, metrics: optimized.metrics })
     violations.push(...checkNamespaceBudget(optimized.metrics, DEFAULT_NAMESPACE_BUDGET))
   }
   const totals = sumMetrics(namespaces.map(item => item.metrics))

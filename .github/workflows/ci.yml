@@ -111,6 +111,9 @@ jobs:
       - name: Metrics budgets
         if: needs.changes.outputs.code == 'true'
         run: pnpm metrics:icons
+      - name: Derived manifest
+        if: needs.changes.outputs.code == 'true'
+        run: pnpm check:derived
 
   iconify:
     needs: changes

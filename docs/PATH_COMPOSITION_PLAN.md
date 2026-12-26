@@ -1,6 +1,6 @@
 # Path-first 与造字组合语言改造计划
 
-状态：M22（#173）、M23（#174）、M24（#175）、M25（#176）、M26（#177）已完成，M27 待按 Todo 队列实施
+状态：M22（#173）、M23（#174）、M24（#175）、M25（#176）、M26（#177）、M27（#178）已完成
 关联 Epic：[Epic #172 Path-first 与造字组合语言改造](https://github.com/oneviews/iconsome/issues/172)
 规划任务：[Task #179 落盘改造计划](https://github.com/oneviews/iconsome/issues/179)
 
@@ -179,7 +179,7 @@ iconsome 从“图标库 + 编辑器”收敛为：
 | M24 造字表达式语言与求值器（✅ 已完成） | [#175](https://github.com/oneviews/iconsome/issues/175) | AST/parser/serializer/evaluator；n 元布尔与布局/指事操作；样式传播；描边 outline 策略；错误/限制/循环检测/版本快照 | 2+ 图标表达式确定性求值为 path-only SVG；AST↔规范字符串往返；错误清晰 | #173、#174 |
 | M25 compose 表达式双向工作台（✅ 已完成） | [#176](https://github.com/oneviews/iconsome/issues/176) | compose 画布↔AST↔规范字符串双向同步；表达式面板/错误定位；保存/打开/深链 `?expr=`；派生字保存入口 | 表达式↔画布双向一致；分享/刷新可还原；错误不破坏画布 | #173、#175 |
 | M26 路径最小化与传输优化（✅ 已完成） | [#177](https://github.com/oneviews/iconsome/issues/177) | path 优化器（精度/相对简写/去冗余/合并/拟合）与误差阈值；构建预算与指标；表达式字典缓存；Brotli/gzip 与缓存配置及线上验证 | 优化保持视觉阈值内；CI 大小/复杂度预算生效；线上压缩生效并报告指标 | #173、#175 |
-| M27 派生字闭环与站点/CLI 集成 | [#178](https://github.com/oneviews/iconsome/issues/178) | 派生字注册表与版本快照；派生命名空间构建/Iconify 导出；iconify CLI/API；site 语义搜索、表达式复制/深链、派生字预览 | 字符串生成→保存→再组合闭环；站点/CLI 可用；线上验证通过 | #174、#175、#176、#177 |
+| M27 派生字闭环与站点/CLI 集成（✅ 已完成） | [#178](https://github.com/oneviews/iconsome/issues/178) | 派生字注册表与版本快照；派生命名空间构建/Iconify 导出；iconify CLI/API；site 语义搜索、表达式复制/深链、派生字预览 | 字符串生成→保存→再组合闭环；站点/CLI 可用；线上验证通过 | #174、#175、#176、#177 |
 
 ## 五、决策门（开阶段时必须先固化）
 
@@ -197,6 +197,13 @@ iconsome 从“图标库 + 编辑器”收敛为：
 - 可编辑/交付分层：`sets/` 保留 canonical 4 位可编辑版本；站点交付构建对预览数据、`icons/*.svg`、`icons/*/iconify.json` 使用优化版本，输出 `icons/metrics.json`，预算超限使构建失败；`pnpm metrics:icons` 生成 `dist/iconify/metrics.json` 基准报告并在 CI 预算检查。
 - 表达式字典缓存：`@iconsome/expression` 提供 `expressionCacheKey`（规范表达式 + 命名空间版本签名 FNV-1a 64 哈希）、`ExpressionCache` LRU 与 `evaluateExpressionCached`，compose 表达式求值接入缓存。
 - 传输配置：`scripts/init-done.sh` nginx 配置启用 gzip（含 `gzip_static`、JS/JSON/SVG/CSS 类型）、`/icons/` 7 天缓存与 `/assets/`、`/draw/assets/`、`/compose/assets/` 1 年 immutable 缓存；deploy workflow 校验 `icons/metrics.json` 已发布。Brotli 指标在构建/报告中测量，线上 nginx 当前以 gzip 传输（Brotli 模块为后续可选增强）。
+
+### 5.2 派生字与版本实现约定（M27 已落地）
+
+- 清单位置与格式：`derived/registry.json`（`iconsome-derived` v1，prefix `derived`）；每条记录含 `reference`、规范 `expression`、解析后的 path-only `body`/`svg`、`width`/`height`、基础引用快照 `references`、依赖 `dependencies`（base 版本或 derived 表达式哈希）以及可选 `semantics`。清单不修改 `sets/` 与 Iconify 标准 JSON。
+- 注册表与 CLI：`@iconsome/expression` 提供 `DerivedRegistry`（`register`/`evaluate`/`definitions`/`toManifest`/`fromManifest`/`toIconifyJSON`/`toLexicon`/`drift`/`driftAll`）与 `@iconsome/expression/derived-node`；`pnpm expr derive <name> <expression> [--semantics <file>] [--overwrite]` 注册，`pnpm expr derive --check` 校验依赖快照/派生依赖是否过期并在 CI 执行。
+- 闭包：派生表达式可引用已有派生字，求值通过 definitions 递归展开并记录派生依赖哈希；导出时生成标准 Iconify JSON（`buildDerivedNamespace`/`writeDerivedNamespace` API 与 `iconify derived <manifest>` CLI），导出的命名空间可作为普通 `prefix:name` 字根继续组合。
+- 站点与 Compose：构建期加载 `derived/registry.json` 生成 `derived` 命名空间预览/语义与 `icons/derived/*` 交付资产；site 展示派生语义/表达式，支持复制表达式、复制表达式深链（`compose/?expr=...`）与 stale 提示；compose 支持将表达式保存为本地派生字（同源 localStorage，prefix `local`）并在后续表达式中继续使用；site 同源读取本地派生字作为 `local` 命名空间预览；派生字清单过期时在站点/校验中提示。
 
 ## 六、质量、性能与验证
 

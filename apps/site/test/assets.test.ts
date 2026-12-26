@@ -30,6 +30,10 @@ test('builds editor deep links with encoded query parameters', () => {
     buildComposeEditorPath({ namespace: 'example', reference: 'example:check' }),
     'compose/?namespace=example&add=example%3Acheck',
   )
+  assert.equal(
+    buildComposeEditorPath({ expression: 'row(example:check, interface:heart, gap=2)' }),
+    'compose/?expr=row%28example%3Acheck%2C+interface%3Aheart%2C+gap%3D2%29',
+  )
 })
 
 test('resolves editor deep links safely from hash routes', () => {

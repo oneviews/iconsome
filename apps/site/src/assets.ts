@@ -26,12 +26,14 @@ export function buildDrawEditorPath(reference?: string): string {
 }
 
 /** Relative URL path to the compose editor, optionally pre-selecting a namespace or adding an icon. */
-export function buildComposeEditorPath(options: { namespace?: string, reference?: string } = {}): string {
+export function buildComposeEditorPath(options: { namespace?: string, reference?: string, expression?: string } = {}): string {
   const params = new URLSearchParams()
   if (options.namespace)
     params.set('namespace', options.namespace)
   if (options.reference)
     params.set('add', options.reference)
+  if (options.expression)
+    params.set('expr', options.expression)
   const query = params.toString()
   return query
     ? `compose/?${query}`

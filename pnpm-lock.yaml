@@ -64,6 +64,9 @@ importers:
 
   apps/site:
     dependencies:
+      '@iconsome/expression':
+        specifier: workspace:*
+        version: link:../../packages/expression
       '@iconsome/iconify':
         specifier: workspace:*
         version: link:../../packages/iconify

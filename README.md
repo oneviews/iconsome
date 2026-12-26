@@ -56,7 +56,7 @@ site     ──▶ iconify, lexicon, ui
 - 本地体验：
   ```sh
   pnpm install
-  pnpm smoke                                  # 全部单测/关键路径 smoke + sets 校验 + 全部应用构建
+  pnpm smoke                                  # 全部单测/关键路径 smoke + sets 校验 + 指标/派生字清单校验 + 全部应用构建
   pnpm --filter @iconsome/draw dev            # 空白新建 → 矩形/椭圆/线段绘制 → 变换/导出
   pnpm --filter @iconsome/compose dev         # 拖入图标 → 多选/对齐/分组/布尔/画布手柄
   pnpm --filter @iconsome/site dev            # 首页 / #/icons 集合页 / 主题 / 图标详情与下载
@@ -71,6 +71,7 @@ site     ──▶ iconify, lexicon, ui
 - 语义词典说明：[packages/lexicon/README.md](packages/lexicon/README.md)（`sets/<prefix>/lexicon.json` 可选侧车）
 - 造字表达式语言：[packages/expression/README.md](packages/expression/README.md)
 - 交付压缩与预算：[packages/iconify/README.md](packages/iconify/README.md)（`@iconsome/iconify/optimize`、`pnpm metrics:icons`）
+- 派生字清单与闭环：[docs/PATH_COMPOSITION_PLAN.md](docs/PATH_COMPOSITION_PLAN.md)（`derived/registry.json`、`pnpm expr derive`、`pnpm iconify derived`）
 - [贡献指南](CONTRIBUTING.md)
 - [图标与命名空间贡献指南](docs/CONTRIBUTING-ICONS.md)（新增图标 / 新建命名空间 / 校验与构建流程）
 - [站点预览](apps/site/README.md)（静态命名空间预览站点）
@@ -89,7 +90,7 @@ pnpm test
 pnpm validate:sets
 pnpm build:sets
 pnpm build                            # 构建全部应用：site + draw + compose
-pnpm smoke                            # test + validate:sets + 全部应用 build 一键冒烟
+pnpm smoke                            # test + validate:sets + metrics:icons + check:derived + 全部应用 build
 
 pnpm --filter @iconsome/draw dev      # 单图标编辑器（绘制图形、元素移动/复制/删除/层级、节点编辑、变换/对齐、导出预设）
 pnpm --filter @iconsome/compose dev   # 组合编辑器（多选/对齐/分组/布尔/参考线/画布手柄/图层属性；Cmd/Ctrl+滚轮缩放）
@@ -101,6 +102,9 @@ pnpm changeset status                 # 查看待发布 changeset
 
 pnpm iconify --help                   # iconify CLI（validate / build / init / add）
 pnpm expr eval 'row(example:check, interface:heart, gap=2)' # 造字表达式求值输出 path-only SVG
+pnpm expr derive heart-check 'row(example:check, interface:heart, gap=2)' # 注册派生字到 derived/registry.json
+pnpm check:derived                    # 校验派生字清单依赖快照是否过期
+pnpm iconify derived derived/registry.json --out dist/iconify/derived # 导出派生字为标准 Iconify 命名空间
 pnpm metrics:icons                    # 交付路径优化 raw/gzip/Brotli 指标与预算检查
 # compose 表达式面板支持双向同步与 ?expr= 深链；file 格式支持可选 expression 源
 pnpm iconify init acme --name "Acme"  # 新建命名空间脚手架（sets/acme）
