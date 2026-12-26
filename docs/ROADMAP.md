@@ -2,7 +2,7 @@
 
 里程碑对应 GitHub Milestones 与 Project 看板；详细任务在 Issues 中跟踪。
 
-> 状态：**M0–M13 已完成**。
+> 状态：**M0–M14 已完成**。
 
 ## M0 工程基座（Epic #1）· ✅ 已完成
 
@@ -165,11 +165,21 @@
 
 退出条件：贡献者可用 init/add/alias/remove/meta/list 维护命名空间并通过增强校验，仓库示例覆盖多命名空间/多色/多尺寸，`pnpm validate:sets` / `build:sets` 与 `pnpm lint` / `typecheck` / `test` 全绿。
 
+## M14 站点预览、复制与集合页（Epic #105）· ✅ 已完成
+
+目标：补齐站点的预览尺寸、复制格式与独立全站图标集合页体验。
+
+- `site`：图标详情弹窗新增预览尺寸切换（16/24/32/48/64 px，`localStorage` 持久化，明暗主题下背景适配）；新增 `preview` 模块与单测（#126）
+- `site`：新增复制 HTML（Iconify span + data-width/height/aria-hidden）与复制 JSON（reference/name/body/width/height 及别名/隐藏信息）；新增 `snippets` 模块与单测（#126）
+- `site`：新增独立全站图标集合路由 `#/icons`（顶栏导航、全局搜索、分类/标签筛选、全部/图标/别名类型筛选与数量统计）；路由单测更新（#126）
+- 文档、changeset 与发布更新（#127）
+
+退出条件：可在独立集合页检索筛选全部图标，详情弹窗可切换预览尺寸并复制 HTML/JSON，`pnpm lint` / `typecheck` / `test` / `site build` 全绿。
+
 ## Todo 队列（按逻辑顺序逐个推进）
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. [site 后续体验（Epic #105）](https://github.com/oneviews/iconsome/issues/105) → M14 图标预览尺寸、复制 HTML/JSON 与集合页
-2. [split-set（Epic #106）](https://github.com/oneviews/iconsome/issues/106) → 拆分 iconsome-set 独立仓库（最后推进；需用户明确确认）
+1. [split-set（Epic #106）](https://github.com/oneviews/iconsome/issues/106) → 拆分 iconsome-set 独立仓库（最后推进；需用户明确确认）
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
