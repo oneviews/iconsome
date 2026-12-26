@@ -283,16 +283,27 @@
 
 退出条件：一字多义可查询；中英标签/角色/锚点可用；Iconify 标准输出仍可被现有消费者读取；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
 
-## 进行中的方向：Path-first 与造字组合语言（Epic #172，M24–M27）
+## M24 造字表达式语言与求值器（Epic #172 / Task #175）· ✅ 已完成
+
+目标：定义并实现面向多图标组合的表达式语言 v1 与确定性 path-only 求值器。
+
+- 新增 `@iconsome/expression` 包：AST、递归下降 parser、规范 serializer、错误码与偏移；函数式 n 元语法 `prefix:name` / `op(arg..., option=value)`；AST ↔ 规范字符串往返（#175）
+- 求值操作：`overlay`、`union`/`intersect`/`subtract`/`xor`、`row`/`column`/`enclose`、`mark`、`transform`、`at`；默认画布/对齐/锚点语义；输出 path-only body + 独立 SVG（#175）
+- 样式传播：叠加/布局/指事/变换保留子样式；布尔继承首个操作数样式并写 `fill-rule="evenodd"`，支持受控样式选项覆盖；描边/空心路径布尔明确报 `stroke-only-boolean`（#175）
+- 安全与确定性：派生表达式 `definitions` 递归求值、循环检测；深度/节点/参数/输入长度/输出尺寸/路径数/路径命令数限制；引用快照与 `diffExpressionReferences` 版本漂移检测（#175）
+- 入口：根 CLI `pnpm expr eval <expression> [--sets <dir>] [--json] [--out <file>]`；文档、单测、changeset 与发布更新
+
+退出条件：2 个及以上图标的布尔/布局表达式可确定性求值为 path-only SVG；AST 与规范字符串可稳定往返；错误输入给出明确错误；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
+
+## 进行中的方向：Path-first 与造字组合语言（Epic #172，M25–M27）
 
 方向：把 iconsome 收敛为 path-first 图标工作台与造字组合语言：命名空间是字库，path 是唯一几何规范，字符串表达式是造字公式，派生字是可继续组合的新字根。完整规范、架构、决策门与验收标准见 [docs/PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
-M22、M23 已完成（[#173](https://github.com/oneviews/iconsome/issues/173)、[#174](https://github.com/oneviews/iconsome/issues/174)）；按逻辑顺序推进剩余里程碑：
+M22、M23、M24 已完成（[#173](https://github.com/oneviews/iconsome/issues/173)、[#174](https://github.com/oneviews/iconsome/issues/174)、[#175](https://github.com/oneviews/iconsome/issues/175)）；按逻辑顺序推进剩余里程碑：
 
-1. **M24 造字表达式语言与求值器**（[#175](https://github.com/oneviews/iconsome/issues/175)）— AST/parser/serializer/evaluator、n 元布尔与布局/指事运算、样式传播、限制与版本快照
-2. **M25 compose 表达式双向工作台**（[#176](https://github.com/oneviews/iconsome/issues/176)）— 画布 ↔ AST ↔ 规范字符串双向同步、表达式面板与深链
-3. **M26 路径最小化与传输优化**（[#177](https://github.com/oneviews/iconsome/issues/177)）— path 优化器、预算指标、表达式字典缓存、Brotli/gzip 与缓存
-4. **M27 派生字闭环与站点/CLI 集成**（[#178](https://github.com/oneviews/iconsome/issues/178)）— 派生字注册/版本、派生命名空间与导出、site/CLI 闭环
+1. **M25 compose 表达式双向工作台**（[#176](https://github.com/oneviews/iconsome/issues/176)）— 画布 ↔ AST ↔ 规范字符串双向同步、表达式面板与深链
+2. **M26 路径最小化与传输优化**（[#177](https://github.com/oneviews/iconsome/issues/177)）— path 优化器、预算指标、表达式字典缓存、Brotli/gzip 与缓存
+3. **M27 派生字闭环与站点/CLI 集成**（[#178](https://github.com/oneviews/iconsome/issues/178)）— 派生字注册/版本、派生命名空间与导出、site/CLI 闭环
 
 ## Todo 队列（按逻辑顺序逐个推进）
 
@@ -301,7 +312,7 @@ M22、M23 已完成（[#173](https://github.com/oneviews/iconsome/issues/173)、
 1. **Path-first 与造字组合语言改造**（Epic #172，计划 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)）
    - M22 Path-only 规范化基座（#173）· ✅ 已完成
    - M23 语义词典与多语义字库（#174）· ✅ 已完成
-   - M24 造字表达式语言与求值器（#175）
+   - M24 造字表达式语言与求值器（#175）· ✅ 已完成
    - M25 compose 表达式双向工作台（#176）
    - M26 路径最小化与传输优化（#177）
    - M27 派生字闭环与站点/CLI 集成（#178）

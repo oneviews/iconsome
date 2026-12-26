@@ -16,6 +16,7 @@
 | `packages/iconify` | `@iconsome/iconify` | Iconify 集合格式读写、命名空间校验、构建、导出、提交 CLI | `svg` |
 | `packages/weave` | `@iconsome/weave` | 命名空间引用解析（`prefix:name`）、组合树/图层模型、矢量合成 | `svg`、`iconify` |
 | `packages/lexicon` | `@iconsome/lexicon` | 语义词典侧车：多义项、多语言标签、角色、锚点与关系；schema/校验/查询/加载 | 无（不依赖其它 workspace 包；`./node` 使用 Node 内置模块） |
+| `packages/expression` | `@iconsome/expression` | 造字表达式语言：AST、parser/serializer、n 元组合求值器、限制与引用快照 | `svg`、`iconify`、`weave`、`lexicon` |
 | `packages/ui` | `@iconsome/ui` | 共享界面外壳：主题偏好、应用切换导航与共享样式；无业务包依赖 | 无（不依赖其它 workspace 包） |
 | `apps/draw` | `@iconsome/draw` | ① 单图标编辑器的 UI | `svg`、`ui` |
 | `apps/compose` | `@iconsome/compose` | ③ 组合编辑器的 UI | `svg`、`iconify`、`weave`、`ui` |
@@ -27,6 +28,7 @@
 draw ──▶ svg, ui
 iconify ──▶ svg
 weave ──▶ svg, iconify
+expression ──▶ svg, iconify, weave, lexicon
 compose ──▶ svg, iconify, weave, lexicon, ui
 site ──▶ iconify, lexicon, ui
 ```
@@ -39,6 +41,7 @@ site ──▶ iconify, lexicon, ui
 4. `packages/weave` 只处理“组合”领域：引用解析、图层/变换、合成；不关心文件系统/UI 状态。
 5. `packages/ui` 只提供跨应用界面外壳（主题偏好、应用切换导航、共享样式），不依赖业务包；`apps/*` 仍不得互相 import。
 6. `packages/lexicon` 只定义语义元数据与校验/查询，不依赖 UI；`sets/<prefix>/lexicon.json` 为可选侧车，`iconify.json` 保持标准 Iconify 结构。
+7. `packages/expression` 只处理声明式造字表达式与 path-only 几何求值，依赖 `svg/iconify/weave/lexicon`，不依赖 UI；描边/空心路径的布尔运算明确拒绝。
 
 ## 图标命名空间（`sets/`）
 

@@ -5,6 +5,7 @@
     { "path": "./packages/weave" },
     { "path": "./packages/ui" },
     { "path": "./packages/lexicon" },
+    { "path": "./packages/expression" },
     { "path": "./apps/draw" },
     { "path": "./apps/compose" }
   ],

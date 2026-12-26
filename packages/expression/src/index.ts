@@ -1,0 +1,16 @@
+export { ExpressionError, serializeExpression } from './ast.ts'
+export type { ExpressionCallNode, ExpressionErrorCode, ExpressionNode, ExpressionReferenceNode, ExpressionValue } from './ast.ts'
+export {
+  DEFAULT_EXPRESSION_LIMITS,
+  diffExpressionReferences,
+  evaluateExpression,
+} from './evaluator.ts'
+export type {
+  EvaluatedExpression,
+  EvaluateExpressionOptions,
+  ExpressionLimits,
+  ReferenceDrift,
+} from './evaluator.ts'
+export { EXPRESSION_DEPENDS_ON, EXPRESSION_PACKAGE_NAME } from './meta.ts'
+export { canonicalizeExpression, DEFAULT_MAX_EXPRESSION_LENGTH, parseExpression } from './parser.ts'
+export type { ParseExpressionOptions } from './parser.ts'
