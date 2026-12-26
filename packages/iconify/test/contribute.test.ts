@@ -757,3 +757,29 @@ test('updateNamespaceMeta reports typed errors for invalid input and rolls back 
     assert.equal(readFileSync(manifestPath, 'utf8'), original)
   })
 })
+
+test('createNamespaceScaffold supports custom width/height and validates sizes', () => {
+  withTempRoot((root) => {
+    const scaffold = createNamespaceScaffold({
+      prefix: 'wide',
+      setsRoot: root,
+      width: 32,
+      height: 16,
+    })
+    assert.equal(scaffold.manifest.width, 32)
+    assert.equal(scaffold.manifest.height, 16)
+    const manifest = JSON.parse(readFileSync(scaffold.manifestPath, 'utf8')) as IconifyJSON
+    assert.equal(manifest.width, 32)
+    assert.equal(manifest.height, 16)
+    for (const bad of [0, -1, Number.NaN]) {
+      assert.throws(
+        () => createNamespaceScaffold({ prefix: 'bad', setsRoot: root, width: bad }),
+        (error: unknown) => error instanceof IconifyContributeError && error.code === 'invalid-meta',
+      )
+      assert.throws(
+        () => createNamespaceScaffold({ prefix: 'bad2', setsRoot: root, height: bad }),
+        (error: unknown) => error instanceof IconifyContributeError && error.code === 'invalid-meta',
+      )
+    }
+  })
+})
