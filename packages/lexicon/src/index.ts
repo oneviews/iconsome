@@ -1,0 +1,6 @@
+export { findGlyphSemantics, glyphSemantics, semanticSearchText, semanticsForReference } from './query.ts'
+export type { GlyphSemantics } from './query.ts'
+export { isLexiconAnchor, isLexiconRole, LEXICON_ANCHORS, LEXICON_FILENAME, LEXICON_GLYPH_NAME_PATTERN, LEXICON_LOCALE_PATTERN, LEXICON_PACKAGE_NAME, LEXICON_PREFIX_PATTERN, LEXICON_REFERENCE_PATTERN, LEXICON_ROLES, LEXICON_SENSE_ID_PATTERN } from './schema.ts'
+export type { LexiconAnchor, LexiconGlyph, LexiconRole, LexiconSense, NamespaceLexicon } from './schema.ts'
+export { assertValidNamespaceLexicon, LexiconValidationError, validateNamespaceLexicon } from './validate.ts'
+export type { LexiconValidationIssue, ValidateLexiconOptions } from './validate.ts'

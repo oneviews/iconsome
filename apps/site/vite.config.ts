@@ -1,6 +1,7 @@
 import type { Plugin } from 'vite'
 import { fileURLToPath } from 'node:url'
 import { buildSetsRoot } from '@iconsome/iconify'
+import { loadSetsLexicons } from '@iconsome/lexicon/node'
 import { defineConfig } from 'vite'
 import { buildIconAssetPath, buildNamespaceAssetPath } from './src/assets.ts'
 
@@ -25,7 +26,8 @@ function previewPlugin(): Plugin {
         return null
       const built = buildSetsRoot(setsDirectory, { displayPath: 'sets' })
       const previews = built.map(item => item.preview)
-      return `export default ${JSON.stringify(previews)}`
+      const lexicons = loadSetsLexicons(setsDirectory, { displayPath: 'sets' })
+      return `export const previews = ${JSON.stringify(previews)}\nexport const lexicons = ${JSON.stringify(lexicons)}\nexport default previews`
     },
     configureServer(server): void {
       server.middlewares.use((req, res, next) => {

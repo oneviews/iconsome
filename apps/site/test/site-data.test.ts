@@ -1,4 +1,5 @@
 import type { PreviewNamespace } from '@iconsome/iconify'
+import type { NamespaceLexicon } from '@iconsome/lexicon'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
@@ -126,6 +127,39 @@ test('aggregates namespaces, icons and aliases deterministically', () => {
   assert.equal(point.isAlias, true)
   assert.equal(point.canonicalName, 'dot')
   assert.equal(point.reference, 'other:point')
+})
+
+test('merges semantic lexicon data into icons and semantic search', () => {
+  const lexicon: NamespaceLexicon = {
+    prefix: 'example',
+    glyphs: {
+      check: {
+        senses: [
+          {
+            id: 'action.confirm',
+            labels: { zh: '确认', en: 'confirm' },
+            roles: ['action'],
+            tags: ['done'],
+          },
+        ],
+        roles: ['semantic', 'marker'],
+        anchors: ['center', 'top-right'],
+        related: ['other:dot'],
+      },
+    },
+  }
+  const data = buildSiteData([EXAMPLE_NAMESPACE, OTHER_NAMESPACE], [lexicon])
+  const check = findSiteIcon(data, 'example:check')!
+  assert.equal(check.semantics?.roles.includes('marker'), true)
+  assert.deepEqual(check.semantics?.anchors, ['center', 'top-right'])
+  assert.deepEqual(check.semantics?.senses[0]?.labels, { zh: '确认', en: 'confirm' })
+  assert.deepEqual(searchSiteIcons(data, '确认').map(icon => icon.reference), ['example:check', 'example:tick'])
+  assert.deepEqual(searchSiteIcons(data, 'confirm').map(icon => icon.reference), ['example:check', 'example:tick'])
+  assert.deepEqual(searchSiteIcons(data, 'top-right').map(icon => icon.reference), ['example:check', 'example:tick'])
+  // Alias inherits canonical semantics.
+  assert.equal(findSiteIcon(data, 'example:tick')?.semantics?.senses[0]?.id, 'action.confirm')
+  // Without lexicon, no semantic data leaks in.
+  assert.equal(findSiteIcon(buildSiteData([EXAMPLE_NAMESPACE]), 'example:check')?.semantics, undefined)
 })
 
 test('finds namespaces and icons by reference', () => {

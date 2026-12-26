@@ -1,4 +1,5 @@
 import type { IconifyJSON } from '@iconsome/iconify/schema'
+import type { NamespaceLexicon } from '@iconsome/lexicon'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { EXAMPLE_ICONIFY_JSON } from '@iconsome/iconify/example'
@@ -25,8 +26,29 @@ const OTHER_NAMESPACE: IconifyJSON = {
   },
 }
 
-function createCatalog(): NamespaceCatalog {
-  return new NamespaceCatalog([EXAMPLE_ICONIFY_JSON, OTHER_NAMESPACE])
+const LEXICONS: NamespaceLexicon[] = [
+  {
+    prefix: 'example',
+    glyphs: {
+      check: {
+        senses: [
+          {
+            id: 'action.confirm',
+            labels: { zh: '确认', en: 'confirm' },
+            roles: ['action', 'marker'],
+            tags: ['status'],
+          },
+        ],
+        roles: ['semantic', 'marker'],
+        anchors: ['center', 'top-right'],
+        related: ['interface:home'],
+      },
+    },
+  },
+]
+
+function createCatalog(lexicons: NamespaceLexicon[] = []): NamespaceCatalog {
+  return new NamespaceCatalog([EXAMPLE_ICONIFY_JSON, OTHER_NAMESPACE], lexicons)
 }
 
 test('lists namespaces with metadata and counts', () => {
@@ -74,4 +96,19 @@ test('resolves preview icons across namespaces and caches them', () => {
   assert.deepEqual(catalog.search('other', 'dot').map(entry => entry.name), ['dot', 'point'])
   assert.deepEqual(catalog.search('other', 'point').map(entry => entry.name), ['point'])
   assert.equal(catalog.search('other', 'point')[0]?.canonicalName, 'dot')
+})
+
+test('reads semantic roles and anchors and searches by semantic labels', () => {
+  const catalog = createCatalog(LEXICONS)
+  const check = catalog.getIcon('example:check')!
+  assert.deepEqual(check.semantics?.roles, ['semantic', 'marker', 'action'])
+  assert.deepEqual(check.semantics?.anchors, ['center', 'top-right'])
+  assert.equal(check.semantics?.senses[0]?.labels.zh, '确认')
+  assert.deepEqual(catalog.getSemantics('example:check')?.related, ['interface:home'])
+  // Alias resolves canonical glyph semantics.
+  assert.equal(catalog.getSemantics('example:tick')?.senses[0]?.id, 'action.confirm')
+  assert.deepEqual(catalog.search('example', '确认').map(entry => entry.name), ['check', 'tick'])
+  assert.deepEqual(catalog.search('example', 'top-right').map(entry => entry.name), ['check', 'tick'])
+  // Without lexicon data no semantics are exposed.
+  assert.equal(createCatalog().getSemantics('example:check'), undefined)
 })

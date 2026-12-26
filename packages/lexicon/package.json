@@ -1,0 +1,30 @@
+{
+  "name": "@iconsome/lexicon",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Semantic lexicon sidecar for iconsome namespaces: senses, labels, roles, anchors and relations.",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./node": {
+      "types": "./src/node.ts",
+      "import": "./src/node.ts",
+      "default": "./src/node.ts"
+    },
+    "./schema": {
+      "types": "./src/schema.ts",
+      "import": "./src/schema.ts",
+      "default": "./src/schema.ts"
+    }
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc -b --pretty false",
+    "test": "node --test test/*.test.ts"
+  }
+}

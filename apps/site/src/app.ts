@@ -1,4 +1,5 @@
 import type { PreviewNamespace } from '@iconsome/iconify'
+import type { GlyphSemantics, NamespaceLexicon } from '@iconsome/lexicon'
 import type { SiteRoute } from './routes.ts'
 import type { SiteData, SiteIcon, SiteIconKind, SiteNamespace } from './site-data.ts'
 import { applySiteThemeToDocument, mountWorkbenchNav } from '@iconsome/ui'
@@ -38,6 +39,7 @@ import {
 
 export interface SiteAppOptions {
   namespaces: PreviewNamespace[]
+  lexicons?: readonly NamespaceLexicon[]
 }
 
 export interface SiteAppHandle {
@@ -91,6 +93,7 @@ const SHELL_HTML = `
         </div>
         <p class="dialog-meta" data-role="dialog-meta"></p>
         <p class="dialog-alias" data-role="dialog-alias" hidden></p>
+        <div class="dialog-semantics" data-role="dialog-semantics" hidden></div>
         <div class="dialog-actions">
           <button type="button" class="mini-button" data-action="copy-link">复制链接</button>
           <button type="button" class="mini-button" data-action="copy-iconify">复制 Iconify 用法</button>
@@ -113,7 +116,7 @@ const SHELL_HTML = `
 export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAppHandle {
   root.innerHTML = SHELL_HTML
 
-  const data = buildSiteData(options.namespaces)
+  const data = buildSiteData(options.namespaces, options.lexicons ?? [])
   const view = queryElement<HTMLElement>(root, '[data-role="view"]')
   const navHome = queryElement<HTMLAnchorElement>(root, '[data-role="nav-home"]')
   const navCollection = queryElement<HTMLAnchorElement>(root, '[data-role="nav-collection"]')
@@ -125,6 +128,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   const dialogReference = queryElement<HTMLElement>(root, '[data-role="dialog-reference"]')
   const dialogMeta = queryElement<HTMLElement>(root, '[data-role="dialog-meta"]')
   const dialogAlias = queryElement<HTMLElement>(root, '[data-role="dialog-alias"]')
+  const dialogSemantics = queryElement<HTMLElement>(root, '[data-role="dialog-semantics"]')
   const dialogSvg = queryElement<HTMLElement>(root, '[data-role="dialog-svg"]')
   const downloadSvgLink = queryElement<HTMLAnchorElement>(root, '[data-role="download-svg"]')
   const downloadJsonLink = queryElement<HTMLAnchorElement>(root, '[data-role="download-json"]')
@@ -646,6 +650,39 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       button.setAttribute('aria-pressed', String(parseSitePreviewSize(button.getAttribute('data-preview-size')) === previewSize))
   }
 
+  function renderDialogSemantics(semantics: GlyphSemantics | undefined): void {
+    if (!semantics) {
+      dialogSemantics.hidden = true
+      dialogSemantics.innerHTML = ''
+      return
+    }
+    const senseHtml = semantics.senses.map((sense) => {
+      const labels = Object.values(sense.labels).map(label => label.trim()).filter(Boolean).join(' · ')
+      const title = sense.description
+        ? `${sense.id} — ${sense.description}`
+        : sense.id
+      return `<span class="semantic-chip" title="${escapeHtml(title)}">${escapeHtml(labels || sense.id)}</span>`
+    }).join('')
+    const meta: string[] = []
+    if (semantics.roles.length > 0)
+      meta.push(`<span class="semantic-meta"><span class="semantic-label">角色</span>${escapeHtml(semantics.roles.join(' / '))}</span>`)
+    if (semantics.anchors.length > 0)
+      meta.push(`<span class="semantic-meta"><span class="semantic-label">锚点</span>${escapeHtml(semantics.anchors.join(' / '))}</span>`)
+    if (semantics.related.length > 0)
+      meta.push(`<span class="semantic-meta"><span class="semantic-label">相关</span>${escapeHtml(semantics.related.join(' / '))}</span>`)
+    if (!senseHtml && meta.length === 0) {
+      dialogSemantics.hidden = true
+      dialogSemantics.innerHTML = ''
+      return
+    }
+    dialogSemantics.innerHTML = `${senseHtml
+      ? `<div class="semantic-row"><span class="semantic-label">语义</span><div class="semantic-chips">${senseHtml}</div></div>`
+      : ''}${meta.length > 0
+      ? `<div class="semantic-meta-row">${meta.join('')}</div>`
+      : ''}`
+    dialogSemantics.hidden = false
+  }
+
   function openIconDialog(icon: SiteIcon): void {
     currentIcon = icon
     applyPreviewSize()
@@ -664,6 +701,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       dialogAlias.textContent = ''
       dialogAlias.hidden = true
     }
+    renderDialogSemantics(icon.semantics)
     dialogSvg.textContent = icon.svg
     const svgUrl = resolveSiteAssetUrl(window.location.href, buildIconAssetPath(icon.namespace, icon.name))
     downloadSvgLink.href = svgUrl

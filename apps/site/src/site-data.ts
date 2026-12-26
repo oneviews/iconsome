@@ -1,4 +1,6 @@
 import type { PreviewNamespace } from '@iconsome/iconify'
+import type { GlyphSemantics, NamespaceLexicon } from '@iconsome/lexicon'
+import { findGlyphSemantics } from '@iconsome/lexicon'
 
 export interface SiteIcon {
   namespace: string
@@ -13,6 +15,8 @@ export interface SiteIcon {
   /** Standalone SVG markup ready to render. */
   svg: string
   hidden: boolean
+  /** Optional semantic sidecar data aggregated from `sets/<prefix>/lexicon.json`. */
+  semantics?: GlyphSemantics
 }
 
 export interface SiteNamespace {
@@ -70,10 +74,10 @@ export interface SiteSearchToken {
 }
 
 /** Aggregates namespace preview data into deterministic site data. */
-export function buildSiteData(previews: PreviewNamespace[]): SiteData {
+export function buildSiteData(previews: PreviewNamespace[], lexicons: readonly NamespaceLexicon[] = []): SiteData {
   const namespaces = [...previews]
     .sort((a, b) => compareStrings(a.prefix, b.prefix))
-    .map(buildNamespace)
+    .map(preview => buildNamespace(preview, lexicons))
   return {
     namespaces,
     iconCount: namespaces.reduce((sum, namespace) => sum + namespace.iconCount, 0),
@@ -204,7 +208,7 @@ export function searchSiteIcons(
       if (kind === 'aliases' && !entry.isAlias)
         continue
       if (tokens.length > 0) {
-        const haystack = `${entry.reference} ${entry.name} ${entry.canonicalName} ${metadataHaystack}`.toLowerCase()
+        const haystack = `${entry.reference} ${entry.name} ${entry.canonicalName} ${entry.semantics?.searchText ?? ''} ${metadataHaystack}`.toLowerCase()
         const matches = tokens.every(token => token.exclude
           ? !haystack.includes(token.value)
           : haystack.includes(token.value))
@@ -217,7 +221,7 @@ export function searchSiteIcons(
   return results
 }
 
-function buildNamespace(preview: PreviewNamespace): SiteNamespace {
+function buildNamespace(preview: PreviewNamespace, lexicons: readonly NamespaceLexicon[]): SiteNamespace {
   const icons: SiteIcon[] = preview.icons
     .map(icon => ({
       namespace: preview.prefix,
@@ -230,6 +234,7 @@ function buildNamespace(preview: PreviewNamespace): SiteNamespace {
       height: icon.height,
       svg: icon.svg,
       hidden: icon.hidden,
+      semantics: findGlyphSemantics(lexicons, preview.prefix, icon.name),
     }))
     .sort((a, b) => compareStrings(a.name, b.name))
   const iconByName = new Map(icons.map(icon => [icon.name, icon]))

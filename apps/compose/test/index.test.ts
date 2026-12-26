@@ -8,5 +8,7 @@ test('exposes the app entry and declared dependencies', () => {
     '@iconsome/svg',
     '@iconsome/iconify',
     '@iconsome/weave',
+    '@iconsome/lexicon',
+    '@iconsome/ui',
   ])
 })

@@ -1,6 +1,6 @@
 # Path-first 与造字组合语言改造计划
 
-状态：M22 已完成（#173），M23–M27 待按 Todo 队列逐阶段实施
+状态：M22 已完成（#173）、M23 已完成（#174），M24–M27 待按 Todo 队列逐阶段实施
 关联 Epic：[Epic #172 Path-first 与造字组合语言改造](https://github.com/oneviews/iconsome/issues/172)
 规划任务：[Task #179 落盘改造计划](https://github.com/oneviews/iconsome/issues/179)
 
@@ -47,6 +47,14 @@ iconsome 从“图标库 + 编辑器”收敛为：
 - `transform` 优先烘焙进 path 坐标；图标级 Iconify transform（rotate/hFlip/vFlip/left/top）仍保留在字形/解析层。
 - 不允许 `<g>` / `<defs>` / `<style>` / 内联事件 / 外部引用进入规范 body。
 - **描边策略（M22 已固化）**：规范字形保留 path 上的 `stroke` 等展示属性；布尔运算只作用于 path 几何数据。当前 compose 布尔统一解析 path 的 `d` 几何；精确的描边轮廓展开（`outline()`）在 M24 作为独立能力实现，不把视觉描边误当作填充布尔。
+
+### 2.1 语义词典约定（M23 已落地）
+
+- 侧车文件：`sets/<prefix>/lexicon.json`（可选）；Iconify 标准 `iconify.json` 不新增字段，保持对外兼容。
+- 结构：`prefix`、可选 `version`、`glyphs`；每个字形包含至少一个 `senses` 义项（`id`、`labels`、可选 `description`/`roles`/`tags`/`related`），字形级可选 `roles`、`anchors`、`related`。
+- 多语义：同一字形可有多个义项，同一语义 id 可跨字形复用（多对多）；别名继承父字形的语义数据。
+- 角色/锚点使用受控白名单；校验覆盖 prefix 与目录一致、glyph 存在于当前命名空间 `icons`/`aliases`、labels/roles/anchors/tags/related 类型与唯一性。
+- 新包 `@iconsome/lexicon` 提供 schema、校验、查询与 Node 侧车加载；`site` 在构建时加载侧车并接入搜索/详情展示，`compose` 通过虚拟模块读取角色/锚点并支持语义搜索。
 - **规范化约定（M22 已落地）**：
   - 默认路径精度为 4 位小数；基础形状转 path，root/group/element `transform` 与 viewBox 平移烘焙进 path 坐标。
   - 支持 `path` / `rect` / `circle` / `ellipse` / `line` / `polyline` / `polygon` 与 `g` 容器；移除注释、`title`/`desc`/`metadata`/`defs`/`style`/`script`/`foreignObject` 与动画；`text`/`use`/`image` 等可见不支持元素报错。
@@ -148,7 +156,7 @@ iconsome 从“图标库 + 编辑器”收敛为：
 |---|---|---|---|---|
 | 规划 | [#179](https://github.com/oneviews/iconsome/issues/179) | 落盘本计划，更新 ROADMAP/AGENTS Todo 队列 | 文档合并且 backlog 入队 | — |
 | M22 Path-only 规范化基座（✅ 已完成） | [#173](https://github.com/oneviews/iconsome/issues/173) | canonical 规则与属性白名单；形状转 path、transform 烘焙、精度/格式规范化；Iconify normalize/validate 并迁移现有 sets；draw 形状工具产出/提交 path、属性/节点编辑统一 | 全部 `sets/` path-only 且校验通过；视觉回归通过；draw 节点编辑与 compose 布尔覆盖全部规范几何 | #179 |
-| M23 语义词典与多语义字库 | [#174](https://github.com/oneviews/iconsome/issues/174) | 语义词典 schema（senses/labels/roles/anchors/related）；侧车加载 API 与校验；Iconify 输出兼容；site 语义检索与 compose 锚点读取 | 一字多义可查询；中英标签/角色/锚点可用；标准 Iconify 导出不破坏 | #173 |
+| M23 语义词典与多语义字库（✅ 已完成） | [#174](https://github.com/oneviews/iconsome/issues/174) | 语义词典 schema（senses/labels/roles/anchors/related）；侧车加载 API 与校验；Iconify 输出兼容；site 语义检索与 compose 锚点读取 | 一字多义可查询；中英标签/角色/锚点可用；标准 Iconify 导出不破坏 | #173 |
 | M24 造字表达式语言与求值器 | [#175](https://github.com/oneviews/iconsome/issues/175) | AST/parser/serializer/evaluator；n 元布尔与布局/指事操作；样式传播；描边 outline 策略；错误/限制/循环检测/版本快照 | 2+ 图标表达式确定性求值为 path-only SVG；AST↔规范字符串往返；错误清晰 | #173、#174 |
 | M25 compose 表达式双向工作台 | [#176](https://github.com/oneviews/iconsome/issues/176) | compose 画布↔AST↔规范字符串双向同步；表达式面板/错误定位；保存/打开/深链 `?expr=`；派生字保存入口 | 表达式↔画布双向一致；分享/刷新可还原；错误不破坏画布 | #173、#175 |
 | M26 路径最小化与传输优化 | [#177](https://github.com/oneviews/iconsome/issues/177) | path 优化器（精度/相对简写/去冗余/合并/拟合）与误差阈值；构建预算与指标；表达式字典缓存；Brotli/gzip 与缓存配置及线上验证 | 优化保持视觉阈值内；CI 大小/复杂度预算生效；线上压缩生效并报告指标 | #173、#175 |

@@ -270,17 +270,29 @@
 
 退出条件：现有 `sets/` 全部 path-only 并通过校验；视觉回归通过；draw 节点编辑与 compose 布尔覆盖全部规范几何；`pnpm smoke` 全绿。
 
-## 进行中的方向：Path-first 与造字组合语言（Epic #172，M23–M27）
+## M23 语义词典与多语义字库（Epic #172 / Task #174）· ✅ 已完成
+
+目标：在 Iconify 字形层之上建立独立语义词典层，支持一字多义、角色与锚点，不破坏 Iconify 兼容输出。
+
+- 新增 `@iconsome/lexicon` 包：`NamespaceLexicon` schema（`prefix`/`version`/`glyphs`）、每个字形的 `senses`（`id`/多语言 `labels`/`description`/`roles`/`tags`/`related`）与字形级 `roles`/`anchors`/`related`；角色与锚点白名单；完整校验错误码；查询/聚合 `GlyphSemantics` 与语义搜索文本（#174）
+- 侧车加载 API（`@iconsome/lexicon/node`）：`loadNamespaceLexicon` / `loadSetsLexicons` / `validateSetsLexicons`，检查 prefix 与目录一致、glyph 存在于当前命名空间 icons/aliases、JSON/schema 合法性；非法侧车使站点/组合构建失败（#174）
+- 新增示例语义侧车 `sets/interface/lexicon.json`（heart 多义项：爱/心脏/收藏 + roles/anchors/related）与 `sets/example/lexicon.json`（check 多义项、arrow-right 锚点/角色）；`brand` 保持无可选侧车，验证可选性（#174）
+- `site`：Vite 预览模块加载 lexicon；`SiteIcon.semantics` 合并到图标与别名；搜索匹配语义 ID/多语言标签/角色/锚点/标签；详情弹窗展示语义义项、角色、锚点与相关项（#174）
+- `compose`：Vite 虚拟模块 `virtual:iconsome-lexicon` 加载侧车；`NamespaceCatalog` 支持语义搜索与 `getSemantics`（别名解析到规范字形），供后续表达式/锚点使用（#174）
+- 文档、changeset 与发布更新
+
+退出条件：一字多义可查询；中英标签/角色/锚点可用；Iconify 标准输出仍可被现有消费者读取；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
+
+## 进行中的方向：Path-first 与造字组合语言（Epic #172，M24–M27）
 
 方向：把 iconsome 收敛为 path-first 图标工作台与造字组合语言：命名空间是字库，path 是唯一几何规范，字符串表达式是造字公式，派生字是可继续组合的新字根。完整规范、架构、决策门与验收标准见 [docs/PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
-M22 已完成（[#173](https://github.com/oneviews/iconsome/issues/173)）；按逻辑顺序推进剩余里程碑：
+M22、M23 已完成（[#173](https://github.com/oneviews/iconsome/issues/173)、[#174](https://github.com/oneviews/iconsome/issues/174)）；按逻辑顺序推进剩余里程碑：
 
-1. **M23 语义词典与多语义字库**（[#174](https://github.com/oneviews/iconsome/issues/174)）— 独立语义侧车：多义项、多语言标签、角色、锚点、关系；Iconify 标准输出兼容
-2. **M24 造字表达式语言与求值器**（[#175](https://github.com/oneviews/iconsome/issues/175)）— AST/parser/serializer/evaluator、n 元布尔与布局/指事运算、样式传播、限制与版本快照
-3. **M25 compose 表达式双向工作台**（[#176](https://github.com/oneviews/iconsome/issues/176)）— 画布 ↔ AST ↔ 规范字符串双向同步、表达式面板与深链
-4. **M26 路径最小化与传输优化**（[#177](https://github.com/oneviews/iconsome/issues/177)）— path 优化器、预算指标、表达式字典缓存、Brotli/gzip 与缓存
-5. **M27 派生字闭环与站点/CLI 集成**（[#178](https://github.com/oneviews/iconsome/issues/178)）— 派生字注册/版本、派生命名空间与导出、site/CLI 闭环
+1. **M24 造字表达式语言与求值器**（[#175](https://github.com/oneviews/iconsome/issues/175)）— AST/parser/serializer/evaluator、n 元布尔与布局/指事运算、样式传播、限制与版本快照
+2. **M25 compose 表达式双向工作台**（[#176](https://github.com/oneviews/iconsome/issues/176)）— 画布 ↔ AST ↔ 规范字符串双向同步、表达式面板与深链
+3. **M26 路径最小化与传输优化**（[#177](https://github.com/oneviews/iconsome/issues/177)）— path 优化器、预算指标、表达式字典缓存、Brotli/gzip 与缓存
+4. **M27 派生字闭环与站点/CLI 集成**（[#178](https://github.com/oneviews/iconsome/issues/178)）— 派生字注册/版本、派生命名空间与导出、site/CLI 闭环
 
 ## Todo 队列（按逻辑顺序逐个推进）
 
@@ -288,7 +300,7 @@ M22 已完成（[#173](https://github.com/oneviews/iconsome/issues/173)）；按
 
 1. **Path-first 与造字组合语言改造**（Epic #172，计划 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)）
    - M22 Path-only 规范化基座（#173）· ✅ 已完成
-   - M23 语义词典与多语义字库（#174）
+   - M23 语义词典与多语义字库（#174）· ✅ 已完成
    - M24 造字表达式语言与求值器（#175）
    - M25 compose 表达式双向工作台（#176）
    - M26 路径最小化与传输优化（#177）

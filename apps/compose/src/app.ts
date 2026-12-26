@@ -1,4 +1,5 @@
 import type { IconifyJSON } from '@iconsome/iconify/schema'
+import type { NamespaceLexicon } from '@iconsome/lexicon'
 import type { SiteThemePreference, ThemeStorageLike } from '@iconsome/ui'
 import type { BooleanOperation, CompositionDocument, CompositionReferenceReport, IconLayer, Layer, LayerTransform, ReferenceSnapshot } from '@iconsome/weave'
 import type { AlignMode, ArrangeBox, DistributeAxis, LayerOffset } from './arrange.ts'
@@ -71,6 +72,7 @@ import {
 
 export interface ComposeAppOptions {
   namespaces: IconifyJSON[]
+  lexicons?: readonly NamespaceLexicon[]
   document?: CompositionDocument
   width?: number
   height?: number
@@ -153,7 +155,7 @@ const SHELL_HTML = `
         </label>
         <label class="field-label">
           <span>搜索图标</span>
-          <input type="search" data-role="icon-search" placeholder="按名称搜索…" autocomplete="off" aria-label="搜索图标" />
+          <input type="search" data-role="icon-search" placeholder="按名称或语义搜索…" autocomplete="off" aria-label="搜索图标" />
         </label>
         <div class="browser-meta" data-role="browser-meta"></div>
       </div>
@@ -323,7 +325,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
 
   let catalog: NamespaceCatalog
   try {
-    catalog = new NamespaceCatalog(options.namespaces)
+    catalog = new NamespaceCatalog(options.namespaces, options.lexicons ?? [])
   }
   catch (error) {
     showBanner(`命名空间加载失败：${errorMessage(error)}`)
