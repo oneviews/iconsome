@@ -48,6 +48,27 @@ export { IconNormalizeError, normalizedIconToSvg, normalizeIconSvg } from './nor
 export type { IconNormalizeErrorCode, NormalizedIcon } from './normalize.ts'
 
 export {
+  checkIconBudget,
+  checkNamespaceBudget,
+  DEFAULT_ICON_BUDGET,
+  DEFAULT_NAMESPACE_BUDGET,
+  measureCompression,
+  optimizeIconArtifact,
+  optimizeIconBody,
+} from './optimize.ts'
+export type {
+  CompressionMetrics,
+  IconBudget,
+  IconOptimizationMetrics,
+  NamespaceBudget,
+  NamespaceOptimizationMetrics,
+  OptimizationBudgetViolation,
+  OptimizeIconArtifactResult,
+  OptimizeIconBodyResult,
+  OptimizeIconOptions,
+} from './optimize.ts'
+
+export {
   findDuplicatePrefixes,
   findIconNameConflicts,
   getNamespacePaths,
@@ -76,7 +97,6 @@ export type {
   IconifyJSON,
   NamespacePaths,
 } from './schema.ts'
-
 export {
   findDuplicateJsonKeys,
   validateIconifyData,

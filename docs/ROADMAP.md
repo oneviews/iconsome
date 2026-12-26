@@ -307,14 +307,25 @@
 
 退出条件：表达式↔画布几何一致；刷新/分享深链可还原；错误表达式不破坏画布；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
 
-## 进行中的方向：Path-first 与造字组合语言（Epic #172，M26–M27）
+## M26 路径最小化与传输优化（Epic #172 / Task #177）· ✅ 已完成
+
+目标：在几何编码、表达式字典和网络传输三层建立可度量的最小化体系。
+
+- `@iconsome/svg` 新增 path 优化器：精度量化（默认 2 位）、线性子路径 RDP 简化（默认 0.1 容差）、相对/绝对/简写命令择优、紧凑数字与去冗余、曲线/圆弧保留；含字节/命令数与误差估算 API 与单测（#177）
+- `@iconsome/iconify/optimize`：`optimizeIconBody`（合并同样式 path + body 指标）、`optimizeIconArtifact`（命名空间 JSON/body raw/gzip/Brotli 指标与预算检查）、`measureCompression`、`DEFAULT_NAMESPACE_BUDGET`/违规项检测；`pnpm metrics:icons` CLI 生成 `dist/iconify/metrics.json` 报告并在预算超限时失败（#177）
+- 站点交付构建：Vite 插件优化预览数据/图标 SVG/命名空间 JSON，输出 `icons/metrics.json`，预算超限使构建失败；`pnpm smoke` 与 CI `check`/`iconify` 接入 `metrics:icons` 预算检查（#177）
+- `@iconsome/expression` 新增 `ExpressionCache`/`expressionCacheKey`/`evaluateExpressionCached`（规范表达式 + 命名空间版本哈希、LRU）；compose 表达式求值接入缓存（#177）
+- 传输：`scripts/init-done.sh` nginx 配置启用 gzip/gzip_static（JS/JSON/SVG/CSS）、`/icons/` 缓存与多应用 assets immutable 缓存；deploy workflow 校验 `icons/metrics.json`；文档、changeset 与发布更新
+
+退出条件：优化器在误差阈值内完成路径压缩并产出 raw/gzip/Brotli 指标；CI 预算检查生效；线上部署校验包含指标资产；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
+
+## 进行中的方向：Path-first 与造字组合语言（Epic #172，M27）
 
 方向：把 iconsome 收敛为 path-first 图标工作台与造字组合语言：命名空间是字库，path 是唯一几何规范，字符串表达式是造字公式，派生字是可继续组合的新字根。完整规范、架构、决策门与验收标准见 [docs/PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
-M22–M25 已完成（[#173](https://github.com/oneviews/iconsome/issues/173)、[#174](https://github.com/oneviews/iconsome/issues/174)、[#175](https://github.com/oneviews/iconsome/issues/175)、[#176](https://github.com/oneviews/iconsome/issues/176)）；按逻辑顺序推进剩余里程碑：
+M22–M26 已完成（[#173](https://github.com/oneviews/iconsome/issues/173) 至 [#177](https://github.com/oneviews/iconsome/issues/177)）；剩余最后一个里程碑：
 
-1. **M26 路径最小化与传输优化**（[#177](https://github.com/oneviews/iconsome/issues/177)）— path 优化器、预算指标、表达式字典缓存、Brotli/gzip 与缓存
-2. **M27 派生字闭环与站点/CLI 集成**（[#178](https://github.com/oneviews/iconsome/issues/178)）— 派生字注册/版本、派生命名空间与导出、site/CLI 闭环
+1. **M27 派生字闭环与站点/CLI 集成**（[#178](https://github.com/oneviews/iconsome/issues/178)）— 派生字注册/版本、派生命名空间与导出、site/CLI 闭环
 
 ## Todo 队列（按逻辑顺序逐个推进）
 
@@ -325,7 +336,8 @@ M22–M25 已完成（[#173](https://github.com/oneviews/iconsome/issues/173)、
    - M23 语义词典与多语义字库（#174）· ✅ 已完成
    - M24 造字表达式语言与求值器（#175）· ✅ 已完成
    - M25 compose 表达式双向工作台（#176）· ✅ 已完成
-   - M26 路径最小化与传输优化（#177）
+   - M26 路径最小化与传输优化（#177）· ✅ 已完成
+   - M27 派生字闭环与站点/CLI 集成（#178）
    - M27 派生字闭环与站点/CLI 集成（#178）
 
 > 按 [AGENTS.md](../AGENTS.md) 的任务编排原则逐个里程碑推进；新方向先建 Epic issue 并加入 Project #2 `Todo`。

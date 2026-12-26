@@ -72,6 +72,7 @@ jobs:
           curl -fsS --max-time 15 "$PUBLIC_URL/healthz" | grep -qx ok
           curl -fsS --max-time 15 "$PUBLIC_URL/icons/example/check.svg" | grep -q '<svg'
           curl -fsS --max-time 15 "$PUBLIC_URL/icons/example/iconify.json" | grep -q '"prefix"'
+          curl -fsS --max-time 15 "$PUBLIC_URL/icons/metrics.json" | grep -q '"valid": true'
 
           DRAW_HTML="$(curl -fsS --max-time 15 "$PUBLIC_URL/draw/")"
           echo "$DRAW_HTML" | grep -q '<title>iconsome draw</title>'

@@ -1,7 +1,7 @@
-import type { ExpressionCallNode, ExpressionNode, ExpressionValue } from '@iconsome/expression'
+import type { EvaluatedExpression, ExpressionCallNode, ExpressionNode, ExpressionValue } from '@iconsome/expression'
 import type { NamespaceLexicon } from '@iconsome/lexicon'
 import type { CompositionDocument, Layer, NamespaceRegistry } from '@iconsome/weave'
-import { evaluateExpression, serializeExpression } from '@iconsome/expression'
+import { evaluateExpressionCached, ExpressionCache, serializeExpression } from '@iconsome/expression'
 import { canonicalizeSvgDocument, getAttribute, getRootElement, parseSvg } from '@iconsome/svg'
 import { createEmptyComposition, createInlineLayer } from '@iconsome/weave'
 
@@ -15,10 +15,11 @@ export interface ExpressionImportResult {
   source: string
   width: number
   height: number
-  references: ReturnType<typeof evaluateExpression>['references']
+  references: EvaluatedExpression['references']
 }
 
 const EXPRESSION_LAYER_ID = 'expression-1'
+const expressionResultCache = new ExpressionCache<EvaluatedExpression>(64)
 
 /** Serializes a compose document into a canonical expression that evaluates to the same path geometry. */
 export function composeDocumentToExpression(document: CompositionDocument): string {
@@ -38,10 +39,10 @@ export function composeDocumentToExpression(document: CompositionDocument): stri
 
 /** Evaluates an expression and wraps the path-only result as an editable inline compose layer. */
 export function expressionToComposeDocument(source: string, options: ExpressionImportOptions): ExpressionImportResult {
-  const evaluated = evaluateExpression(source, {
+  const evaluated = evaluateExpressionCached(source, {
     registry: options.registry,
     lexicons: options.lexicons ?? [],
-  })
+  }, expressionResultCache)
   const layer = createInlineLayer({
     id: EXPRESSION_LAYER_ID,
     name: '表达式',

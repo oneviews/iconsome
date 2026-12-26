@@ -14,7 +14,7 @@
     "build:site": "pnpm --filter @iconsome/site build",
     "build:draw": "pnpm --filter @iconsome/draw build",
     "build:compose": "pnpm --filter @iconsome/compose build",
-    "smoke": "pnpm test && pnpm validate:sets && pnpm build",
+    "smoke": "pnpm test && pnpm validate:sets && pnpm metrics:icons && pnpm build",
     "changeset": "changeset",
     "changeset:version": "changeset version",
     "changeset:publish": "changeset publish",
@@ -22,7 +22,8 @@
     "build:sets": "pnpm --filter @iconsome/iconify --if-present run build:sets",
     "sync:sets": "pnpm --filter @iconsome/iconify --if-present run build:sets -- --write",
     "iconify": "node packages/iconify/src/cli.ts",
-    "expr": "node packages/expression/src/cli.ts"
+    "expr": "node packages/expression/src/cli.ts",
+    "metrics:icons": "node packages/iconify/src/metrics-cli.ts"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^10.0.0",

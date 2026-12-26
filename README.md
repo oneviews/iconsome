@@ -70,6 +70,7 @@ site     ──▶ iconify, lexicon, ui
 - [Path-first 与造字组合语言改造计划](docs/PATH_COMPOSITION_PLAN.md)（M22–M27：path-only、语义词典、表达式语言、派生字闭环与最小化）
 - 语义词典说明：[packages/lexicon/README.md](packages/lexicon/README.md)（`sets/<prefix>/lexicon.json` 可选侧车）
 - 造字表达式语言：[packages/expression/README.md](packages/expression/README.md)
+- 交付压缩与预算：[packages/iconify/README.md](packages/iconify/README.md)（`@iconsome/iconify/optimize`、`pnpm metrics:icons`）
 - [贡献指南](CONTRIBUTING.md)
 - [图标与命名空间贡献指南](docs/CONTRIBUTING-ICONS.md)（新增图标 / 新建命名空间 / 校验与构建流程）
 - [站点预览](apps/site/README.md)（静态命名空间预览站点）
@@ -100,6 +101,7 @@ pnpm changeset status                 # 查看待发布 changeset
 
 pnpm iconify --help                   # iconify CLI（validate / build / init / add）
 pnpm expr eval 'row(example:check, interface:heart, gap=2)' # 造字表达式求值输出 path-only SVG
+pnpm metrics:icons                    # 交付路径优化 raw/gzip/Brotli 指标与预算检查
 # compose 表达式面板支持双向同步与 ?expr= 深链；file 格式支持可选 expression 源
 pnpm iconify init acme --name "Acme"  # 新建命名空间脚手架（sets/acme）
 pnpm iconify add acme circle icon.svg # 添加图标并同步 iconify.json

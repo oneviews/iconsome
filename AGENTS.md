@@ -44,11 +44,12 @@ pnpm install
 pnpm lint
 pnpm typecheck
 pnpm test
-pnpm smoke                   # test + validate:sets + 全部应用 build 一键关键路径冒烟
+pnpm smoke                   # test + validate:sets + metrics:icons 预算检查 + 全部应用 build
 pnpm validate:sets
 pnpm build:sets
 pnpm sync:sets
 pnpm iconify --help          # iconify CLI：validate / build / init / add / alias / remove / meta / list
+pnpm metrics:icons           # 交付路径优化与 raw/gzip/Brotli 预算检查，输出 dist/iconify/metrics.json
 pnpm iconify init <prefix>   # 新建命名空间脚手架（可加 --width/--height 指定默认尺寸）
 pnpm iconify add <prefix> <icon-name> <svg-file> [--force]
 pnpm iconify alias <prefix> <alias-name> <parent> [--rotate/--h-flip/--v-flip/--hidden]
@@ -138,7 +139,8 @@ site     ──▶ iconify, lexicon, ui
   - M23 语义词典与多语义字库（[#174](https://github.com/oneviews/iconsome/issues/174)）· ✅ 已完成
   - M24 造字表达式语言与求值器（[#175](https://github.com/oneviews/iconsome/issues/175)）· ✅ 已完成
   - M25 compose 表达式双向工作台（[#176](https://github.com/oneviews/iconsome/issues/176)）· ✅ 已完成
-  - 下一步：M26 路径最小化与传输优化（[#177](https://github.com/oneviews/iconsome/issues/177)）→ M27 派生字闭环与站点/CLI 集成（[#178](https://github.com/oneviews/iconsome/issues/178)）
+  - M26 路径最小化与传输优化（[#177](https://github.com/oneviews/iconsome/issues/177)）· ✅ 已完成
+  - 下一步：M27 派生字闭环与站点/CLI 集成（[#178](https://github.com/oneviews/iconsome/issues/178)）
   - 按上述顺序逐个里程碑推进，同一时刻只推进一个方向。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 

@@ -101,3 +101,18 @@ const elementBBox = computeElementBBox(root, { document })
 - 矩阵工具：`identityMatrix` / `multiplyMatrices` / `translateMatrix` / `scaleMatrix` / `rotateMatrix` / `skewXMatrix` / `skewYMatrix` / `invertMatrix` / `isIdentityMatrix`。
 - 路径命令支持 `M/L/H/V/C/S/Q/T/A/Z`（含相对命令与紧凑弧标志）；变换会把 `H/V` 转为 `L`、处理圆弧的半径/旋转/扫掠方向，反射时翻转 sweep。
 - bbox 对直线、二次/三次贝塞尔、圆弧、圆/椭圆、`rect` / `line` / `polyline` / `polygon` 给出精确轴对齐包围盒；`<use>` 通过 `options.document` 解析引用。
+
+## 路径优化（M26）
+
+```ts
+import { maxPathCoordinateError, optimizePathData, optimizePathDataWithMetrics } from '@iconsome/svg'
+
+const optimized = optimizePathData('M0 0 L10 0 L10 10 L0 10 Z', { precision: 2, tolerance: 0.1 })
+// M0 0H10V10H0Z
+const result = optimizePathDataWithMetrics('M20 6 L9 17 L4 12', { precision: 2 })
+// result.text -> M20 6L9 17L4 12；含 originalBytes/optimizedBytes/commands 统计
+```
+
+- `precision`（默认 2）控制交付坐标精度；`tolerance`（默认 0.1）控制线性子路径 RDP 简化，`0` 关闭简化；`preferRelative` 强制偏好相对命令（默认逐命令选择更短写法）。
+- 支持绝对/相对命令、`H`/`V` 简写、紧凑数字（`.5`/负数免分隔符）、去重/零长度线段、闭合/开放折线简化；曲线/圆弧保留并参与精度量化与紧凑编码。
+- `maxPathCoordinateError` 提供简化前后端点/包围盒近似误差估计。

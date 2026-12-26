@@ -108,6 +108,9 @@ jobs:
       - name: Test
         if: needs.changes.outputs.code == 'true'
         run: pnpm test
+      - name: Metrics budgets
+        if: needs.changes.outputs.code == 'true'
+        run: pnpm metrics:icons
 
   iconify:
     needs: changes
@@ -128,3 +131,5 @@ jobs:
 
       - name: Validate icon sets
         run: pnpm validate:sets
+      - name: Metrics budgets
+        run: pnpm metrics:icons

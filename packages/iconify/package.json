@@ -29,6 +29,11 @@
       "types": "./src/schema.ts",
       "import": "./src/schema.ts",
       "default": "./src/schema.ts"
+    },
+    "./optimize": {
+      "types": "./src/optimize.ts",
+      "import": "./src/optimize.ts",
+      "default": "./src/optimize.ts"
     }
   },
   "types": "./src/index.ts",
