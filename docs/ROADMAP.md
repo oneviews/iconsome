@@ -319,28 +319,28 @@
 
 退出条件：优化器在误差阈值内完成路径压缩并产出 raw/gzip/Brotli 指标；CI 预算检查生效；线上部署校验包含指标资产；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
 
-## 进行中的方向：Path-first 与造字组合语言（Epic #172，M27）
+## M27 派生字闭环与站点/CLI 集成（Epic #172 / Task #178）· ✅ 已完成
+
+目标：让表达式生成的新字可以被保存、导出、继续组合，并在站点与 Compose 中形成闭环。
+
+- `@iconsome/expression` 新增 `DerivedRegistry`、`iconsome-derived` v1 清单（`derived/registry.json`）：记录规范表达式、path-only body/svg、基础引用快照、base/derived 依赖版本/哈希与可选语义记录；支持注册、重复/名称/语义校验、模板/命名空间导出、drift/driftAll 过期检测；派生字可通过 definitions 递归求值并记录派生依赖，支持继续作为新字根组合（#178）
+- CLI/API：`pnpm expr derive <name> <expression> [--semantics <file>] [--overwrite]`、`pnpm expr derive --check`、`pnpm check:derived`；`@iconsome/expression/derived-node` 提供清单加载/写入与构建期 runtime；`@iconsome/iconify` 新增 `buildDerivedNamespace`/`writeDerivedNamespace`/`parseDerivedManifest` API 与 `iconify derived <manifest>` CLI，导出标准 Iconify JSON（#178）
+- 站点/Compose：构建期加载派生命名空间、语义与表达式元数据；site 增加派生字预览/语义展示、复制表达式/表达式深链、stale 提示、造字工作台入口与 `local` 本地派生字合并；compose 支持从表达式保存派生字到同源 localStorage 的 `local` 命名空间，保存后立即在命名空间浏览器可继续组合，刷新可恢复（#178）
+- 示例派生字：`derived:heart-check`（组合 example:check + interface:heart）与 `derived:marked-arrow`（引用派生字继续组合），含语义记录与依赖快照；站点交付新增 `icons/derived/*` 与对应 metrics；deploy 校验派生素材；文档、changeset 与发布更新
+
+退出条件：字符串生成→保存→导出的流程可用且可再组合；站点/Compose/CLI 均消费标准 path-only 资产；浏览器端验证通过；线上部署验证与 `pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
+
+## Path-first 与造字组合语言（Epic #172，M22–M27）· ✅ 全部完成
 
 方向：把 iconsome 收敛为 path-first 图标工作台与造字组合语言：命名空间是字库，path 是唯一几何规范，字符串表达式是造字公式，派生字是可继续组合的新字根。完整规范、架构、决策门与验收标准见 [docs/PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
-M22–M26 已完成（[#173](https://github.com/oneviews/iconsome/issues/173) 至 [#177](https://github.com/oneviews/iconsome/issues/177)）；剩余最后一个里程碑：
-
-1. **M27 派生字闭环与站点/CLI 集成**（[#178](https://github.com/oneviews/iconsome/issues/178)）— 派生字注册/版本、派生命名空间与导出、site/CLI 闭环
+M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/173) 至 [#178](https://github.com/oneviews/iconsome/issues/178)）；当前无剩余里程碑。
 
 ## Todo 队列（按逻辑顺序逐个推进）
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. **Path-first 与造字组合语言改造**（Epic #172，计划 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)）
-   - M22 Path-only 规范化基座（#173）· ✅ 已完成
-   - M23 语义词典与多语义字库（#174）· ✅ 已完成
-   - M24 造字表达式语言与求值器（#175）· ✅ 已完成
-   - M25 compose 表达式双向工作台（#176）· ✅ 已完成
-   - M26 路径最小化与传输优化（#177）· ✅ 已完成
-   - M27 派生字闭环与站点/CLI 集成（#178）
-   - M27 派生字闭环与站点/CLI 集成（#178）
-
-> 按 [AGENTS.md](../AGENTS.md) 的任务编排原则逐个里程碑推进；新方向先建 Epic issue 并加入 Project #2 `Todo`。
+- 当前没有进行中的方向；Path-first 与造字组合语言（Epic #172）M22–M27 已全部完成（#173–#178）。新方向请先建 Epic issue 并加入 Project #2 `Todo`。
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 

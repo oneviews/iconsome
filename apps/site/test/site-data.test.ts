@@ -302,3 +302,59 @@ test('filters namespaces by query, category and tag', () => {
   assert.deepEqual(filterSiteNamespaces(data, { query: 'interface', tag: 'demo' }), [])
   assert.deepEqual(filterSiteNamespaces(data, { query: '"other"' }).map(ns => ns.prefix), ['other'])
 })
+
+test('merges derived glyph metadata, expressions and derived search', () => {
+  const derivedPreview: PreviewNamespace = {
+    ...EXAMPLE_NAMESPACE,
+    prefix: 'derived',
+    name: 'Derived glyphs',
+    version: '0.1.0+test',
+    total: 1,
+    width: 50,
+    height: 24,
+    info: {
+      name: 'Derived glyphs',
+      category: 'derived',
+      tags: ['derived'],
+    },
+    icons: [
+      {
+        name: 'heart-check',
+        body: '<path d="M0 0H50V24H0Z" fill="currentColor"/>',
+        width: 50,
+        height: 24,
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 24"><path d="M0 0H50V24H0Z" fill="currentColor"/></svg>',
+        hidden: false,
+      },
+    ],
+    aliases: [],
+  }
+  const metadata = {
+    'derived:heart-check': {
+      expression: 'row(example:check, interface:heart, gap=2)',
+      references: [
+        {
+          reference: 'example:check',
+          canonicalName: 'check',
+          namespaceVersion: '0.1.0+a',
+          width: 24,
+          height: 24,
+        },
+      ],
+      dependencies: [
+        {
+          reference: 'example:check',
+          kind: 'base' as const,
+          version: '0.1.0+a',
+        },
+      ],
+      stale: false,
+    },
+  }
+  const data = buildSiteData([derivedPreview], [], metadata)
+  const icon = findSiteIcon(data, 'derived:heart-check')!
+  assert.equal(icon.expression, 'row(example:check, interface:heart, gap=2)')
+  assert.equal(icon.derived?.stale, false)
+  assert.deepEqual(searchSiteIcons(data, 'gap=2').map(item => item.reference), ['derived:heart-check'])
+  assert.deepEqual(searchSiteIcons(data, 'derived').map(item => item.reference), ['derived:heart-check'])
+})

@@ -1,7 +1,9 @@
+import type { DerivedRuntimeMetadata } from '@iconsome/expression/derived-node'
 import type { NamespaceOptimizationMetrics, PreviewNamespace } from '@iconsome/iconify'
 import type { NamespaceLexicon } from '@iconsome/lexicon'
 import type { Plugin } from 'vite'
 import { fileURLToPath } from 'node:url'
+import { loadDerivedRuntime } from '@iconsome/expression/derived-node'
 import { buildSetsRoot, DEFAULT_NAMESPACE_BUDGET, normalizedIconToSvg, optimizeIconArtifact } from '@iconsome/iconify'
 import { loadSetsLexicons } from '@iconsome/lexicon/node'
 import { defineConfig } from 'vite'
@@ -10,10 +12,12 @@ import { buildIconAssetPath, buildNamespaceAssetPath } from './src/assets.ts'
 const VIRTUAL_MODULE_ID = 'virtual:iconsome-preview'
 const RESOLVED_MODULE_ID = `\0${VIRTUAL_MODULE_ID}`
 const METRICS_ASSET_PATH = 'icons/metrics.json'
+const DERIVED_MANIFEST_PATH = fileURLToPath(new URL('../../derived/registry.json', import.meta.url))
 
 interface OptimizedSets {
   previews: PreviewNamespace[]
   lexicons: NamespaceLexicon[]
+  derived: Record<string, DerivedRuntimeMetadata>
   files: Map<string, string>
 }
 
@@ -35,7 +39,7 @@ function previewPlugin(): Plugin {
       if (id !== RESOLVED_MODULE_ID)
         return null
       const optimized = buildOptimizedSets(setsDirectory)
-      return `export const previews = ${JSON.stringify(optimized.previews)}\nexport const lexicons = ${JSON.stringify(optimized.lexicons)}\nexport default previews`
+      return `export const previews = ${JSON.stringify(optimized.previews)}\nexport const lexicons = ${JSON.stringify(optimized.lexicons)}\nexport const derived = ${JSON.stringify(optimized.derived)}\nexport default previews`
     },
     configureServer(server): void {
       server.middlewares.use((req, res, next) => {
@@ -79,8 +83,9 @@ function previewPlugin(): Plugin {
         }
       })
       server.watcher.add(setsDirectory)
+      server.watcher.add(DERIVED_MANIFEST_PATH)
       const handleChange = (file: string): void => {
-        if (file !== setsDirectory && !file.startsWith(`${setsDirectory}/`))
+        if (file !== DERIVED_MANIFEST_PATH && file !== setsDirectory && !file.startsWith(`${setsDirectory}/`))
           return
         const module = server.moduleGraph.getModuleById(RESOLVED_MODULE_ID)
         if (module)
@@ -108,11 +113,38 @@ function previewPlugin(): Plugin {
 
 function buildOptimizedSets(setsDirectory: string): OptimizedSets {
   const built = buildSetsRoot(setsDirectory, { displayPath: 'sets' })
-  const lexicons = loadSetsLexicons(setsDirectory, { displayPath: 'sets' })
+  const baseNamespaces = built.map(item => item.artifact)
+  const baseLexicons = loadSetsLexicons(setsDirectory, { displayPath: 'sets' })
+  const derivedRuntime = loadDerivedRuntime(DERIVED_MANIFEST_PATH, {
+    baseNamespaces,
+    baseLexicons,
+    name: 'Derived glyphs',
+    category: 'derived',
+    tags: ['derived'],
+  })
+  const lexicons = derivedRuntime?.lexicon
+    ? [...baseLexicons, derivedRuntime.lexicon]
+    : baseLexicons
+  const sources = [
+    ...built.map(item => ({
+      prefix: item.prefix,
+      artifact: item.artifact,
+      preview: item.preview,
+    })),
+    ...(derivedRuntime
+      ? [
+          {
+            prefix: derivedRuntime.artifact.prefix,
+            artifact: derivedRuntime.artifact,
+            preview: derivedRuntime.preview,
+          },
+        ]
+      : []),
+  ]
   const files = new Map<string, string>()
   const namespacesMetrics: Array<{ prefix: string, metrics: NamespaceOptimizationMetrics }> = []
   const previews: PreviewNamespace[] = []
-  for (const item of built) {
+  for (const item of sources) {
     const optimized = optimizeIconArtifact(item.artifact)
     namespacesMetrics.push({ prefix: item.prefix, metrics: optimized.metrics })
     const artifact = optimized.artifact
@@ -163,7 +195,12 @@ function buildOptimizedSets(setsDirectory: string): OptimizedSets {
     namespaces: namespacesMetrics,
     violations: [],
   }, null, 2)}\n`)
-  return { previews, lexicons, files }
+  return {
+    previews,
+    lexicons,
+    derived: derivedRuntime?.metadata ?? {},
+    files,
+  }
 }
 
 export default defineConfig({

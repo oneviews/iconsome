@@ -161,3 +161,21 @@ const violations = checkNamespaceBudget(metrics, DEFAULT_NAMESPACE_BUDGET)
 - `optimizeIconArtifact` 默认执行 `DEFAULT_NAMESPACE_BUDGET` 检查（单图标 raw/gzip/Brotli、路径数、命令数、小数位；命名空间 JSON raw/gzip/Brotli），超限抛错。
 - `measureCompression` 使用 Node `gzip`/`Brotli` 计算传输指标；`metrics:icons` 输出 `dist/iconify/metrics.json` 报告并在预算超限时退出非 0。
 - 规范源 `sets/` 仍保留可编辑的 4 位 canonical 版本；站点构建对交付资产（`icons/*.svg`、`icons/*/iconify.json`、预览数据）使用优化版本并输出 `icons/metrics.json`，预算超限使构建失败。
+
+
+## 派生字导出（`@iconsome/iconify/derived`，M27）
+
+```ts
+import { buildDerivedNamespace, parseDerivedManifest, writeDerivedNamespace } from '@iconsome/iconify/derived'
+
+const namespace = buildDerivedNamespace(manifest) // 标准 IconifyJSON + PreviewNamespace
+writeDerivedNamespace(manifest, 'dist/iconify/derived')
+```
+
+```sh
+pnpm iconify derived derived/registry.json --out dist/iconify/derived --json
+```
+
+- 读取 `iconsome-derived` v1 清单（`derived/registry.json`），校验 prefix/图标名/path-only body/尺寸，输出标准 `<out>/iconify.json` 与 `<out>/preview.json`；`buildDerivedNamespace` API 可供构建脚本直接调用。
+- `createPreviewNamespace(iconifyJson)` 从标准 Iconify 数据生成 `PreviewNamespace`（派生导出与内部构建共用）。
+- 派生命名空间可作为普通 Iconify 命名空间被 weave/expression 引用，并继续参与新表达式组合。

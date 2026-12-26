@@ -13,7 +13,8 @@
   "references": [
     { "path": "../../packages/iconify" },
     { "path": "../../packages/ui" },
-    { "path": "../../packages/lexicon" }
+    { "path": "../../packages/lexicon" },
+    { "path": "../../packages/expression" }
   ],
   "include": ["src", "test"]
 }

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { loadDerivedRuntime } from '@iconsome/expression/derived-node'
 import { loadSetsLexicons } from '@iconsome/lexicon/node'
 import { defineConfig } from 'vite'
 
@@ -8,6 +9,7 @@ const VIRTUAL_MODULE_ID = 'virtual:iconsome-sets'
 const RESOLVED_MODULE_ID = `\0${VIRTUAL_MODULE_ID}`
 const LEXICON_MODULE_ID = 'virtual:iconsome-lexicon'
 const RESOLVED_LEXICON_MODULE_ID = `\0${LEXICON_MODULE_ID}`
+const DERIVED_MANIFEST_PATH = fileURLToPath(new URL('../../derived/registry.json', import.meta.url))
 
 /**
  * Exposes `sets/<prefix>/iconify.json` data to the browser app as a virtual module:
@@ -37,6 +39,9 @@ function setsPlugin(): { name: string, resolveId: (id: string) => string | undef
           namespaces.push(JSON.parse(readFileSync(file, 'utf8')))
         }
       }
+      const derived = loadDerivedRuntime(DERIVED_MANIFEST_PATH)
+      if (derived)
+        namespaces.push(derived.artifact)
       return `export default ${JSON.stringify(namespaces)}`
     },
   }
@@ -55,6 +60,9 @@ function lexiconPlugin(): { name: string, resolveId: (id: string) => string | un
         return null
       const setsDirectory = fileURLToPath(new URL('../../sets', import.meta.url))
       const lexicons = loadSetsLexicons(setsDirectory, { displayPath: 'sets' })
+      const derived = loadDerivedRuntime(DERIVED_MANIFEST_PATH)
+      if (derived?.lexicon)
+        lexicons.push(derived.lexicon)
       return `export default ${JSON.stringify(lexicons)}`
     },
   }

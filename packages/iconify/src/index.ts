@@ -1,6 +1,7 @@
 export {
   buildNamespace,
   buildSetsRoot,
+  createPreviewNamespace,
   IconifyBuildError,
   writeBuiltNamespaces,
 } from './build.ts'
@@ -41,6 +42,21 @@ export type {
   RemoveFromNamespaceOptions,
   RemoveFromNamespaceResult,
 } from './contribute.ts'
+export {
+  buildDerivedNamespace,
+  DERIVED_MANIFEST_FORMAT,
+  DERIVED_MANIFEST_VERSION,
+  parseDerivedManifest,
+  readDerivedManifestFile,
+  writeDerivedNamespace,
+} from './derived.ts'
+export type {
+  BuildDerivedOptions,
+  DerivedExportResult,
+  DerivedManifestGlyphInput,
+  DerivedManifestInput,
+} from './derived.ts'
+
 export { EXAMPLE_ICONIFY_JSON } from './example.ts'
 export { ICONIFY_DEPENDS_ON, ICONIFY_PACKAGE_NAME } from './meta.ts'
 
@@ -67,7 +83,6 @@ export type {
   OptimizeIconBodyResult,
   OptimizeIconOptions,
 } from './optimize.ts'
-
 export {
   findDuplicatePrefixes,
   findIconNameConflicts,

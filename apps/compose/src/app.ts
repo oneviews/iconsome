@@ -5,6 +5,7 @@ import type { BooleanOperation, CompositionDocument, CompositionReferenceReport,
 import type { AlignMode, ArrangeBox, DistributeAxis, LayerOffset } from './arrange.ts'
 import type { FileHandleLike } from './browser-files.ts'
 import type { IconEntry } from './catalog.ts'
+import type { DerivedRegistry } from './derived-store.ts'
 import type { SnapGuide } from './guides.ts'
 import { ExpressionError } from '@iconsome/expression'
 import { applyMatrix } from '@iconsome/svg'
@@ -39,6 +40,12 @@ import {
   SVG_FILE_TYPE,
 } from './browser-files.ts'
 import { NamespaceCatalog } from './catalog.ts'
+import {
+  buildLocalDerivedArtifact,
+  loadLocalDerivedRegistry,
+  mergeLocalDerivedNamespaces,
+  saveLocalDerivedRegistry,
+} from './derived-store.ts'
 import { composeDocumentToExpression, expressionToComposeDocument } from './expression.ts'
 import {
   createComposeFile,
@@ -189,10 +196,17 @@ const SHELL_HTML = `
             <button type="button" class="mini-button primary" data-expression-action="apply" title="应用表达式到画布（Ctrl/Cmd+Enter）">应用</button>
             <button type="button" class="mini-button" data-expression-action="copy" title="复制当前规范表达式">复制表达式</button>
             <button type="button" class="mini-button" data-expression-action="share" title="复制带 expr 参数的分享链接">分享链接</button>
-            <button type="button" class="mini-button" data-expression-action="derived" title="保存为派生字（M27 接入注册表）">保存为派生字</button>
+            <button type="button" class="mini-button" data-expression-action="derived" title="保存为派生字到本地 local 命名空间">保存为派生字</button>
           </div>
         </div>
         <textarea id="expression-input" class="expression-input" data-role="expression-input" rows="2" spellcheck="false" aria-label="造字表达式" placeholder="例如：overlay(example:check, interface:heart)"></textarea>
+        <div class="expression-derived-row">
+          <label class="derived-name-field">
+            <span>派生字名称</span>
+            <input type="text" data-role="derived-name" placeholder="heart-check" maxlength="64" autocomplete="off" aria-label="派生字名称" />
+          </label>
+          <span class="expression-hint">保存到 local 命名空间，可在 Compose 与站点继续使用</span>
+        </div>
         <div class="expression-error" data-role="expression-error" role="alert" hidden></div>
       </section>
     </section>
@@ -277,6 +291,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   const canvasHost = queryElement<HTMLElement>(root, '[data-role="canvas-host"]')
   const expressionInput = queryElement<HTMLTextAreaElement>(root, '[data-role="expression-input"]')
   const expressionError = queryElement<HTMLElement>(root, '[data-role="expression-error"]')
+  const derivedNameInput = queryElement<HTMLInputElement>(root, '[data-role="derived-name"]')
   const expressionActions = queryElement<HTMLElement>(root, '.expression-actions')
   const viewControls = queryElement<HTMLElement>(root, '.canvas-view-controls')
   const zoomLevel = queryElement<HTMLElement>(root, '[data-role="zoom-level"]')
@@ -343,16 +358,44 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       applyTheme()
   })
 
+  const baseNamespaces = options.namespaces
+  const baseLexicons = options.lexicons ?? []
+  let localDerivedRegistry: DerivedRegistry
+  let localDerivedLoadError: string | null = null
+  try {
+    localDerivedRegistry = loadLocalDerivedRegistry(readThemeStorage())
+  }
+  catch (error) {
+    localDerivedRegistry = loadLocalDerivedRegistry(null)
+    localDerivedLoadError = `本地派生字清单无法加载：${errorMessage(error)}`
+  }
   let catalog: NamespaceCatalog
   try {
-    catalog = new NamespaceCatalog(options.namespaces, options.lexicons ?? [])
+    catalog = new NamespaceCatalog(
+      mergeLocalDerivedNamespaces(baseNamespaces, buildLocalDerivedArtifact(localDerivedRegistry)),
+      baseLexicons,
+    )
   }
   catch (error) {
     showBanner(`命名空间加载失败：${errorMessage(error)}`)
-    catalog = new NamespaceCatalog([])
+    try {
+      catalog = new NamespaceCatalog(baseNamespaces, baseLexicons)
+    }
+    catch {
+      catalog = new NamespaceCatalog([])
+    }
   }
-  if (catalog.listNamespaces().length === 0)
+  if (localDerivedLoadError)
+    showBanner(localDerivedLoadError)
+  else if (catalog.listNamespaces().length === 0)
     showBanner('未找到可用的命名空间数据（sets/<prefix>/iconify.json）')
+
+  function rebuildCatalog(): void {
+    catalog = new NamespaceCatalog(
+      mergeLocalDerivedNamespaces(baseNamespaces, buildLocalDerivedArtifact(localDerivedRegistry)),
+      baseLexicons,
+    )
+  }
 
   let state: ComposeState
   try {
@@ -460,7 +503,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     try {
       const imported = expressionToComposeDocument(trimmed, {
         registry: catalog.registry,
-        lexicons: options.lexicons ?? [],
+        lexicons: baseLexicons,
       })
       const snapshot = serializeComposition(imported.document)
       expressionSnapshot = snapshot
@@ -519,10 +562,39 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   }
 
   async function handleSaveDerived(): Promise<void> {
+    const expression = expressionInput.value.trim() || expressionText.trim()
+    if (expression === '') {
+      showExpressionError(new Error('没有可保存的表达式'))
+      return
+    }
+    const name = derivedNameInput.value.trim()
+    if (name === '') {
+      showExpressionError(new Error('请填写派生字名称（小写字母、数字与连字符）'))
+      derivedNameInput.focus()
+      return
+    }
     try {
-      const expression = expressionInput.value.trim() || expressionText.trim()
-      await copyTextToClipboard(expression)
-      showBanner('已复制派生字表达式；派生字注册将在 M27 接入', 'info')
+      const storage = readThemeStorage()
+      const nextRegistry = loadLocalDerivedRegistry(storage)
+      const record = nextRegistry.register(name, expression, {
+        registry: catalog.registry,
+        lexicons: baseLexicons,
+      })
+      if (!saveLocalDerivedRegistry(storage, nextRegistry))
+        throw new Error('无法写入本地存储（localStorage 不可用或被禁用）')
+      localDerivedRegistry = nextRegistry
+      rebuildCatalog()
+      showExpressionError(null)
+      derivedNameInput.value = ''
+      renderNamespaceOptions()
+      const prefix = record.reference.split(':')[0]!
+      if (catalog.listNamespaces().some(namespace => namespace.prefix === prefix)) {
+        namespaceSelect.value = prefix
+        searchInput.value = ''
+        renderIconGrid()
+      }
+      renderStatePanels()
+      showBanner(`已保存派生字 ${record.reference}，可在 local 命名空间继续组合`, 'info')
     }
     catch (error) {
       showBanner(`保存派生字失败：${errorMessage(error)}`)
