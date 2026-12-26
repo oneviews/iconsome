@@ -42,6 +42,20 @@ site     ──▶ iconify
 
 规则：依赖只能自上而下；`apps/*` 之间互不引用；`svg` 不包含业务概念。
 
+## 快速示例
+
+- 在线站点：https://icon.thousandone.io/ （站点构建同时输出 `icons/<prefix>/<name>.svg` 与 `icons/<prefix>/iconify.json` 资源直链）
+- 示例资源直链：https://icon.thousandone.io/icons/example/check.svg 、https://icon.thousandone.io/icons/example/iconify.json
+- 本地体验：
+  ```sh
+  pnpm install
+  pnpm smoke                                  # 全部单测/关键路径 smoke + sets 校验 + 站点构建
+  pnpm --filter @iconsome/draw dev            # 空白新建 → 矩形/椭圆/线段绘制 → 变换/导出
+  pnpm --filter @iconsome/compose dev         # 拖入图标 → 多选/对齐/分组/布尔/画布手柄
+  pnpm --filter @iconsome/site dev            # 首页 / #/icons 集合页 / 主题 / 图标详情与下载
+  ```
+- 贡献图标：`pnpm iconify --help`（`init` / `add` / `alias` / `remove` / `meta` / `list`），详见 [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md)。
+
 ## 文档
 
 - [架构说明](docs/ARCHITECTURE.md)
@@ -62,6 +76,7 @@ pnpm typecheck
 pnpm test
 pnpm validate:sets
 pnpm build:sets
+pnpm smoke                            # test + validate:sets + site build 一键冒烟
 
 pnpm --filter @iconsome/draw dev      # 单图标编辑器（绘制图形、元素移动/复制/删除/层级、节点编辑、变换/对齐、导出预设）
 pnpm --filter @iconsome/compose dev   # 组合编辑器（多选/对齐/分组/布尔/参考线/画布手柄/图层属性；Cmd/Ctrl+滚轮缩放）

@@ -2,7 +2,7 @@
 
 里程碑对应 GitHub Milestones 与 Project 看板；详细任务在 Issues 中跟踪。
 
-> 状态：**M0–M17 已完成**。
+> 状态：**M0–M18 已完成**。
 
 ## M0 工程基座（Epic #1）· ✅ 已完成
 
@@ -209,11 +209,22 @@
 
 退出条件：站点构建包含完整静态图标/SVG/JSON 资源，详情弹窗可复制链接与下载，线上部署校验通过且 `pnpm lint` / `typecheck` / `test` / `site build` 全绿。
 
+## M18 工程与可访问性加固（Epic #134）· ✅ 已完成
+
+目标：提升关键路径回归保障与基础可访问性体验。
+
+- smoke 自动化：新增 draw / compose / site 关键路径 smoke 测试与根 `pnpm smoke`（test + validate:sets + site build）；单元/冒烟测试覆盖绘制导出、多选对齐分组布尔与文件往返、集合页/主题/预览/资源链接（#152）
+- 站点可访问性：跳过链接、导航 `aria-current`、结果区 `aria-live`、弹窗 `aria-labelledby` 与焦点、`:focus-visible` 焦点样式、`prefers-reduced-motion` 适配（#152）
+- draw/compose：全局焦点可见样式、画布无障碍标注与减少动效适配（#152）
+- 快速示例/文档更新、changeset 与发布更新（#153）
+
+退出条件：`pnpm smoke` 通过（全部测试、sets 校验与站点构建），站点与编辑器的键盘焦点与可访问性基础体验可用。
+
 ## Todo 队列（按逻辑顺序逐个推进）
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. [M18 工程与可访问性加固（Epic #134）](https://github.com/oneviews/iconsome/issues/134) → 关键路径 E2E/smoke、键盘/aria/对比度与使用示例
+暂无待办。新方向请先创建 Epic issue 并加入 Project #2 `Todo`，再按 [AGENTS.md](../AGENTS.md) 的任务编排原则推进。
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 
