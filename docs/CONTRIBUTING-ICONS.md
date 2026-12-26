@@ -15,10 +15,11 @@
 | `pnpm validate:sets` | 校验 `sets/` 全部命名空间（与 CI `iconify` job 完全一致） |
 | `pnpm sync:sets` | 从 `icons/*.svg` 重新生成并写回 `sets/<prefix>/iconify.json`（body、尺寸、`info.total` / `info.version`） |
 | `pnpm build:sets` | 生成可发布产物与预览数据到 `dist/iconify/`（不改源文件） |
-| `pnpm iconify init <prefix>` | 创建命名空间脚手架（`iconify.json` + `icons/`），支持 `--name/--author/--license/--category/--tag/--palette` |
+| `pnpm iconify init <prefix>` | 创建命名空间脚手架（`iconify.json` + `icons/`），支持 `--name/--author/--license/--category/--tag/--palette/--width/--height` |
 | `pnpm iconify add <prefix> <icon-name> <svg-file>` | 规范化 SVG 写入 `icons/<name>.svg` 并同步 `iconify.json`（`--force` 覆盖） |
 | `pnpm iconify alias <prefix> <alias-name> <parent>` | 添加/更新别名（`--rotate` / `--h-flip` / `--v-flip` / `--hidden` / `--width` / `--height`） |
 | `pnpm iconify remove <prefix> <name>` | 移除图标或别名（移除图标需 `--force` 处理依赖别名；不能移除最后一个图标） |
+| `pnpm iconify meta <prefix>` | 更新 `info` 元数据（`--name/--author/--license/--version/--category/--tag/--clear-tags/--palette/--palette-only/--no-palette`） |
 | `pnpm iconify list [prefix] [--json]` | 列出命名空间概览或指定命名空间的图标/别名 |
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` | 代码检查（改动 `apps/*`、`packages/*`、配置时运行） |
 
@@ -44,11 +45,12 @@ pnpm validate:sets
 # 3) 移除别名/图标（图标被别名引用时加 --force）
 pnpm iconify remove acme tick
 pnpm iconify remove acme circle --force
+pnpm iconify meta acme --name "Acme Pro" --category Interface --tag ui --palette
 ```
 
-- `init` 创建 `sets/<prefix>/iconify.json`（默认 `24×24`、空 `icons`）与 `icons/`；空 `icons` 需至少添加一个图标后才能通过 `validate`。
+- `init` 创建 `sets/<prefix>/iconify.json`（默认 `24×24`，可用 `--width` / `--height` 指定；空 `icons`）与 `icons/`；空 `icons` 需至少添加一个图标后才能通过 `validate`。
 - `add` 会调用构建流程更新 `body`、尺寸覆盖、`info.total` 与 `info.version`；构建失败会回滚源文件，不留下半成品；同名图标需 `--force` 覆盖（保留已有元数据）。
-- `alias` / `remove` 同样通过构建同步 `iconify.json`，失败回滚源文件与 manifest；`remove` 不允许移除最后一个图标，`alias` 不允许与图标同名或指向不存在的 parent；`list` 可加 `--json` 供脚本消费。
+- `alias` / `remove` / `meta` 同样通过构建同步 `iconify.json`，失败回滚源文件与 manifest；`remove` 不允许移除最后一个图标，`alias` 不允许与图标同名或指向不存在的 parent；`meta` 只更新指定的 `info` 字段（`--tag` 替换并按大小写不敏感去重，`--clear-tags` 清空，`--palette` / `--palette-only` / `--no-palette` 设置多色标记）；`list` 可加 `--json` 供脚本消费。
 - 退出码：`0` 成功、`1` 失败（含 `namespace-exists` / `icon-exists` / `icon-conflict` / `alias-conflict` / `parent-not-found` / `alias-dependency` / `last-icon` / `entry-not-found` / `invalid-source` / `build-failed` 等错误码）、`2` 参数错误。
 
 ## 场景一：在已有命名空间新增图标
@@ -200,6 +202,7 @@ pnpm iconify remove acme circle --force
 | `invalid-prefix` / `prefix-mismatch` | 目录名或 `iconify.json` 的 `prefix` 不合法 / 不一致 | 按规则修改目录名与 `prefix` |
 | `invalid-icon-name` | 图标/别名不是小写 kebab-case 或为保留名 | 重命名源文件与条目 |
 | `duplicate-name` / `duplicate-json-key` / `duplicate-source-file` | icons/aliases 重名、JSON 重复键或源文件名重复 | 删除重复项，确保唯一 |
+| `duplicate-info-tag` / `info-total-mismatch` | `info.tags` 重复或 `info.total` 与实际数量不一致 | 去重标签，重算 `pnpm sync:sets` 或用 `pnpm iconify meta` 更新 |
 | `missing-source` / `orphan-source` / `alias-source-file` | 图标缺源文件、源文件无对应条目、alias 带了文件 | 补齐/删除文件或更新 `icons`/`aliases` 后执行 `pnpm sync:sets` |
 | `invalid-source` | 源 SVG 无 viewBox、空内容、非合法 SVG | 修正 SVG（必须含有效 viewBox 与图形内容） |
 | `size-mismatch` / `body-mismatch` | `iconify.json` 与源文件未同步 | 运行 `pnpm sync:sets` 后重新校验 |

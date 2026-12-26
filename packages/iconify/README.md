@@ -43,7 +43,7 @@ Iconify 命名空间（icon set / `prefix`）的 schema、校验、构建、导�
 
 `IconNormalizeError` 带 `code`（`empty` / `invalid-svg` / `invalid-root` / `missing-viewbox` / `invalid-viewbox` / `empty-body`）与可读中文消息，适用于 CLI / CI 直接定位问题。
 
-## 贡献工具（`iconify init` / `add` / `alias` / `remove` / `list`）
+## 贡献工具（`iconify init` / `add` / `alias` / `remove` / `meta` / `list`）
 
 在仓库内快速创建命名空间与添加图标（独立命令行，不依赖 UI；实现位于 `src/contribute.ts` 与 `src/cli.ts`）：
 
@@ -52,7 +52,7 @@ Iconify 命名空间（icon set / `prefix`）的 schema、校验、构建、导�
 ```sh
 # 新建命名空间脚手架（sets/<prefix>/iconify.json + icons/）
 node packages/iconify/src/cli.ts init acme \
-  --name "Acme" --author "Alice" --license MIT --category General --tag demo --palette
+  --name "Acme" --author "Alice" --license MIT --category General --tag demo --palette --width 32 --height 32
 
 # 从 SVG 文件添加图标：规范化后写入 icons/<name>.svg，并同步 iconify.json（body / 尺寸 / total / version）
 node packages/iconify/src/cli.ts add acme circle path/to/circle.svg
@@ -67,19 +67,24 @@ node packages/iconify/src/cli.ts alias acme tick circle --rotate 1 --h-flip --hi
 node packages/iconify/src/cli.ts remove acme tick
 node packages/iconify/src/cli.ts remove acme circle --force
 
+# 更新命名空间元数据（保留未提供的字段；--tag 替换、--clear-tags 清空，--palette / --palette-only / --no-palette）
+node packages/iconify/src/cli.ts meta acme --name "Acme Pro" --category Interface --tag ui --tag demo --palette
+node packages/iconify/src/cli.ts meta acme --clear-tags --no-palette
+
 # 列出命名空间概览；指定 prefix 时列出图标与别名（--json 机器可读）
 node packages/iconify/src/cli.ts list
 node packages/iconify/src/cli.ts list acme
 ```
 
-- `init <prefix>`：选项 `--sets <dir>`（默认 `sets`）、`--name`、`--author`、`--license`、`--category`、`--tag`（可重复）、`--palette`、`-h/--help`。创建 `iconify.json`（`width`/`height` 默认 24、空 `icons`）与 `icons/` 目录；目标命名空间已存在时报 `namespace-exists` 且不覆盖。创建后需至少添加一个图标再通过 `validate`（空 `icons` 会被校验拒绝）。
+- `init <prefix>`：选项 `--sets <dir>`（默认 `sets`）、`--name`、`--author`、`--license`、`--category`、`--tag`（可重复）、`--palette`、`--width <n>`、`--height <n>`、`-h/--help`。创建 `iconify.json`（`width`/`height` 默认 24、空 `icons`）与 `icons/` 目录；尺寸参数先校验再创建目录；目标命名空间已存在时报 `namespace-exists` 且不覆盖。创建后需至少添加一个图标再通过 `validate`（空 `icons` 会被校验拒绝）。
 - `add <prefix> <icon-name> <svg-file>`：选项 `--sets <dir>`（默认 `sets`）、`--force`、`-h/--help`。读取 SVG → `normalizeIconSvg` 规范化 → 写入规范源文件 `icons/<name>.svg` → 调用 `buildNamespace` 同步 `iconify.json`（`body`、图标尺寸覆盖、`info.total`、`info.version`）；若构建失败会回滚源文件并报错，不留下半成品。
 - `alias <prefix> <alias-name> <parent>`：选项 `--sets <dir>`、`--rotate <0-3>`、`--h-flip`、`--v-flip`、`--hidden`、`--width <n>`、`--height <n>`、`-h/--help`；添加或更新 `iconify.json` 的 `aliases`，通过构建同步 `info.total`/`info.version`，构建失败时回滚 manifest。
 - `remove <prefix> <name>`：选项 `--sets <dir>`、`--force`、`-h/--help`；移除别名或图标（同时删除 `icons/<name>.svg`），图标被其它别名引用时需 `--force` 一并移除依赖别名；不允许移除最后一个图标；构建失败时回滚源文件与 manifest。
+- `meta <prefix>`：选项 `--sets <dir>`、`--name`、`--author`、`--license`、`--version`、`--category`、`--tag`（可重复，替换 `info.tags` 并按大小写不敏感去重）、`--clear-tags`（与 `--tag` 互斥）、`--palette` / `--palette-only` / `--no-palette`、`-h/--help`；只更新 `info` 中提供的字段并保留其余字段与图标/别名，通过构建同步 `info.total`/`info.version`，构建失败时回滚 manifest。至少需要一个更新字段。
 - `list [prefix]`：选项 `--sets <dir>`、`--json`、`-h/--help`；输出命名空间概览（prefix/name/icons/aliases/version），指定 `prefix` 时列出该命名空间的图标与别名。
 - 退出码：`0` 成功；`1` 失败（prefix/图标名非法、命名空间/清单/源文件缺失或无效、图标/别名冲突、非法 aliases 选项、依赖别名、最后一个图标、构建失败等）；`2` 参数错误。
-- 错误类型：`IconifyContributeError`（`code`：`invalid-prefix`、`sets-not-found`、`namespace-exists`、`namespace-not-found`、`missing-manifest`、`invalid-manifest`、`invalid-icon-name`、`invalid-alias`、`icon-exists`、`icon-conflict`、`alias-conflict`、`parent-not-found`、`alias-dependency`、`last-icon`、`entry-not-found`、`source-not-found`、`invalid-source`、`build-failed`）。
-- 程序 API：`createNamespaceScaffold(options)`、`addIconToNamespace(options)`、`upsertIconAlias(options)`、`removeFromNamespace(options)`、`listNamespaces(options)`；类型 `NamespaceScaffoldOptions`、`NamespaceScaffoldResult`、`AddIconOptions`、`AddIconResult`、`IconAliasOptions`、`IconAliasResult`、`RemoveFromNamespaceOptions`、`RemoveFromNamespaceResult`、`ListNamespacesOptions`、`NamespaceListing`、`NamespaceListingAlias`、`IconifyContributeErrorCode`。
+- 错误类型：`IconifyContributeError`（`code`：`invalid-prefix`、`sets-not-found`、`namespace-exists`、`namespace-not-found`、`missing-manifest`、`invalid-manifest`、`invalid-icon-name`、`invalid-alias`、`icon-exists`、`icon-conflict`、`alias-conflict`、`parent-not-found`、`alias-dependency`、`last-icon`、`entry-not-found`、`source-not-found`、`invalid-source`、`invalid-meta`、`build-failed`）。
+- 程序 API：`createNamespaceScaffold(options)`、`addIconToNamespace(options)`、`upsertIconAlias(options)`、`removeFromNamespace(options)`、`updateNamespaceMeta(options)`、`listNamespaces(options)`；类型 `NamespaceScaffoldOptions`、`NamespaceScaffoldResult`、`AddIconOptions`、`AddIconResult`、`IconAliasOptions`、`IconAliasResult`、`RemoveFromNamespaceOptions`、`RemoveFromNamespaceResult`、`NamespaceMetaOptions`、`NamespaceMetaResult`、`ListNamespacesOptions`、`NamespaceListing`、`NamespaceListingAlias`、`IconifyContributeErrorCode`。
 
 ## 校验（`iconify validate`）
 
@@ -95,12 +100,12 @@ node packages/iconify/src/cli.ts --json sets        # JSON 输出
 - 退出码：`0` 通过；`1` 校验失败或路径不存在；`2` 参数错误。
 - 校验内容：
   - 目录结构：`sets/<prefix>/iconify.json`、`icons/*.svg`；目录名=prefix；`icons/` 只允许 `.svg` 源文件。
-  - JSON：重复键检测（`findDuplicateJsonKeys`）、未知字段、`info` 元信息类型。
+  - JSON：重复键检测（`findDuplicateJsonKeys`）、未知字段、`info` 元信息类型；`info.total` 必须为非负整数且与实际图标 + 别名数量一致；`info.height` 为正数或非空正数数组；`info.version`/`info.category` 非空；`info.tags` 非空且大小写不敏感唯一；`info.author` / `info.license` 的可选字段类型校验。
   - 命名与重复：非法 prefix / 图标名 / 保留名；`icons` 与 `aliases` 重名；源文件名大小写重复。
   - 尺寸：顶层 `width` / `height` 必填且为正数；图标覆盖尺寸为正数且与源文件 viewBox 一致；无覆盖时须与命名空间默认尺寸一致。
   - body：非空、合法 SVG 标记、不含外层 `<svg>`、不包含 `script` / `foreignObject` / `on*` / `javascript:`；必须与对应 `icons/<name>.svg` 的规范化结果一致。
   - aliases：`parent` 必须存在且为 `icons` 中的图标；alias 不含 `body` 且不应有独立源文件；每个图标必须有对应源文件。
-- 常用错误码：`invalid-prefix`、`prefix-mismatch`、`invalid-icon-name`、`duplicate-name`、`duplicate-json-key`、`duplicate-source-file`、`invalid-size`、`size-mismatch`、`empty-body`、`invalid-body`、`unsafe-body`、`body-mismatch`、`missing-source`、`orphan-source`、`alias-source-file`、`invalid-alias-parent`、`invalid-source`。
+- 常用错误码：`invalid-prefix`、`prefix-mismatch`、`invalid-icon-name`、`duplicate-name`、`duplicate-json-key`、`duplicate-info-tag`、`info-total-mismatch`、`duplicate-source-file`、`invalid-size`、`size-mismatch`、`empty-body`、`invalid-body`、`unsafe-body`、`body-mismatch`、`missing-source`、`orphan-source`、`alias-source-file`、`invalid-alias-parent`、`invalid-source`。
 - 程序 API：`validateIconifyData(data, options?)`、`validateNamespaceDirectory(dir, options?)`、`validateSetsRoot(setsRoot, options?)`、`findDuplicateJsonKeys(json)`。
 
 ## 构建与预览（`iconify build`）

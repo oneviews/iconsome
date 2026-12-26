@@ -23,9 +23,9 @@ pnpm iconify list acme                    # 列出命名空间图标与别名（
 pnpm validate:sets
 ```
 
-- `pnpm iconify init <prefix>` 支持 `--sets <dir>`、`--name`、`--author`、`--license`、`--category`、`--tag`（可重复）、`--palette`；不覆盖已存在的命名空间。
+- `pnpm iconify init <prefix>` 支持 `--sets <dir>`、`--name`、`--author`、`--license`、`--category`、`--tag`（可重复）、`--palette`、`--width`、`--height`；不覆盖已存在的命名空间。
 - `pnpm iconify add <prefix> <icon-name> <svg-file>` 支持 `--sets <dir>` 与 `--force`；`--force` 覆盖同名图标并保留 `iconify.json` 中已有的图标元数据（如 `hidden`/`rotate`）。
-- `pnpm iconify alias <prefix> <alias-name> <parent>` 支持 `--rotate <0-3>`、`--h-flip`、`--v-flip`、`--hidden`、`--width`、`--height`、`--sets`；`pnpm iconify remove <prefix> <name>` 支持 `--force`（级联移除依赖别名，禁止移除最后一个图标）；`pnpm iconify list [prefix] [--json]` 查看概览与条目。
+- `pnpm iconify alias <prefix> <alias-name> <parent>` 支持 `--rotate <0-3>`、`--h-flip`、`--v-flip`、`--hidden`、`--width`、`--height`、`--sets`；`pnpm iconify remove <prefix> <name>` 支持 `--force`（级联移除依赖别名，禁止移除最后一个图标）；`pnpm iconify meta <prefix>` 更新 `info` 元数据（`--name` / `--author` / `--license` / `--version` / `--category` / `--tag` / `--clear-tags` / `--palette` / `--palette-only` / `--no-palette`）；`pnpm iconify list [prefix] [--json]` 查看概览与条目。
 - 也可继续手动编辑 `sets/<prefix>/icons/*.svg` 与 `iconify.json` 后执行 `pnpm sync:sets`；CLI 细节见 [packages/iconify/README.md](../packages/iconify/README.md)。
 
 ## 目录结构
@@ -93,6 +93,12 @@ TypeScript 类型由 `@iconsome/iconify` 导出：`IconifyJSON`（别名 `Iconif
 - 源文件 `icons/<name>.svg` 与 `iconify.json` 的 `body` 必须保持同步；规范化规则（尺寸 / viewBox、颜色保留、属性白名单与移除策略、幂等性）见 [`packages/iconify/README.md`](../packages/iconify/README.md)。
 
 ## 示例
+
+当前仓库提供 3 个示例命名空间：
+
+- [`sets/example/`](example/)：单色基础示例（24×24，含 `tick` 别名）
+- [`sets/interface/`](interface/)：界面图标示例（24×24，6 个图标 + `magnifier` / `gear` / `favorite` 别名）
+- [`sets/brand/`](brand/)：多色示例（`palette: true`，命名空间 32×32，含 16×16 尺寸覆盖的 `mini` 图标）
 
 完整示例见 [`sets/example/`](example/)：
 
