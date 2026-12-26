@@ -1,5 +1,11 @@
 # @iconsome/compose
 
+## 0.4.0
+
+### Minor Changes
+
+- bf55208: Add layer property controls (visibility, lock, opacity, rename), locked-layer protection, and interactive canvas scale/rotation handles with live preview and single-step undo.
+
 ## 0.3.1
 
 ### Patch Changes
