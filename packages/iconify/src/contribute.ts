@@ -143,6 +143,10 @@ export interface NamespaceScaffoldOptions {
   category?: string
   tags?: string[]
   palette?: boolean
+  /** Default namespace width (defaults to 24). */
+  width?: number
+  /** Default namespace height (defaults to 24). */
+  height?: number
 }
 
 export interface NamespaceScaffoldResult {
@@ -189,6 +193,12 @@ export function createNamespaceScaffold(options: NamespaceScaffoldOptions): Name
 
   const setsRoot = resolve(options.setsRoot)
   const directory = join(setsRoot, prefix)
+  const width = options.width ?? 24
+  const height = options.height ?? 24
+  if (!Number.isFinite(width) || width <= 0)
+    throw new IconifyContributeError('invalid-meta', `width 必须是大于 0 的数字，收到 "${String(width)}"`, directory)
+  if (!Number.isFinite(height) || height <= 0)
+    throw new IconifyContributeError('invalid-meta', `height 必须是大于 0 的数字，收到 "${String(height)}"`, directory)
   if (existsSync(directory))
     throw new IconifyContributeError('namespace-exists', `命名空间目录已存在：${directory}`, directory)
 
@@ -208,19 +218,25 @@ export function createNamespaceScaffold(options: NamespaceScaffoldOptions): Name
   const category = normalizeText(options.category)
   if (category)
     info.category = category
-  const tags = (options.tags ?? []).map(tag => tag.trim()).filter(Boolean)
-  if (tags.length > 0) {
-    info.tags = [
-      ...new Set(tags),
-    ]
+  const tags: string[] = []
+  const seenTags = new Set<string>()
+  for (const rawTag of options.tags ?? []) {
+    const tag = rawTag.trim()
+    const key = tag.toLowerCase()
+    if (!tag || seenTags.has(key))
+      continue
+    seenTags.add(key)
+    tags.push(tag)
   }
+  if (tags.length > 0)
+    info.tags = tags
   info.palette = options.palette ?? false
 
   const manifest = {
     prefix,
     info,
-    width: 24,
-    height: 24,
+    width,
+    height,
     icons: {},
   } as unknown as IconifyJSON
   const manifestPath = join(directory, ICONIFY_JSON_FILENAME)

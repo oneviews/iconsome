@@ -62,6 +62,8 @@ const INIT_USAGE = `用法：iconify init <prefix> [选项]
   --category <cat>  分类（写入 info.category）
   --tag <tag>       标签（可重复）
   --palette         标记为多色图标（palette: true，默认 false）
+  --width <n>       默认图标宽度（默认 24）
+  --height <n>      默认图标高度（默认 24）
   -h, --help        显示帮助
 
 退出码：
@@ -205,6 +207,8 @@ interface InitCliOptions {
   category?: string
   tags: string[]
   palette: boolean
+  width?: number
+  height?: number
   help: boolean
 }
 
@@ -450,6 +454,8 @@ function runInitCli(argv: string[]): number {
       category: parsed.category,
       tags: parsed.tags,
       palette: parsed.palette,
+      width: parsed.width,
+      height: parsed.height,
     })
     console.log(`[INIT] ${result.prefix} -> ${displayCliPath(result.directory, baseDir)}`)
     console.log(`已创建 ${ICONIFY_JSON_FILENAME} 与 icons/；下一步：iconify add ${result.prefix} <icon-name> <svg-file>`)
@@ -575,6 +581,28 @@ function parseInitArgs(argv: string[]): InitCliOptions | { error: string } {
         return { error: result.error }
       i = result.nextIndex
       options.tags.push(result.value!)
+      continue
+    }
+    if (!positionalOnly && (arg === '--width' || arg.startsWith('--width='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      const value = Number(result.value)
+      if (!Number.isFinite(value) || value <= 0)
+        return { error: '--width 需要大于 0 的数字' }
+      options.width = value
+      continue
+    }
+    if (!positionalOnly && (arg === '--height' || arg.startsWith('--height='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      const value = Number(result.value)
+      if (!Number.isFinite(value) || value <= 0)
+        return { error: '--height 需要大于 0 的数字' }
+      options.height = value
       continue
     }
     if (!positionalOnly && arg.startsWith('-'))

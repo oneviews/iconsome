@@ -23,8 +23,10 @@ function runCli(args: string[], cwd: string = REPO_ROOT, initCwd: string = cwd) 
 test('cli exits 0 for the repository sets and prints a summary', () => {
   const result = runCli([])
   assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /\[OK\] sets\/brand \(icons: 4, aliases: 0\)/)
   assert.match(result.stdout, /\[OK\] sets\/example \(icons: 2, aliases: 1\)/)
-  assert.match(result.stdout, /校验通过：1 个命名空间，2 个图标/)
+  assert.match(result.stdout, /\[OK\] sets\/interface \(icons: 6, aliases: 3\)/)
+  assert.match(result.stdout, /校验通过：3 个命名空间，12 个图标/)
 })
 
 test('cli accepts explicit namespace and sets directory paths', () => {
@@ -750,6 +752,48 @@ test('cli meta updates namespace info, clears tags and validates options', () =>
     ])
     assert.equal(missing.status, 1)
     assert.match(missing.stderr, /namespace-not-found/)
+  }
+  finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('cli init supports width/height options and rejects invalid values', () => {
+  const root = mkdtempSync(join(tmpdir(), 'iconsome-cli-init-size-'))
+  try {
+    const setsRoot = join(root, 'sets')
+    const result = runCli([
+      'init',
+      'brand',
+      '--sets',
+      setsRoot,
+      '--width',
+      '32',
+      '--height',
+      '32',
+      '--palette',
+    ])
+    assert.equal(result.status, 0, result.stderr)
+    const manifest = JSON.parse(readFileSync(join(setsRoot, 'brand', 'iconify.json'), 'utf8')) as IconifyJSON
+    assert.equal(manifest.width, 32)
+    assert.equal(manifest.height, 32)
+    assert.equal(manifest.info?.palette, true)
+    assert.equal(runCli([
+      'init',
+      'other',
+      '--sets',
+      setsRoot,
+      '--width',
+      '0',
+    ]).status, 2)
+    assert.equal(runCli([
+      'init',
+      'other',
+      '--sets',
+      setsRoot,
+      '--height',
+      '-1',
+    ]).status, 2)
   }
   finally {
     rmSync(root, { recursive: true, force: true })
