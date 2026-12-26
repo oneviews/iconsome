@@ -1,0 +1,46 @@
+# @iconsome/expression
+
+iconsome 造字表达式语言 v1：AST、解析、规范序列化与确定性 path-only 求值器。
+
+- 依赖：`@iconsome/svg`、`@iconsome/iconify`、`@iconsome/weave`、`@iconsome/lexicon`
+- 语法：`prefix:name` 原子；操作使用函数式 n 元调用 `op(arg1, arg2, option=value)`；规范字符串按选项名排序
+- 求值输出：`body`（path-only canonical）、`svg`（独立 SVG）、`width` / `height`、`references`（引用快照）
+
+## 操作
+
+| 操作 | 参数/选项 | 说明 |
+|---|---|---|
+| `overlay` | ≥2 表达式；`align`（默认 `center`）、`width`/`height` | 有序叠加，保留各子图形样式；画布默认取最大子尺寸 |
+| `union` / `intersect` / `subtract` / `xor` | ≥2 表达式；`align`、`width`/`height`、样式属性覆盖（`fill` 等） | 填充 path 几何的 n 元布尔；`subtract` 为首个减去其余；`xor` 为对称差；结果默认继承首个操作数样式并加 `fill-rule="evenodd"` |
+| `row` | ≥2 表达式；`gap`、`padding`、`align=top/center/bottom` | 横向排列 |
+| `column` | ≥2 表达式；`gap`、`padding`、`align=left/center/right` | 纵向排列 |
+| `enclose` | ≥2 表达式；`padding` | 居中包围组合（第一个为外层，后续叠放其中） |
+| `mark` | 2 表达式；`anchor`（默认 `top-right`）、`scale` | 指事：将 marker 定位到 base 的语义锚点；若 base 有 lexicon anchors 且不包含指定 anchor 则报错 |
+| `transform` | 1 表达式；`scale`/`scaleX`/`scaleY`、`rotate`、`x`、`y`、`flipX`、`flipY` | 绕画布中心变换 |
+| `at` | 1 表达式；`x`、`y`、`width`、`height` | 显式平移定位，默认画布在原尺寸上扩展正偏移 |
+
+## 明确边界
+
+- **布尔只支持填充 path**：遇到 `fill="none"` / `transparent` 的描边或空心 path 会抛 `stroke-only-boolean` 错误，不改写为错误的几何；可改用 `overlay` 或等待描边轮廓展开能力。
+- **限制**：默认最大深度 32、节点 256、参数 32、输入长度 4096、输出尺寸 1024×1024、路径数 256、路径命令数 20000；可通过 `limits` 覆盖。
+- **派生表达式**：`definitions` 以 `prefix:name` 为键提供表达式字符串或 AST，支持递归引用与循环检测（`cycle-detected`）。
+- **版本快照**：求值结果 `references` 记录实际引用的 `ReferenceSnapshot`（含 namespaceVersion/canonicalName/尺寸）；`diffExpressionReferences(actual, expected)` 可检测版本漂移。
+- **错误**：统一抛出 `ExpressionError`，带稳定 `code` 与可选字符偏移。
+
+## API 与 CLI
+
+```ts
+import { canonicalizeExpression, evaluateExpression, parseExpression } from '@iconsome/expression'
+
+const ast = parseExpression('row(example:check, interface:heart, gap=2)')
+const result = evaluateExpression(ast, { namespaces, lexicons })
+console.log(result.svg, result.references)
+```
+
+```sh
+pnpm expr eval 'overlay(example:check, interface:heart)'
+pnpm expr eval 'row(example:check, interface:heart, gap=2)' --sets sets --json
+pnpm expr eval 'union(shapes:a, shapes:b, fill="#ff0000")' --out result.svg
+```
+
+退出码：`0` 成功；`1` 求值失败；`2` 参数错误。

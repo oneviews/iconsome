@@ -1,0 +1,42 @@
+{
+  "name": "@iconsome/expression",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Icon composition expression language: AST, parser, canonical serializer and deterministic path-only evaluator.",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./ast": {
+      "types": "./src/ast.ts",
+      "import": "./src/ast.ts",
+      "default": "./src/ast.ts"
+    },
+    "./parser": {
+      "types": "./src/parser.ts",
+      "import": "./src/parser.ts",
+      "default": "./src/parser.ts"
+    },
+    "./evaluator": {
+      "types": "./src/evaluator.ts",
+      "import": "./src/evaluator.ts",
+      "default": "./src/evaluator.ts"
+    }
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc -b --pretty false",
+    "test": "node --test test/*.test.ts",
+    "cli": "node src/cli.ts"
+  },
+  "dependencies": {
+    "@iconsome/iconify": "workspace:*",
+    "@iconsome/lexicon": "workspace:*",
+    "@iconsome/svg": "workspace:*",
+    "@iconsome/weave": "workspace:*"
+  }
+}

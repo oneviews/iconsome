@@ -1,6 +1,6 @@
 # Path-first 与造字组合语言改造计划
 
-状态：M22 已完成（#173）、M23 已完成（#174），M24–M27 待按 Todo 队列逐阶段实施
+状态：M22（#173）、M23（#174）、M24（#175）已完成，M25–M27 待按 Todo 队列逐阶段实施
 关联 Epic：[Epic #172 Path-first 与造字组合语言改造](https://github.com/oneviews/iconsome/issues/172)
 规划任务：[Task #179 落盘改造计划](https://github.com/oneviews/iconsome/issues/179)
 
@@ -93,6 +93,16 @@ iconsome 从“图标库 + 编辑器”收敛为：
 - 安全与限制：禁止代码执行；限制嵌套深度、操作数数量、输出尺寸与节点数；检测循环引用；错误定位到字符串区间。
 - 版本：表达式记录引用快照/版本；基础命名空间升级时能检测并提示 stale 变化。
 
+### 3.1 表达式实现约定（M24 已落地）
+
+- 规范语法：`prefix:name` 原子与函数式 n 元调用 `op(arg1, ..., option=value)`；规范序列化按选项名排序；AST ↔ 规范字符串稳定往返。
+- 操作：`overlay`、`union`/`intersect`/`subtract`/`xor`、`row`/`column`/`enclose`、`mark`、`transform`、`at`；支持 `definitions` 派生表达式递归求值与循环检测。
+- 画布/对齐：默认取子操作数最大尺寸或布局计算尺寸；`align`/`anchor` 使用受控九宫格锚点；`mark` 在 base 有 lexicon anchors 时校验锚点白名单。
+- 样式传播：`overlay`/布局/指事/变换保留子图形样式；布尔结果默认继承首个操作数样式并加 `fill-rule="evenodd"`，可用受控样式选项覆盖；`fill="none"`/透明描边/空心路径的布尔明确报 `stroke-only-boolean`，不静默产生错误几何。
+- 限制：默认深度 32、节点 256、参数 32、输入长度 4096、输出 1024×1024、路径 256、路径命令 20000；可配置覆盖。
+- 版本：求值结果包含实际引用 `ReferenceSnapshot`；`diffExpressionReferences` 可检测 namespaceVersion/canonicalName/尺寸漂移。
+- 入口：`@iconsome/expression` API + 根 CLI `pnpm expr eval ...`。
+
 ### 4. 派生字与字库闭包
 
 派生字记录至少包含：
@@ -157,7 +167,7 @@ iconsome 从“图标库 + 编辑器”收敛为：
 | 规划 | [#179](https://github.com/oneviews/iconsome/issues/179) | 落盘本计划，更新 ROADMAP/AGENTS Todo 队列 | 文档合并且 backlog 入队 | — |
 | M22 Path-only 规范化基座（✅ 已完成） | [#173](https://github.com/oneviews/iconsome/issues/173) | canonical 规则与属性白名单；形状转 path、transform 烘焙、精度/格式规范化；Iconify normalize/validate 并迁移现有 sets；draw 形状工具产出/提交 path、属性/节点编辑统一 | 全部 `sets/` path-only 且校验通过；视觉回归通过；draw 节点编辑与 compose 布尔覆盖全部规范几何 | #179 |
 | M23 语义词典与多语义字库（✅ 已完成） | [#174](https://github.com/oneviews/iconsome/issues/174) | 语义词典 schema（senses/labels/roles/anchors/related）；侧车加载 API 与校验；Iconify 输出兼容；site 语义检索与 compose 锚点读取 | 一字多义可查询；中英标签/角色/锚点可用；标准 Iconify 导出不破坏 | #173 |
-| M24 造字表达式语言与求值器 | [#175](https://github.com/oneviews/iconsome/issues/175) | AST/parser/serializer/evaluator；n 元布尔与布局/指事操作；样式传播；描边 outline 策略；错误/限制/循环检测/版本快照 | 2+ 图标表达式确定性求值为 path-only SVG；AST↔规范字符串往返；错误清晰 | #173、#174 |
+| M24 造字表达式语言与求值器（✅ 已完成） | [#175](https://github.com/oneviews/iconsome/issues/175) | AST/parser/serializer/evaluator；n 元布尔与布局/指事操作；样式传播；描边 outline 策略；错误/限制/循环检测/版本快照 | 2+ 图标表达式确定性求值为 path-only SVG；AST↔规范字符串往返；错误清晰 | #173、#174 |
 | M25 compose 表达式双向工作台 | [#176](https://github.com/oneviews/iconsome/issues/176) | compose 画布↔AST↔规范字符串双向同步；表达式面板/错误定位；保存/打开/深链 `?expr=`；派生字保存入口 | 表达式↔画布双向一致；分享/刷新可还原；错误不破坏画布 | #173、#175 |
 | M26 路径最小化与传输优化 | [#177](https://github.com/oneviews/iconsome/issues/177) | path 优化器（精度/相对简写/去冗余/合并/拟合）与误差阈值；构建预算与指标；表达式字典缓存；Brotli/gzip 与缓存配置及线上验证 | 优化保持视觉阈值内；CI 大小/复杂度预算生效；线上压缩生效并报告指标 | #173、#175 |
 | M27 派生字闭环与站点/CLI 集成 | [#178](https://github.com/oneviews/iconsome/issues/178) | 派生字注册表与版本快照；派生命名空间构建/Iconify 导出；iconify CLI/API；site 语义搜索、表达式复制/深链、派生字预览 | 字符串生成→保存→再组合闭环；站点/CLI 可用；线上验证通过 | #174、#175、#176、#177 |

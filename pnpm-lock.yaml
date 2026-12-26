@@ -75,6 +75,21 @@ importers:
         specifier: ^8.4.6
         version: 8.4.6(@types/node@24.19.5)(yaml@2.9.1)
 
+  packages/expression:
+    dependencies:
+      '@iconsome/iconify':
+        specifier: workspace:*
+        version: link:../iconify
+      '@iconsome/lexicon':
+        specifier: workspace:*
+        version: link:../lexicon
+      '@iconsome/svg':
+        specifier: workspace:*
+        version: link:../svg
+      '@iconsome/weave':
+        specifier: workspace:*
+        version: link:../weave
+
   packages/iconify:
     dependencies:
       '@iconsome/svg':

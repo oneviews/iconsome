@@ -25,6 +25,7 @@ iconsome/
 │   ├── iconify/         # ② Iconify 命名空间（icon set）schema / 校验 / 构建 / 导出 / 提交
 │   ├── weave/           # ③ 组合内核：命名空间引用解析、组合树、矢量合成
 │   ├── lexicon/         # 语义词典侧车：多义项、多语言标签、角色、锚点与关系
+│   ├── expression/      # 造字表达式语言：AST/解析/序列化/确定性 path-only 求值
 │   └── ui/              # 共享界面外壳：主题偏好、应用切换导航与共享样式
 ├── sets/                # ② 的产物：sets/<prefix>/iconify.json + icons/*.svg
 ├── docs/                # 架构、路线图
@@ -38,6 +39,7 @@ iconsome/
 draw     ──▶ svg, ui
 iconify  ──▶ svg
 weave    ──▶ svg, iconify
+expression ──▶ svg, iconify, weave, lexicon
 compose  ──▶ svg, iconify, weave, lexicon, ui
 site     ──▶ iconify, lexicon, ui
 ```
@@ -67,6 +69,7 @@ site     ──▶ iconify, lexicon, ui
 - [路线图](docs/ROADMAP.md)
 - [Path-first 与造字组合语言改造计划](docs/PATH_COMPOSITION_PLAN.md)（M22–M27：path-only、语义词典、表达式语言、派生字闭环与最小化）
 - 语义词典说明：[packages/lexicon/README.md](packages/lexicon/README.md)（`sets/<prefix>/lexicon.json` 可选侧车）
+- 造字表达式语言：[packages/expression/README.md](packages/expression/README.md)
 - [贡献指南](CONTRIBUTING.md)
 - [图标与命名空间贡献指南](docs/CONTRIBUTING-ICONS.md)（新增图标 / 新建命名空间 / 校验与构建流程）
 - [站点预览](apps/site/README.md)（静态命名空间预览站点）
@@ -96,6 +99,7 @@ pnpm changeset                        # 创建 changeset（版本与 CHANGELOG�
 pnpm changeset status                 # 查看待发布 changeset
 
 pnpm iconify --help                   # iconify CLI（validate / build / init / add）
+pnpm expr eval 'row(example:check, interface:heart, gap=2)' # 造字表达式求值输出 path-only SVG
 pnpm iconify init acme --name "Acme"  # 新建命名空间脚手架（sets/acme）
 pnpm iconify add acme circle icon.svg # 添加图标并同步 iconify.json
 pnpm iconify alias acme tick circle   # 添加/更新别名
