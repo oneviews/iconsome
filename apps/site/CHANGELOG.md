@@ -1,5 +1,11 @@
 # @iconsome/site
 
+## 0.5.0
+
+### Minor Changes
+
+- a3b8086: Emit static `icons/<prefix>/<name>.svg` and `icons/<prefix>/iconify.json` assets, add copy SVG link and download actions in the icon dialog, and verify asset URLs during deployment.
+
 ## 0.4.0
 
 ### Minor Changes
