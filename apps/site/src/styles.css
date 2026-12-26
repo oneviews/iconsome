@@ -403,6 +403,10 @@ code {
   font-size: 24px;
 }
 
+.namespace-compose-link {
+  margin-left: auto;
+}
+
 .namespace-meta {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));

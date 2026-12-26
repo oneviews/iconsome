@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  buildComposeEditorPath,
+  buildDrawEditorPath,
   buildIconAssetPath,
   buildIconDownloadName,
   buildNamespaceAssetPath,
@@ -17,6 +19,28 @@ test('builds encoded icon and namespace asset paths', () => {
   assert.equal(buildNamespaceAssetPath('a b'), 'icons/a%20b/iconify.json')
   assert.equal(buildIconDownloadName('example', 'check'), 'example-check.svg')
   assert.equal(buildNamespaceDownloadName('brand'), 'brand.iconify.json')
+})
+
+test('builds editor deep links with encoded query parameters', () => {
+  assert.equal(buildDrawEditorPath(), 'draw/')
+  assert.equal(buildDrawEditorPath('example:check'), 'draw/?icon=example%3Acheck')
+  assert.equal(buildComposeEditorPath(), 'compose/')
+  assert.equal(buildComposeEditorPath({ namespace: 'interface' }), 'compose/?namespace=interface')
+  assert.equal(
+    buildComposeEditorPath({ namespace: 'example', reference: 'example:check' }),
+    'compose/?namespace=example&add=example%3Acheck',
+  )
+})
+
+test('resolves editor deep links safely from hash routes', () => {
+  assert.equal(
+    resolveSiteAssetUrl('https://icon.thousandone.io/#/example/check', buildDrawEditorPath('example:check')),
+    'https://icon.thousandone.io/draw/?icon=example%3Acheck',
+  )
+  assert.equal(
+    resolveSiteAssetUrl('https://example.com/sub/#/example', buildComposeEditorPath({ namespace: 'example' })),
+    'https://example.com/sub/compose/?namespace=example',
+  )
 })
 
 test('resolves asset URLs relative to site root, subpath and hash URLs', () => {
