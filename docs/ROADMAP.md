@@ -2,7 +2,7 @@
 
 里程碑对应 GitHub Milestones 与 Project 看板；详细任务在 Issues 中跟踪。
 
-> 状态：**M0–M18 已完成**。
+> 状态：**M0–M19 已完成**。
 
 ## M0 工程基座（Epic #1）· ✅ 已完成
 
@@ -219,6 +219,17 @@
 - 快速示例/文档更新、changeset 与发布更新（#153）
 
 退出条件：`pnpm smoke` 通过（全部测试、sets 校验与站点构建），站点与编辑器的键盘焦点与可访问性基础体验可用。
+
+## M19 全功能线上部署（Epic #157）· ✅ 已完成
+
+目标：将 draw、compose 与 site 统一部署到线上 done 主机（https://icon.thousandone.io）。
+
+- draw 新增 Vite 配置并设置 `base: './'`；compose Vite `base: './'`，两者支持子路径部署（#158）
+- 根 `build` 统一构建 site + draw + compose；新增 `build:site` / `build:draw` / `build:compose`，`pnpm smoke` 使用完整 build（#158）
+- deploy workflow 发布 site 到根目录、draw 到 `/draw/`、compose 到 `/compose/`，并校验首页、healthz、资源直链及两个编辑器的 HTML 与相对 JS 资源（#158）
+- 文档更新（#159）
+
+退出条件：https://icon.thousandone.io/ 、`/draw/`、`/compose/` 与图标资源直链均可访问，`pnpm smoke` 与部署校验通过。
 
 ## Todo 队列（按逻辑顺序逐个推进）
 

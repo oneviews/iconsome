@@ -45,11 +45,13 @@ site     ──▶ iconify
 ## 快速示例
 
 - 在线站点：https://icon.thousandone.io/ （站点构建同时输出 `icons/<prefix>/<name>.svg` 与 `icons/<prefix>/iconify.json` 资源直链）
+- 线上单图标编辑器：https://icon.thousandone.io/draw/
+- 线上组合编辑器：https://icon.thousandone.io/compose/
 - 示例资源直链：https://icon.thousandone.io/icons/example/check.svg 、https://icon.thousandone.io/icons/example/iconify.json
 - 本地体验：
   ```sh
   pnpm install
-  pnpm smoke                                  # 全部单测/关键路径 smoke + sets 校验 + 站点构建
+  pnpm smoke                                  # 全部单测/关键路径 smoke + sets 校验 + 全部应用构建
   pnpm --filter @iconsome/draw dev            # 空白新建 → 矩形/椭圆/线段绘制 → 变换/导出
   pnpm --filter @iconsome/compose dev         # 拖入图标 → 多选/对齐/分组/布尔/画布手柄
   pnpm --filter @iconsome/site dev            # 首页 / #/icons 集合页 / 主题 / 图标详情与下载
@@ -64,6 +66,7 @@ site     ──▶ iconify
 - [图标与命名空间贡献指南](docs/CONTRIBUTING-ICONS.md)（新增图标 / 新建命名空间 / 校验与构建流程）
 - [站点预览](apps/site/README.md)（静态命名空间预览站点）
 - 线上站点：https://icon.thousandone.io/（由 `.github/workflows/deploy.yml` 自动部署）
+- 线上编辑器：https://icon.thousandone.io/draw/ 、https://icon.thousandone.io/compose/
 
 ## 开发
 
@@ -76,7 +79,8 @@ pnpm typecheck
 pnpm test
 pnpm validate:sets
 pnpm build:sets
-pnpm smoke                            # test + validate:sets + site build 一键冒烟
+pnpm build                            # 构建全部应用：site + draw + compose
+pnpm smoke                            # test + validate:sets + 全部应用 build 一键冒烟
 
 pnpm --filter @iconsome/draw dev      # 单图标编辑器（绘制图形、元素移动/复制/删除/层级、节点编辑、变换/对齐、导出预设）
 pnpm --filter @iconsome/compose dev   # 组合编辑器（多选/对齐/分组/布尔/参考线/画布手柄/图层属性；Cmd/Ctrl+滚轮缩放）
