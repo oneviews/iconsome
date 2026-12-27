@@ -384,3 +384,10 @@ test('simplifyPathCommands validates tolerance', () => {
   assert.throws(() => simplifyPathCommands(parsePathData('M0 0 L10 0'), -1), /容差/)
   assert.throws(() => simplifyPathCommands(parsePathData('M0 0 L10 0'), Number.NaN), /容差/)
 })
+
+test('simplifyPathCommands supports curve fitting mode', () => {
+  const fitted = simplifyPathCommands(parsePathData('M0 0 C0 10 10 10 10 0'), 0.2, { mode: 'curves' })
+  assert.ok(fitted.some(command => command.type === 'C'))
+  const polyline = simplifyPathCommands(parsePathData('M0 0 C0 10 10 10 10 0'), 0.2)
+  assert.ok(polyline.every(command => command.type !== 'C'))
+})

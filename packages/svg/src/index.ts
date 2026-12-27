@@ -44,7 +44,56 @@ export type { SvgNormalizeOptions } from './normalize.ts'
 export { maxPathCoordinateError, optimizePathData, optimizePathDataWithMetrics } from './optimize.ts'
 export type { OptimizePathOptions, PathOptimizationResult } from './optimize.ts'
 export { parseSvg } from './parse.ts'
-export { parsePathStructure, parsePathStructureData } from './path-structure.ts'
+export {
+  alignPathNodes,
+  closestPathSegment,
+  closeSubpath,
+  convertArcToCubics,
+  convertSegmentToCubic,
+  convertSegmentToLine,
+  deletePathNodes,
+  deleteSubpath,
+  duplicateSubpath,
+  isNodeSmooth,
+  joinPathNodes,
+  moveControlHandle,
+  movePathNodes,
+  openSubpath,
+  parseCommandsStructure,
+  parsePathStructureFromData,
+  reverseSubpath,
+  setNodeCorner,
+  setNodeSmooth,
+  splitSubpathAtNode,
+  updateArcParameters,
+} from './path-editing.ts'
+export type {
+  ArcParametersUpdate,
+  ClosestPathSegment,
+  NodeAlignMode,
+  SegmentControlSide,
+} from './path-editing.ts'
+export {
+  fitPathCurves,
+  measurePathDeviation,
+  simplifyPathCommands,
+  tidyPathCommands,
+} from './path-fit.ts'
+export type {
+  SimplifyPathMode,
+  SimplifyPathOptions,
+  SimplifyPathResult,
+  TidyPathOptions,
+} from './path-fit.ts'
+export { buildPathSnapTargets, snapPointToTargets } from './path-snap.ts'
+export type {
+  BuildPathSnapOptions,
+  SnapAxisTarget,
+  SnapPointResult,
+  SnapTargetKind,
+  SnapTargets,
+} from './path-snap.ts'
+export { parsePathStructure, parsePathStructureData, samplePathSegmentPoint } from './path-structure.ts'
 export type {
   PathHandle,
   PathHandleSide,

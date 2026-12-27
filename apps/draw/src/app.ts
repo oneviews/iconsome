@@ -1,16 +1,50 @@
-import type { PathCommand, Point, SvgDocument, SvgElement, SvgNode } from '@iconsome/svg'
+import type { ArcParametersUpdate, NodeAlignMode, PathCommand, Point, SvgDocument, SvgElement, SvgNode } from '@iconsome/svg'
 import type { SiteThemePreference, ThemeStorageLike } from '@iconsome/ui'
 import type { FileHandleLike } from './browser-files.ts'
 import type { DrawTool, ElementReorderDirection } from './elements.ts'
 import type { ExportSizePreset, SvgExportOptions } from './export.ts'
 import type { HistoryState } from './history.ts'
 import type { PathControlKind } from './path-edit.ts'
+import type { PathSimplifyMode } from './path-panel.ts'
 import type { PropertyDefinition } from './properties.ts'
 import type { DrawAlignMode, DrawTransformOperation } from './transform.ts'
 import type { ElementPath } from './tree.ts'
 import type { ViewSize, ViewState } from './view.ts'
 import type { DrawWorkspaceState, ViewBox } from './workspace.ts'
-import { getAttribute, getRootElement, normalizePathData, parsePathData, serializePathData } from '@iconsome/svg'
+import {
+  alignPathNodes,
+  buildPathSnapTargets,
+  closestPathSegment,
+  closeSubpath,
+  convertArcToCubics,
+  convertSegmentToCubic,
+  convertSegmentToLine,
+  deletePathNodes,
+  deleteSubpath,
+  duplicateSubpath,
+  fitPathCurves,
+  getAttribute,
+  getRootElement,
+  isNodeSmooth,
+  joinPathNodes,
+  measurePathDeviation,
+  moveControlHandle,
+  movePathNodes,
+  normalizePathData,
+  openSubpath,
+  parsePathData,
+  parsePathStructure,
+  reverseSubpath,
+  serializePathData,
+  setNodeCorner,
+  setNodeSmooth,
+  simplifyPathCommands,
+  snapPointToTargets,
+  splitSubpathAtNode,
+  tidyPathCommands,
+  updateArcParameters,
+} from '@iconsome/svg'
+
 import {
   applySiteThemeToDocument,
   loadSiteThemePreference,
@@ -44,13 +78,9 @@ import {
   undoHistory,
 } from './history.ts'
 import {
-  deletePathNode,
   findInsertableSegment,
   getPathAnchorNodes,
   getPathControlHandles,
-  movePathAnchor,
-  movePathControl,
-  simplifyPathCommands,
   splitPathSegmentAt,
 } from './path-edit.ts'
 import { setPathEditorError as applyPathEditorError, renderPathEditorPanel } from './path-panel.ts'
@@ -118,10 +148,18 @@ interface NodeDragState {
   commandIndex: number
   controlKind: PathControlKind | null
   startCommands: PathCommand[]
+  selectedIndices: number[]
   offsetX: number
   offsetY: number
   previewCommands: PathCommand[]
+  snapGuides: { x: number | null, y: number | null }
   moved: boolean
+}
+
+interface MarqueeState {
+  pointerId: number
+  start: Point
+  current: Point
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -267,6 +305,10 @@ export class DrawApp {
   private selectionLayerEl: SVGGElement | null = null
   private nodeOverlayEl: SVGGElement | null = null
   private activeNodeIndex: number | null = null
+  private selectedNodeIndices: number[] = []
+  private marqueeState: MarqueeState | null = null
+  private lastPointerDown: { time: number, x: number, y: number, elementId?: string, nodeIndex: number | null } | null = null
+  private simplifyMode: PathSimplifyMode = 'polyline'
   private pathTolerance = 0.5
   private activeTool: DrawTool = 'select'
   private nodeDrag: NodeDragState | null = null
@@ -450,7 +492,7 @@ export class DrawApp {
     this.rootElement = getRootElement(next.document)
     this.currentViewBox = resolveDocumentViewBox(next.document)
     this.selection = []
-    this.activeNodeIndex = null
+    this.clearNodeSelection()
     this.nodeDrag = null
     this.history = createHistory(next.document)
     this.savedDocument = next.document
@@ -548,7 +590,7 @@ export class DrawApp {
     this.rootElement = getRootElement(document)
     this.currentViewBox = resolveDocumentViewBox(document)
     this.nodeDrag = null
-    this.activeNodeIndex = null
+    this.clearNodeSelection()
     this.renderChrome()
     this.renderCanvas()
     this.selection = pruneSelection(this.selection, new Set(this.elementByNodeId.keys()))
@@ -631,16 +673,25 @@ export class DrawApp {
         const additive = event.shiftKey || event.ctrlKey || event.metaKey
         if (additive) {
           this.selection = toggleElementSelection(this.selection, elementId, true)
+          this.clearNodeSelection()
           this.updateSelectionUi()
           return
         }
         if (!this.selection.includes(elementId)) {
           this.selection = [elementId]
+          this.clearNodeSelection()
           this.updateSelectionUi()
         }
+        if (this.tryInsertNodeFromDoubleClick(event, elementId))
+          return
         this.startElementDrag(event, elementId)
         return
       }
+    }
+    if (event.button === 0 && !this.spacePressed && event.shiftKey && this.activePathContext() && !target?.closest('[data-node-id]')) {
+      this.elementPointerHandled = true
+      this.startNodeMarquee(event)
+      return
     }
     const onElement = target?.closest('[data-node-id]') != null
     const shouldPan = event.button === 1 || this.spacePressed || !onElement
@@ -670,6 +721,10 @@ export class DrawApp {
       this.updateNodeDrag(event)
       return
     }
+    if (this.marqueeState && this.marqueeState.pointerId === event.pointerId) {
+      this.updateNodeMarquee(event)
+      return
+    }
     const pan = this.panState
     if (!pan || pan.pointerId !== event.pointerId)
       return
@@ -697,6 +752,10 @@ export class DrawApp {
       this.finishNodeDrag(event)
       return
     }
+    if (this.marqueeState && this.marqueeState.pointerId === event.pointerId) {
+      this.finishNodeMarquee(event)
+      return
+    }
     const pan = this.panState
     if (!pan || pan.pointerId !== event.pointerId)
       return
@@ -720,13 +779,128 @@ export class DrawApp {
     }
     if (this.activeTool !== 'select')
       return
-    this.activeNodeIndex = null
+    if (this.activePathContext() && this.selectedNodeIndices.length > 0) {
+      this.clearNodeSelection()
+      this.renderNodeOverlay()
+      this.renderPathEditor()
+      return
+    }
+    this.clearNodeSelection()
     this.lastCoalesce = null
     if (this.selection.length > 0) {
       this.selection = []
       this.updateSelectionUi()
     }
     void event
+  }
+
+  private tryInsertNodeFromDoubleClick(event: PointerEvent, elementId: string): boolean {
+    const context = this.activePathContext()
+    const now = Date.now()
+    if (!context || this.selection.length !== 1 || this.selection[0] !== elementId) {
+      this.lastPointerDown = {
+        time: now,
+        x: event.clientX,
+        y: event.clientY,
+        elementId,
+        nodeIndex: null,
+      }
+      return false
+    }
+    const last = this.lastPointerDown
+    if (last
+      && last.elementId === elementId
+      && last.nodeIndex === null
+      && now - last.time < 400
+      && Math.hypot(event.clientX - last.x, event.clientY - last.y) < 6) {
+      const world = this.clientToWorld(event.clientX, event.clientY)
+      const closest = closestPathSegment(context.commands, world)
+      const threshold = Math.min(2, Math.max(0.75, 10 / Math.max(this.view.zoom, 0.01)))
+      this.lastPointerDown = null
+      if (closest && closest.distance <= threshold) {
+        const next = splitPathSegmentAt(context.commands, closest.commandIndex, closest.t)
+        if (next) {
+          this.setNodeSelection([closest.commandIndex])
+          this.commitPathCommands(context.selected.path, next)
+          return true
+        }
+      }
+      return false
+    }
+    this.lastPointerDown = {
+      time: now,
+      x: event.clientX,
+      y: event.clientY,
+      elementId,
+      nodeIndex: null,
+    }
+    return false
+  }
+
+  private startNodeMarquee(event: PointerEvent): void {
+    const world = this.clientToWorld(event.clientX, event.clientY)
+    this.marqueeState = {
+      pointerId: event.pointerId,
+      start: world,
+      current: world,
+    }
+    event.preventDefault()
+    this.stageEl.setPointerCapture(event.pointerId)
+    this.renderNodeOverlay()
+  }
+
+  private updateNodeMarquee(event: PointerEvent): void {
+    const marquee = this.marqueeState
+    if (!marquee)
+      return
+    marquee.current = this.clientToWorld(event.clientX, event.clientY)
+    this.renderNodeOverlay()
+  }
+
+  private finishNodeMarquee(event: PointerEvent): void {
+    const marquee = this.marqueeState
+    this.marqueeState = null
+    if (this.stageEl.hasPointerCapture(event.pointerId))
+      this.stageEl.releasePointerCapture(event.pointerId)
+    this.suppressClickOnce()
+    if (!marquee)
+      return
+    const context = this.activePathContext()
+    if (!context) {
+      this.renderNodeOverlay()
+      return
+    }
+    const minX = Math.min(marquee.start.x, marquee.current.x)
+    const maxX = Math.max(marquee.start.x, marquee.current.x)
+    const minY = Math.min(marquee.start.y, marquee.current.y)
+    const maxY = Math.max(marquee.start.y, marquee.current.y)
+    const inside = getPathAnchorNodes(context.commands)
+      .filter(node => node.x >= minX && node.x <= maxX && node.y >= minY && node.y <= maxY)
+      .map(node => node.commandIndex)
+    this.setNodeSelection(inside)
+    this.renderNodeOverlay()
+    this.renderPathEditor()
+  }
+
+  private cyclePathNode(backwards: boolean): boolean {
+    const context = this.activePathContext()
+    if (!context)
+      return false
+    const anchors = getPathAnchorNodes(context.commands)
+    if (anchors.length === 0)
+      return false
+    const currentPosition = anchors.findIndex(node => node.commandIndex === this.activeNodeIndex)
+    const nextPosition = currentPosition < 0
+      ? (backwards
+          ? anchors.length - 1
+          : 0)
+      : (currentPosition + (backwards
+          ? -1
+          : 1) + anchors.length) % anchors.length
+    this.setNodeSelection([anchors[nextPosition]!.commandIndex])
+    this.renderNodeOverlay()
+    this.renderPathEditor()
+    return true
   }
 
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
@@ -744,6 +918,12 @@ export class DrawApp {
         this.stageEl.classList.add('is-space-pan')
       }
       return
+    }
+    if (event.key === 'Tab' && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      if (this.cyclePathNode(event.shiftKey)) {
+        event.preventDefault()
+        return
+      }
     }
     if (!typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
       const toolKey = event.key.toLowerCase()
@@ -763,7 +943,7 @@ export class DrawApp {
       }
     }
     if ((event.key === 'Delete' || event.key === 'Backspace') && !typing) {
-      if (this.activePathContext() && this.activeNodeIndex !== null) {
+      if (this.activePathContext() && this.selectedNodeIndices.length > 0) {
         event.preventDefault()
         this.handleDeletePathNode()
         return
@@ -781,8 +961,8 @@ export class DrawApp {
         this.setActiveTool('select')
         return
       }
-      if (this.activeNodeIndex !== null) {
-        this.activeNodeIndex = null
+      if (this.selectedNodeIndices.length > 0) {
+        this.clearNodeSelection()
         this.renderNodeOverlay()
         this.renderPathEditor()
         return
@@ -808,7 +988,7 @@ export class DrawApp {
         const step = event.shiftKey
           ? 10
           : 1
-        if (this.activePathContext() && this.activeNodeIndex !== null) {
+        if (this.activePathContext() && this.selectedNodeIndices.length > 0) {
           event.preventDefault()
           this.nudgeActivePathNode(dx * step, dy * step)
           return
@@ -824,6 +1004,13 @@ export class DrawApp {
       return
 
     const key = event.key.toLowerCase()
+    if (key === 'a' && !typing) {
+      if (this.activePathContext()) {
+        event.preventDefault()
+        this.handleSelectAllNodes()
+      }
+      return
+    }
     if (key === 'z' && !typing) {
       event.preventDefault()
       if (event.shiftKey)
@@ -926,7 +1113,7 @@ export class DrawApp {
     if (!SHAPE_TOOLS.includes(tool))
       return
     this.activeTool = tool
-    this.activeNodeIndex = null
+    this.clearNodeSelection()
     this.updateToolUi()
   }
 
@@ -990,7 +1177,7 @@ export class DrawApp {
       end: start,
       preview,
     }
-    this.activeNodeIndex = null
+    this.clearNodeSelection()
     event.preventDefault()
     this.stageEl.setPointerCapture(event.pointerId)
   }
@@ -1041,7 +1228,7 @@ export class DrawApp {
     this.selection = [
       elementPathId([index]),
     ]
-    this.activeNodeIndex = null
+    this.clearNodeSelection()
     this.setActiveTool('select')
     this.applyDocumentEdit(next, { rebuildPanel: true })
   }
@@ -1060,7 +1247,7 @@ export class DrawApp {
       previewDocument: null,
       moved: false,
     }
-    this.activeNodeIndex = null
+    this.clearNodeSelection()
     event.preventDefault()
     this.stageEl.setPointerCapture(event.pointerId)
     this.stageEl.classList.add('is-moving')
@@ -1259,6 +1446,21 @@ export class DrawApp {
     })
     parent.append(element)
     node.children.forEach((child, index) => this.appendNode(element, child, [...path, index]))
+  }
+
+  private clearNodeSelection(): void {
+    this.selectedNodeIndices = []
+    this.activeNodeIndex = null
+  }
+
+  private setNodeSelection(indices: readonly number[], active?: number | null): void {
+    const unique = [
+      ...new Set(indices),
+    ]
+    this.selectedNodeIndices = unique
+    this.activeNodeIndex = active === undefined
+      ? unique[unique.length - 1] ?? null
+      : active
   }
 
   private updateSelectionUi(): void {
@@ -1530,7 +1732,7 @@ export class DrawApp {
     if (!result)
       return
     this.selection = result.paths.map(path => elementPathId(path))
-    this.activeNodeIndex = null
+    this.clearNodeSelection()
     this.applyDocumentEdit(result.document, { rebuildPanel: true })
   }
 
@@ -1542,7 +1744,7 @@ export class DrawApp {
     if (!next)
       return
     this.selection = []
-    this.activeNodeIndex = null
+    this.clearNodeSelection()
     this.applyDocumentEdit(next, { rebuildPanel: true })
   }
 
@@ -1556,7 +1758,7 @@ export class DrawApp {
       return
     }
     this.selection = result.paths.map(path => elementPathId(path))
-    this.activeNodeIndex = null
+    this.clearNodeSelection()
     this.applyDocumentEdit(result.document, { rebuildPanel: true })
   }
 
@@ -1575,15 +1777,12 @@ export class DrawApp {
 
   private nudgeActivePathNode(dx: number, dy: number): void {
     const context = this.activePathContext()
-    if (!context || this.activeNodeIndex === null)
+    if (!context || this.selectedNodeIndices.length === 0)
       return
-    const anchor = getPathAnchorNodes(context.commands).find(node => node.commandIndex === this.activeNodeIndex)
-    if (!anchor)
-      return
-    const next = movePathAnchor(context.commands, anchor.commandIndex, anchor.x + dx, anchor.y + dy)
+    const next = movePathNodes(context.commands, this.selectedNodeIndices, dx, dy)
     this.commitPathCommands(context.selected.path, next, {
       rebuildPanel: true,
-      coalesceKey: `node-nudge:${context.id}:${anchor.commandIndex}`,
+      coalesceKey: `node-nudge:${context.id}:${this.selectedNodeIndices.join('.')}`,
     })
   }
 
@@ -1773,6 +1972,9 @@ export class DrawApp {
     if (!overlay)
       return
     overlay.replaceChildren()
+    if (this.marqueeState) {
+      this.appendMarqueeOverlay(overlay, this.marqueeState)
+    }
     const context = this.activePathContext()
     if (!context)
       return
@@ -1805,7 +2007,7 @@ export class DrawApp {
     for (const node of anchors) {
       const point = this.worldToScreen(node.x, node.y)
       const circle = createSvgElement('circle')
-      const active = this.activeNodeIndex === node.commandIndex
+      const active = this.selectedNodeIndices.includes(node.commandIndex)
       circle.setAttribute('class', `node-handle node-anchor${active ? ' is-active' : ''}`)
       circle.setAttribute('cx', String(point.x))
       circle.setAttribute('cy', String(point.y))
@@ -1813,6 +2015,42 @@ export class DrawApp {
       circle.setAttribute('data-node-index', String(node.commandIndex))
       overlay.append(circle)
     }
+
+    const guides = this.nodeDrag?.snapGuides
+    if (guides) {
+      if (guides.x !== null) {
+        const screenX = this.worldToScreen(guides.x, 0).x
+        const line = createSvgElement('line')
+        line.setAttribute('class', 'snap-guide-line')
+        line.setAttribute('x1', String(screenX))
+        line.setAttribute('x2', String(screenX))
+        line.setAttribute('y1', '0')
+        line.setAttribute('y2', '100%')
+        overlay.append(line)
+      }
+      if (guides.y !== null) {
+        const screenY = this.worldToScreen(0, guides.y).y
+        const line = createSvgElement('line')
+        line.setAttribute('class', 'snap-guide-line')
+        line.setAttribute('x1', '0')
+        line.setAttribute('x2', '100%')
+        line.setAttribute('y1', String(screenY))
+        line.setAttribute('y2', String(screenY))
+        overlay.append(line)
+      }
+    }
+  }
+
+  private appendMarqueeOverlay(overlay: SVGGElement, marquee: MarqueeState): void {
+    const start = this.worldToScreen(marquee.start.x, marquee.start.y)
+    const end = this.worldToScreen(marquee.current.x, marquee.current.y)
+    const rect = createSvgElement('rect')
+    rect.setAttribute('class', 'node-marquee')
+    rect.setAttribute('x', String(Math.min(start.x, end.x)))
+    rect.setAttribute('y', String(Math.min(start.y, end.y)))
+    rect.setAttribute('width', String(Math.abs(end.x - start.x)))
+    rect.setAttribute('height', String(Math.abs(end.y - start.y)))
+    overlay.append(rect)
   }
 
   private startNodeDrag(event: PointerEvent, handleEl: SVGElement): void {
@@ -1827,6 +2065,42 @@ export class DrawApp {
       ? rawControlKind
       : null
     const kind: 'anchor' | 'control' = controlKind ? 'control' : 'anchor'
+    if (kind === 'anchor') {
+      const now = Date.now()
+      const last = this.lastPointerDown
+      if (last
+        && last.nodeIndex === commandIndex
+        && now - last.time < 400
+        && Math.hypot(event.clientX - last.x, event.clientY - last.y) < 6) {
+        this.lastPointerDown = null
+        this.toggleNodeSmooth(commandIndex)
+        return
+      }
+      this.lastPointerDown = {
+        time: now,
+        x: event.clientX,
+        y: event.clientY,
+        nodeIndex: commandIndex,
+      }
+      const additive = event.shiftKey || event.ctrlKey || event.metaKey
+      if (additive) {
+        const exists = this.selectedNodeIndices.includes(commandIndex)
+        const next = exists
+          ? this.selectedNodeIndices.filter(index => index !== commandIndex)
+          : [...this.selectedNodeIndices, commandIndex]
+        this.setNodeSelection(next)
+        this.renderNodeOverlay()
+        this.renderPathEditor()
+        return
+      }
+      if (!this.selectedNodeIndices.includes(commandIndex))
+        this.setNodeSelection([commandIndex])
+      else
+        this.activeNodeIndex = commandIndex
+    }
+    else {
+      this.activeNodeIndex = commandIndex
+    }
     const target = kind === 'anchor'
       ? getPathAnchorNodes(context.commands).find(item => item.commandIndex === commandIndex)
       : getPathControlHandles(context.commands).find(item => item.commandIndex === commandIndex && item.kind === controlKind)
@@ -1835,7 +2109,6 @@ export class DrawApp {
 
     event.preventDefault()
     const world = this.clientToWorld(event.clientX, event.clientY)
-    this.activeNodeIndex = commandIndex
     this.nodeDrag = {
       pointerId: event.pointerId,
       id: context.id,
@@ -1844,9 +2117,13 @@ export class DrawApp {
       commandIndex,
       controlKind,
       startCommands: context.commands.map(command => ({ ...command })),
+      selectedIndices: kind === 'anchor'
+        ? [...this.selectedNodeIndices]
+        : [],
       offsetX: target.x - world.x,
       offsetY: target.y - world.y,
       previewCommands: context.commands.map(command => ({ ...command })),
+      snapGuides: { x: null, y: null },
       moved: false,
     }
     this.stageEl.setPointerCapture(event.pointerId)
@@ -1859,12 +2136,55 @@ export class DrawApp {
     if (!drag)
       return
     const world = this.clientToWorld(event.clientX, event.clientY)
-    const targetX = world.x + drag.offsetX
-    const targetY = world.y + drag.offsetY
+    const rawX = world.x + drag.offsetX
+    const rawY = world.y + drag.offsetY
     drag.moved = true
-    drag.previewCommands = drag.kind === 'anchor'
-      ? movePathAnchor(drag.startCommands, drag.commandIndex, targetX, targetY)
-      : movePathControl(drag.startCommands, drag.commandIndex, drag.controlKind ?? 'cubic-second', targetX, targetY)
+    if (drag.kind === 'anchor') {
+      let x = rawX
+      let y = rawY
+      let snappedX: ReturnType<typeof snapPointToTargets>['snappedX'] = null
+      let snappedY: ReturnType<typeof snapPointToTargets>['snappedY'] = null
+      if (!event.altKey) {
+        const targets = buildPathSnapTargets(drag.startCommands, { excludeCommandIndices: drag.selectedIndices })
+        const threshold = Math.min(1, 6 / Math.max(this.view.zoom, 0.01))
+        const snapped = snapPointToTargets({ x: rawX, y: rawY }, targets, threshold)
+        x = snapped.x
+        y = snapped.y
+        snappedX = snapped.snappedX
+        snappedY = snapped.snappedY
+        if (this.view.showGrid) {
+          if (!snappedX)
+            x = Math.round(rawX)
+          if (!snappedY)
+            y = Math.round(rawY)
+        }
+      }
+      drag.snapGuides = {
+        x: snappedX && snappedX.kind !== 'grid'
+          ? x
+          : null,
+        y: snappedY && snappedY.kind !== 'grid'
+          ? y
+          : null,
+      }
+      const anchor = getPathAnchorNodes(drag.startCommands).find(item => item.commandIndex === drag.commandIndex)
+      const origin = anchor ?? { x: rawX, y: rawY }
+      const indices = drag.selectedIndices.length > 0
+        ? drag.selectedIndices
+        : [drag.commandIndex]
+      drag.previewCommands = movePathNodes(drag.startCommands, indices, x - origin.x, y - origin.y)
+    }
+    else {
+      const side = drag.controlKind === 'cubic-first'
+        ? 'first'
+        : drag.controlKind === 'quadratic'
+          ? 'quadratic'
+          : 'second'
+      drag.previewCommands = moveControlHandle(drag.startCommands, drag.commandIndex, side, rawX, rawY, {
+        mirror: !event.altKey,
+      })
+      drag.snapGuides = { x: null, y: null }
+    }
     const domElement = this.viewportSvg.querySelector(`[data-node-id="${drag.id}"]`)
     if (domElement)
       domElement.setAttribute('d', serializePathData(drag.previewCommands))
@@ -1909,12 +2229,33 @@ export class DrawApp {
     this.pathSectionEl.hidden = false
     renderPathEditorPanel(this.pathEditorEl, {
       commands: this.nodeDrag?.previewCommands ?? context.commands,
+      selectedNodeIndices: this.selectedNodeIndices,
       activeNodeIndex: this.activeNodeIndex,
       tolerance: this.pathTolerance,
+      simplifyMode: this.simplifyMode,
       onInsertNode: () => this.handleInsertPathNode(),
       onDeleteNode: () => this.handleDeletePathNode(),
+      onSelectAllNodes: () => this.handleSelectAllNodes(),
+      onAlignNodes: mode => this.handleAlignNodes(mode),
+      onSmoothNode: () => this.handleSetNodeSmooth(),
+      onCornerNode: () => this.handleSetNodeCorner(),
+      onSegmentToCurve: () => this.handleSegmentToCurve(),
+      onSegmentToLine: () => this.handleSegmentToLine(),
+      onArcToCurves: () => this.handleArcToCurves(),
+      onArcChange: update => this.handleArcChange(update),
+      onCloseSubpath: () => this.handleSubpathAction('close'),
+      onOpenSubpath: () => this.handleSubpathAction('open'),
+      onReverseSubpath: () => this.handleSubpathAction('reverse'),
+      onSplitNode: () => this.handleSplitPathAtNode(),
+      onJoinNodes: () => this.handleJoinPathNodes(),
+      onDuplicateSubpath: () => this.handleSubpathAction('duplicate'),
+      onDeleteSubpath: () => this.handleSubpathAction('delete'),
       onSimplify: () => this.handleSimplifyPath(),
+      onTidy: () => this.handleTidyPath(),
       onToleranceInput: (input, isBlur) => this.handleToleranceInput(input, isBlur),
+      onSimplifyModeChange: (mode) => {
+        this.simplifyMode = mode
+      },
     })
   }
 
@@ -1950,7 +2291,7 @@ export class DrawApp {
       this.setPathEditorError('无法在该线段插入节点')
       return
     }
-    this.activeNodeIndex = segmentIndex
+    this.setNodeSelection([segmentIndex])
     this.commitPathCommands(context.selected.path, next)
   }
 
@@ -1958,17 +2299,237 @@ export class DrawApp {
     const context = this.activePathContext()
     if (!context)
       return
-    if (this.activeNodeIndex === null) {
+    if (this.selectedNodeIndices.length === 0) {
+      this.setPathEditorError('请先选择节点')
+      return
+    }
+    const next = deletePathNodes(context.commands, this.selectedNodeIndices)
+    if (!next) {
+      this.setPathEditorError('无法删除所选节点（起点不可删除，且至少保留两个节点）')
+      return
+    }
+    this.clearNodeSelection()
+    this.commitPathCommands(context.selected.path, next)
+  }
+
+  private handleSelectAllNodes(): void {
+    const context = this.activePathContext()
+    if (!context)
+      return
+    const indices = getPathAnchorNodes(context.commands).map(node => node.commandIndex)
+    this.setNodeSelection(indices)
+    this.renderNodeOverlay()
+    this.renderPathEditor()
+  }
+
+  private handleAlignNodes(mode: NodeAlignMode): void {
+    const context = this.activePathContext()
+    if (!context)
+      return
+    if (this.selectedNodeIndices.length < 2) {
+      this.setPathEditorError('请至少选择两个节点进行对齐')
+      return
+    }
+    const next = alignPathNodes(context.commands, this.selectedNodeIndices, mode)
+    if (!next) {
+      this.setPathEditorError('没有可对齐的节点')
+      return
+    }
+    this.commitPathCommands(context.selected.path, next)
+  }
+
+  private handleSetNodeSmooth(): void {
+    const context = this.activePathContext()
+    if (!context || this.activeNodeIndex === null) {
       this.setPathEditorError('请先选择一个节点')
       return
     }
-    const next = deletePathNode(context.commands, this.activeNodeIndex)
+    const next = setNodeSmooth(context.commands, this.activeNodeIndex)
     if (!next) {
-      this.setPathEditorError('无法删除该节点（起点不可删除，且至少保留两个节点）')
+      this.setPathEditorError('无法平滑该节点（需要两侧非圆弧线段，内部节点）')
       return
     }
-    this.activeNodeIndex = null
     this.commitPathCommands(context.selected.path, next)
+  }
+
+  private handleSetNodeCorner(): void {
+    const context = this.activePathContext()
+    if (!context || this.activeNodeIndex === null) {
+      this.setPathEditorError('请先选择一个节点')
+      return
+    }
+    const next = setNodeCorner(context.commands, this.activeNodeIndex)
+    if (!next) {
+      this.setPathEditorError('无法转换该节点为角点')
+      return
+    }
+    this.commitPathCommands(context.selected.path, next)
+  }
+
+  private toggleNodeSmooth(commandIndex: number): void {
+    const context = this.activePathContext()
+    if (!context)
+      return
+    const smooth = isNodeSmooth(context.commands, commandIndex)
+    const next = smooth
+      ? setNodeCorner(context.commands, commandIndex)
+      : setNodeSmooth(context.commands, commandIndex)
+    if (!next) {
+      this.renderPathEditor()
+      this.setPathEditorError(smooth
+        ? '无法将该节点转为角点'
+        : '无法平滑该节点（需要两侧非圆弧线段，内部节点）')
+      return
+    }
+    this.setNodeSelection([commandIndex])
+    this.commitPathCommands(context.selected.path, next)
+  }
+
+  private handleSegmentToCurve(): void {
+    const context = this.activePathContext()
+    if (!context || this.activeNodeIndex === null) {
+      this.setPathEditorError('请先选择一个节点以定位线段')
+      return
+    }
+    const next = convertSegmentToCubic(context.commands, this.activeNodeIndex)
+    if (!next) {
+      this.setPathEditorError('当前节点不能转换为曲线')
+      return
+    }
+    const added = next.length - context.commands.length + 1
+    this.setNodeSelection([this.activeNodeIndex + Math.max(0, added - 1)])
+    this.commitPathCommands(context.selected.path, next)
+  }
+
+  private handleSegmentToLine(): void {
+    const context = this.activePathContext()
+    if (!context || this.activeNodeIndex === null) {
+      this.setPathEditorError('请先选择一个节点以定位线段')
+      return
+    }
+    const next = convertSegmentToLine(context.commands, this.activeNodeIndex)
+    if (!next) {
+      this.setPathEditorError('当前节点不能转换为直线')
+      return
+    }
+    this.commitPathCommands(context.selected.path, next)
+  }
+
+  private handleArcToCurves(): void {
+    const context = this.activePathContext()
+    if (!context || this.activeNodeIndex === null) {
+      this.setPathEditorError('请先选择圆弧端点节点')
+      return
+    }
+    const next = convertArcToCubics(context.commands, this.activeNodeIndex)
+    if (!next) {
+      this.setPathEditorError('当前节点不是圆弧命令')
+      return
+    }
+    const added = next.length - context.commands.length + 1
+    this.setNodeSelection([this.activeNodeIndex + Math.max(0, added - 1)])
+    this.commitPathCommands(context.selected.path, next)
+  }
+
+  private handleArcChange(update: ArcParametersUpdate): void {
+    const context = this.activePathContext()
+    if (!context || this.activeNodeIndex === null)
+      return
+    const next = updateArcParameters(context.commands, this.activeNodeIndex, update)
+    if (!next) {
+      this.renderPathEditor()
+      this.setPathEditorError('圆弧参数无效（rx/ry/rotation 需为有效数字，且 rx/ry 不小于 0）')
+      return
+    }
+    this.commitPathCommands(context.selected.path, next)
+  }
+
+  private activeSubpathIndex(context: PathContext): number | null {
+    if (this.activeNodeIndex === null)
+      return null
+    const structure = parsePathStructure(context.commands)
+    return structure.nodes.find(node => node.commandIndex === this.activeNodeIndex)?.subpathIndex ?? null
+  }
+
+  private handleSubpathAction(action: 'close' | 'open' | 'reverse' | 'duplicate' | 'delete'): void {
+    const context = this.activePathContext()
+    if (!context)
+      return
+    const subpathIndex = this.activeSubpathIndex(context)
+    if (subpathIndex === null) {
+      this.setPathEditorError('请先选择节点以定位子路径')
+      return
+    }
+    let next: PathCommand[] | null = null
+    if (action === 'close')
+      next = closeSubpath(context.commands, subpathIndex)
+    else if (action === 'open')
+      next = openSubpath(context.commands, subpathIndex)
+    else if (action === 'reverse')
+      next = reverseSubpath(context.commands, subpathIndex)
+    else if (action === 'duplicate')
+      next = duplicateSubpath(context.commands, subpathIndex, { x: 0, y: 0 })
+    else
+      next = deleteSubpath(context.commands, subpathIndex)
+    if (!next) {
+      this.setPathEditorError(action === 'delete'
+        ? '无法删除子路径（至少保留一个子路径）'
+        : '子路径操作无法执行')
+      return
+    }
+    if (action !== 'close' && action !== 'open')
+      this.clearNodeSelection()
+    this.commitPathCommands(context.selected.path, next)
+  }
+
+  private handleSplitPathAtNode(): void {
+    const context = this.activePathContext()
+    if (!context || this.activeNodeIndex === null) {
+      this.setPathEditorError('请先选择要拆分的节点')
+      return
+    }
+    const next = splitSubpathAtNode(context.commands, this.activeNodeIndex)
+    if (!next) {
+      this.setPathEditorError('无法在该节点拆分（开放子路径需选择内部节点，闭合子路径任意节点可断开）')
+      return
+    }
+    this.clearNodeSelection()
+    this.commitPathCommands(context.selected.path, next)
+  }
+
+  private handleJoinPathNodes(): void {
+    const context = this.activePathContext()
+    if (!context)
+      return
+    if (this.selectedNodeIndices.length !== 2) {
+      this.setPathEditorError('请选择两个端点节点再连接')
+      return
+    }
+    const first = this.selectedNodeIndices[0]!
+    const second = this.selectedNodeIndices[1]!
+    const next = joinPathNodes(context.commands, [first, second])
+    if (!next) {
+      this.setPathEditorError('无法连接所选节点（需要两个开放子路径的端点，或同一开放子路径的首尾）')
+      return
+    }
+    this.clearNodeSelection()
+    this.commitPathCommands(context.selected.path, next)
+  }
+
+  private handleTidyPath(): void {
+    const context = this.activePathContext()
+    if (!context)
+      return
+    const before = getPathAnchorNodes(context.commands).length
+    const tidy = tidyPathCommands(context.commands, {
+      tolerance: 0.01,
+      collinear: true,
+      axisShorthand: true,
+    })
+    const after = getPathAnchorNodes(tidy).length
+    this.clearNodeSelection()
+    this.commitPathCommands(context.selected.path, tidy)
+    this.showBanner(`路径已整理：${before} → ${after} 个节点`, 'info')
   }
 
   private handleSimplifyPath(): void {
@@ -1976,12 +2537,24 @@ export class DrawApp {
     if (!context)
       return
     try {
-      const simplified = simplifyPathCommands(context.commands, this.pathTolerance)
       const before = getPathAnchorNodes(context.commands).length
-      const after = getPathAnchorNodes(simplified).length
-      this.activeNodeIndex = null
-      this.commitPathCommands(context.selected.path, simplified)
-      this.showBanner(`路径已简化：${before} → ${after} 个节点`, 'info')
+      let next: PathCommand[]
+      let label = '折线简化'
+      let suffix = ''
+      if (this.simplifyMode === 'curves') {
+        const fitted = fitPathCurves(context.commands, this.pathTolerance)
+        next = fitted.commands
+        label = '曲线拟合'
+        const deviation = measurePathDeviation(context.commands, next)
+        suffix = `，最大偏差 ≈ ${Math.round(deviation * 1000) / 1000}`
+      }
+      else {
+        next = simplifyPathCommands(context.commands, this.pathTolerance, { mode: 'polyline' })
+      }
+      const after = getPathAnchorNodes(next).length
+      this.clearNodeSelection()
+      this.commitPathCommands(context.selected.path, next)
+      this.showBanner(`路径已简化（${label}）：${before} → ${after} 个节点${suffix}`, 'info')
     }
     catch (error) {
       this.setPathEditorError(errorMessage(error))

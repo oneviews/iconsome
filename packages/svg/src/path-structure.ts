@@ -1,5 +1,5 @@
 import type { PathCommand } from './path.ts'
-import { parsePathData } from './path.ts'
+import { endpointToCenterParameters, parsePathData } from './path.ts'
 
 export type PathNodeKind = 'M' | 'L' | 'H' | 'V' | 'C' | 'S' | 'Q' | 'T' | 'A'
 export type PathSegmentKind = 'L' | 'H' | 'V' | 'C' | 'S' | 'Q' | 'T' | 'A' | 'Z'
@@ -308,4 +308,74 @@ function reflectPoint(point: PathPoint, around: PathPoint): PathPoint {
 function resetControls(state: TrackingState): void {
   state.lastCubic = null
   state.lastQuadratic = null
+}
+
+/** Evaluates a point along one structured segment at parameter `t` in [0, 1]. */
+export function samplePathSegmentPoint(
+  segment: PathSegment,
+  command: PathCommand | undefined,
+  t: number,
+): PathPoint {
+  const clamped = Math.max(0, Math.min(1, t))
+  switch (segment.kind) {
+    case 'L':
+    case 'H':
+    case 'V':
+    case 'Z':
+      return lerpPoint(segment.from, segment.to, clamped)
+    case 'C':
+    case 'S': {
+      const first = segment.controls[0] ?? segment.from
+      const second = segment.controls[1] ?? segment.to
+      return cubicPoint(segment.from, first, second, segment.to, clamped)
+    }
+    case 'Q':
+    case 'T': {
+      const control = segment.controls[0] ?? segment.from
+      return quadraticPoint(segment.from, control, segment.to, clamped)
+    }
+    case 'A': {
+      if (!command || command.type !== 'A')
+        return lerpPoint(segment.from, segment.to, clamped)
+      const params = endpointToCenterParameters(segment.from.x, segment.from.y, command)
+      if (!params)
+        return lerpPoint(segment.from, segment.to, clamped)
+      const angle = params.theta1 + params.deltaTheta * clamped
+      const cosPhi = Math.cos(params.phi)
+      const sinPhi = Math.sin(params.phi)
+      const cosAngle = Math.cos(angle)
+      const sinAngle = Math.sin(angle)
+      return {
+        x: params.cx + params.rx * cosPhi * cosAngle - params.ry * sinPhi * sinAngle,
+        y: params.cy + params.rx * sinPhi * cosAngle + params.ry * cosPhi * sinAngle,
+      }
+    }
+  }
+}
+
+function cubicPoint(p0: PathPoint, p1: PathPoint, p2: PathPoint, p3: PathPoint, t: number): PathPoint {
+  const u = 1 - t
+  const a = u * u * u
+  const b = 3 * u * u * t
+  const c = 3 * u * t * t
+  const d = t * t * t
+  return {
+    x: a * p0.x + b * p1.x + c * p2.x + d * p3.x,
+    y: a * p0.y + b * p1.y + c * p2.y + d * p3.y,
+  }
+}
+
+function quadraticPoint(p0: PathPoint, p1: PathPoint, p2: PathPoint, t: number): PathPoint {
+  const u = 1 - t
+  return {
+    x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
+    y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
+  }
+}
+
+function lerpPoint(a: PathPoint, b: PathPoint, t: number): PathPoint {
+  return {
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+  }
 }
