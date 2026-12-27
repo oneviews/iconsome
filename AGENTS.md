@@ -160,7 +160,7 @@ site     ──▶ iconify, lexicon, expression, ui
 - **当前 Todo 波次（按序）**：draw 编辑体验升级（Epic [#215](https://github.com/oneviews/iconsome/issues/215)，计划见 [docs/DRAW_EDITOR_UX_PLAN.md](docs/DRAW_EDITOR_UX_PLAN.md)，评估见 [docs/NUXT_UI_EVALUATION.md](docs/NUXT_UI_EVALUATION.md)）
   - 落盘计划与 Nuxt UI 评估（[#216](https://github.com/oneviews/iconsome/issues/216)）· ✅ 已完成
   - M33 draw 双模式编辑（整体 / 节点）（[#217](https://github.com/oneviews/iconsome/issues/217)）· ✅ 已完成
-  - M34 draw 编辑器四区布局重构（[#218](https://github.com/oneviews/iconsome/issues/218)）
+  - M34 draw 编辑器四区布局重构（[#218](https://github.com/oneviews/iconsome/issues/218)）· ✅ 已完成
   - M35 draw 移动步长与吸附偏好（[#219](https://github.com/oneviews/iconsome/issues/219)）
   - M36 draw Google Material keylines 辅助线（[#220](https://github.com/oneviews/iconsome/issues/220)）
   - 已采用默认决策（M33 起）：空白拖拽改为框选（`Space`/中键平移）；`V` 整体 / `A` 节点 / `Enter` 与双击进入节点模式 / `Esc` 逐级退出（节点选择 → 节点模式 → 整体选择）；节点模式强制单路径，锁定/隐藏/撤销/文档切换自动回整体模式。

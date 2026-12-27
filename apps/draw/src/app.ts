@@ -2,6 +2,7 @@ import type { ArcParametersUpdate, BBox, GuideBox, NodeAlignMode, PathCommand, P
 import type { SiteThemePreference, ThemeStorageLike } from '@iconsome/ui'
 import type { FileHandleLike } from './browser-files.ts'
 import type { EditMode, NodeModeTarget } from './edit-mode.ts'
+import type { DockTab, EditorPrefsStorageLike, InspectorTab } from './editor-prefs.ts'
 import type { ElementMetaMap } from './element-meta.ts'
 import type { DrawStylePreset, DrawTool, ElementReorderDirection, ShapeDragTool } from './elements.ts'
 import type { ExportAnalysisOptions, SvgExportAnalysis, SvgExportGzipMetrics } from './export-analysis.ts'
@@ -82,6 +83,7 @@ import {
   resolveModeShortcut,
   resolveNodeModeEntry,
 } from './edit-mode.ts'
+import { loadEditorPreferences, saveEditorPreferences } from './editor-prefs.ts'
 import {
   captureMetaByElement,
   cloneSvgElement,
@@ -133,6 +135,7 @@ import {
   transformSelectionMatrix,
 } from './transform.ts'
 import { elementPathId, findElementByPath, getElementBBoxInRoot, pruneSelection, toggleElementSelection, updateElementsAttributes } from './tree.ts'
+import { DRAW_SHELL_HTML } from './ui/shell.ts'
 import {
   createViewState,
   DEFAULT_GRID_SIZE,
@@ -248,180 +251,6 @@ interface MarqueeState {
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const PATH_PRECISION = 4
 const PREVIEW_SIZES = [16, 24, 32, 48, 64] as const
-const DOCUMENT_SIZE_PRESETS = [16, 24, 32, 48, 64] as const
-
-const SHELL_HTML = `
-<div class="draw-app">
-  <header class="toolbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">◈</span>
-      <span class="brand-name">iconsome <strong>draw</strong></span>
-    </div>
-    <span class="app-switcher-slot" data-role="app-switcher"></span>
-    <div class="toolbar-actions" role="toolbar" aria-label="工具栏">
-      <button type="button" class="tool-button" data-action="new" title="新建空白图标">新建</button>
-      <button type="button" class="tool-button" data-action="open" title="打开本地 SVG（Ctrl/Cmd+O）">打开</button>
-      <button type="button" class="tool-button primary" data-action="save" title="保存到本地（Ctrl/Cmd+S）">保存</button>
-      <button type="button" class="tool-button" data-action="save-as" title="另存为（Ctrl/Cmd+Shift+S）">另存为</button>
-      <span class="toolbar-divider" aria-hidden="true"></span>
-      <button type="button" class="tool-button" data-action="undo" title="撤销（Ctrl/Cmd+Z）" disabled>撤销</button>
-      <button type="button" class="tool-button" data-action="redo" title="重做（Ctrl/Cmd+Shift+Z）" disabled>重做</button>
-      <span class="toolbar-divider" aria-hidden="true"></span>
-      <div class="tool-group" role="group" aria-label="编辑模式">
-        <button type="button" class="tool-button tool-select" data-mode="object" title="整体操作模式（V）：选择元素、移动、变换与对齐" aria-pressed="true">整体</button>
-        <button type="button" class="tool-button" data-mode="node" title="节点模式（A）：编辑锚点、控制柄、线段与子路径" aria-pressed="false">节点</button>
-      </div>
-      <span class="toolbar-divider" aria-hidden="true"></span>
-      <div class="tool-group" role="group" aria-label="绘制工具">
-        <button type="button" class="tool-button" data-tool="rect" title="矩形（R）" aria-pressed="false">矩形</button>
-        <button type="button" class="tool-button" data-tool="ellipse" title="圆形/椭圆（E）" aria-pressed="false">椭圆</button>
-        <button type="button" class="tool-button" data-tool="line" title="线段（L）" aria-pressed="false">线段</button>
-        <button type="button" class="tool-button" data-tool="pen" title="钢笔（P）：点击加点、拖拽拉曲线手柄、点击起点闭合" aria-pressed="false">钢笔</button>
-        <button type="button" class="tool-button" data-tool="polyline" title="折线/多边形（Y）：点击加点、点击起点闭合" aria-pressed="false">折线</button>
-        <button type="button" class="tool-button" data-tool="freehand" title="手绘（B）：自由笔划并拟合平滑曲线" aria-pressed="false">手绘</button>
-      </div>
-      <label class="draw-style-field">
-        <span>样式</span>
-        <select class="prop-input" data-role="draw-style" aria-label="绘制样式">
-          <option value="line">线框（描边）</option>
-          <option value="solid">实心（填充）</option>
-        </select>
-      </label>
-      <span class="toolbar-divider" aria-hidden="true"></span>
-      <button type="button" class="tool-button" data-action="export" title="导出为 SVG 文件">导出 SVG</button>
-      <button type="button" class="tool-button" data-action="copy" title="复制 SVG 源码">复制源码</button>
-    </div>
-    <div class="doc-indicator">
-      <span class="doc-name" data-role="doc-name"></span>
-      <span class="doc-state" data-role="doc-state"></span>
-    </div>
-    <button type="button" class="tool-button compact theme-toggle" data-role="theme-toggle" aria-label="切换主题">主题：跟随系统</button>
-  </header>
-  <div class="banner" data-role="banner" role="status" hidden></div>
-  <main class="workspace">
-    <section class="canvas-panel" aria-label="画布">
-      <div class="panel-header">
-        <div class="panel-heading">
-          <h1 class="panel-title">画布</h1>
-          <span class="mode-badge" data-role="mode-badge">整体模式</span>
-          <span class="panel-hint" data-role="canvas-hint"></span>
-        </div>
-        <div class="view-controls" role="group" aria-label="画布视图">
-          <button type="button" class="icon-button" data-view-action="zoom-out" title="缩小（Ctrl/Cmd + -）" aria-label="缩小">−</button>
-          <span class="zoom-value" data-role="zoom-value" title="当前缩放">100%</span>
-          <button type="button" class="icon-button" data-view-action="zoom-in" title="放大（Ctrl/Cmd + +）" aria-label="放大">＋</button>
-          <button type="button" class="tool-button compact" data-view-action="fit" title="适应画布（Ctrl/Cmd + 0）">适应</button>
-          <button type="button" class="tool-button compact is-active" data-view-action="toggle-grid" title="显示/隐藏网格" aria-pressed="true">网格</button>
-          <button type="button" class="tool-button compact is-active" data-view-action="toggle-guides" title="显示/隐藏辅助线（安全区 / keyline / 中心线）" aria-pressed="true">辅助线</button>
-        </div>
-      </div>
-      <div class="canvas-stage" data-role="stage" tabindex="0" aria-label="图标画布">
-        <svg class="viewport-svg" data-role="viewport" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="图标画布"></svg>
-        <div class="canvas-help" data-role="canvas-help" aria-hidden="true">滚轮缩放 · Space+拖拽平移 · 点击选中元素 · 空白拖拽框选 · 双击元素进入节点模式</div>
-      </div>
-    </section>
-    <aside class="properties-panel" aria-label="属性面板">
-      <section class="panel-section preview-section">
-        <h2 class="panel-title">多尺寸预览</h2>
-        <div class="preview-strip" data-role="preview-strip" aria-label="多尺寸预览"></div>
-        <label class="export-check"><input type="checkbox" data-role="preview-dark" /> 深色背景预览</label>
-      </section>
-      <section class="panel-section">
-        <h2 class="panel-title">文档</h2>
-        <dl class="prop-list" data-role="doc-props"></dl>
-      </section>
-      <section class="panel-section">
-        <h2 class="panel-title">命名空间图标</h2>
-        <div class="icon-browser" data-role="icon-browser">
-          <input class="prop-input" type="search" data-role="icon-browser-filter" placeholder="筛选命名空间或图标" aria-label="筛选命名空间图标" />
-          <div class="icon-browser-status" data-role="icon-browser-status"></div>
-          <div class="icon-browser-list" data-role="icon-browser-list"></div>
-        </div>
-      </section>
-      <section class="panel-section">
-        <h2 class="panel-title">导出预设</h2>
-        <div class="export-options" data-role="export-options">
-          <label class="prop-field">
-            <span class="prop-field-label">档位</span>
-            <div class="prop-field-control">
-              <select class="prop-input" data-role="export-mode" aria-label="导出档位">
-                <option value="delivery">优化交付（路径优化）</option>
-                <option value="canonical">规范源码（4 位精度）</option>
-              </select>
-            </div>
-          </label>
-          <label class="prop-field">
-            <span class="prop-field-label">尺寸</span>
-            <div class="prop-field-control">
-              <select class="prop-input" data-role="export-size" aria-label="导出尺寸预设">
-                <option value="original">原始尺寸</option>
-                <option value="16">16 × 16</option>
-                <option value="24">24 × 24</option>
-                <option value="32">32 × 32</option>
-                <option value="48">48 × 48</option>
-                <option value="64">64 × 64</option>
-              </select>
-            </div>
-          </label>
-          <div class="export-parameter-grid">
-            <label class="transform-field"><span>精度</span><select class="prop-input" data-role="export-precision" aria-label="导出精度"><option value="2">2 位</option><option value="4">4 位</option></select></label>
-            <label class="transform-field"><span>RDP 容差</span><input class="prop-input" type="number" min="0" step="0.05" value="0.1" data-role="export-tolerance" aria-label="RDP 容差" /></label>
-          </div>
-          <label class="export-check"><input type="checkbox" data-role="export-merge" checked /> 合并同样式路径</label>
-          <label class="export-check"><input type="checkbox" data-role="export-fit" /> 裁剪 viewBox 到内容</label>
-        </div>
-        <dl class="export-metrics" data-role="export-metrics" aria-live="polite"></dl>
-        <div class="export-copy-grid" role="group" aria-label="复制导出格式">
-          <button type="button" class="tool-button compact" data-copy-export="svg">复制 SVG</button>
-          <button type="button" class="tool-button compact" data-copy-export="body">复制 body</button>
-          <button type="button" class="tool-button compact" data-copy-export="d">复制 d</button>
-          <button type="button" class="tool-button compact" data-copy-export="path">复制 path 片段</button>
-          <button type="button" class="tool-button compact" data-copy-export="iconify">复制 Iconify JSON</button>
-          <button type="button" class="tool-button compact" data-copy-export="reference">复制引用</button>
-        </div>
-        <p class="export-cli-hint" data-role="export-cli-hint"></p>
-      </section>
-      <section class="panel-section">
-        <h2 class="panel-title">画布尺寸</h2>
-        <div class="doc-size-form">
-          <label class="doc-size-field"><span>宽</span><input class="prop-input" type="text" inputmode="decimal" data-role="doc-width" aria-label="画布宽度" /></label>
-          <label class="doc-size-field"><span>高</span><input class="prop-input" type="text" inputmode="decimal" data-role="doc-height" aria-label="画布高度" /></label>
-          <label class="doc-size-field doc-viewbox-field"><span>viewBox</span><input class="prop-input" type="text" data-role="doc-viewbox" aria-label="viewBox" /></label>
-          <div class="size-preset-row" role="group" aria-label="尺寸预设">
-            ${DOCUMENT_SIZE_PRESETS.map(size => `<button type="button" class="tool-button compact" data-doc-preset="${size}">${size}</button>`).join('')}
-          </div>
-          <div class="doc-size-actions">
-            <button type="button" class="tool-button compact" data-doc-action="center-content">居中内容</button>
-            <button type="button" class="tool-button compact" data-doc-action="crop-content">裁切到内容</button>
-          </div>
-        </div>
-      </section>
-      <section class="panel-section">
-        <h2 class="panel-title">元素</h2>
-        <div class="element-list" data-role="element-list"></div>
-      </section>
-      <section class="panel-section">
-        <h2 class="panel-title">元素属性</h2>
-        <div data-role="element-props"></div>
-      </section>
-      <section class="panel-section" data-role="path-section" hidden>
-        <h2 class="panel-title">路径节点</h2>
-        <div data-role="path-editor"></div>
-      </section>
-    </aside>
-  </main>
-  <div class="modal-backdrop" data-role="confirm" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-      <h2 id="confirm-title" class="modal-title">放弃未保存的更改？</h2>
-      <p class="modal-text">当前图标有未保存的更改，继续操作将丢失这些更改。</p>
-      <div class="modal-actions">
-        <button type="button" class="tool-button" data-confirm="cancel">取消</button>
-        <button type="button" class="tool-button danger" data-confirm="discard">放弃更改</button>
-      </div>
-    </div>
-  </div>
-</div>
-`
 
 export function mountDrawApp(root: HTMLElement): DrawApp {
   return new DrawApp(root)
@@ -431,7 +260,16 @@ export class DrawApp {
   private readonly root: HTMLElement
   private readonly docNameEl: HTMLElement
   private readonly docStateEl: HTMLElement
-  private readonly bannerEl: HTMLElement
+  private readonly workspaceEl: HTMLElement
+  private readonly toastRegionEl: HTMLElement
+  private readonly toolOptionsEl: HTMLElement
+  private readonly freehandToleranceFieldEl: HTMLElement
+  private readonly freehandToleranceEl: HTMLInputElement
+  private readonly toolOptionsHintEl: HTMLElement
+  private readonly inspectorContextEl: HTMLElement
+  private readonly cursorCoordsEl: HTMLElement
+  private readonly exportMenuEl: HTMLElement
+  private readonly exportMenuTriggerEl: HTMLButtonElement
   private readonly canvasHintEl: HTMLElement
   private readonly docPropsEl: HTMLElement
   private readonly elementPropsEl: HTMLElement
@@ -497,6 +335,10 @@ export class DrawApp {
   private iconCatalog: NamespaceCatalogEntry[] = []
   private iconBrowserQuery = ''
   private pathTolerance = 0.5
+  private leftDockOpen = true
+  private inspectorOpen = true
+  private dockTab: DockTab = 'elements'
+  private inspectorTab: InspectorTab = 'properties'
   private editMode: EditMode = 'object'
   private activeTool: DrawTool = 'select'
   private drawStyle: DrawStylePreset = DEFAULT_DRAW_STYLE_PRESET
@@ -511,7 +353,6 @@ export class DrawApp {
   private history: HistoryState<SvgDocument>
   private savedDocument: SvgDocument
   private lastCoalesce: { key: string, at: number } | null = null
-  private bannerTimer: number | null = null
   private panState: { pointerId: number, lastX: number, lastY: number, moved: boolean } | null = null
   private suppressNextClick = false
   private elementPointerHandled = false
@@ -520,10 +361,26 @@ export class DrawApp {
 
   constructor(root: HTMLElement) {
     this.root = root
-    root.innerHTML = SHELL_HTML
+    root.innerHTML = DRAW_SHELL_HTML
+    const preferences = loadEditorPreferences(readEditorStorage(), window.innerWidth)
+    this.leftDockOpen = preferences.leftDockOpen
+    this.inspectorOpen = preferences.inspectorOpen
+    this.dockTab = preferences.dockTab
+    this.inspectorTab = preferences.inspectorTab
+    this.guidesVisible = preferences.guidesVisible
+    this.view = createViewState(preferences.showGrid)
     this.docNameEl = this.query('[data-role="doc-name"]')
     this.docStateEl = this.query('[data-role="doc-state"]')
-    this.bannerEl = this.query('[data-role="banner"]')
+    this.workspaceEl = this.query('[data-role="workspace"]')
+    this.toastRegionEl = this.query('[data-role="toast-region"]')
+    this.toolOptionsEl = this.query('[data-role="tool-options"]')
+    this.freehandToleranceFieldEl = this.query('[data-role="freehand-tolerance-field"]')
+    this.freehandToleranceEl = this.query<HTMLInputElement>('[data-role="freehand-tolerance"]')
+    this.toolOptionsHintEl = this.query('[data-role="tool-options-hint"]')
+    this.inspectorContextEl = this.query('[data-role="inspector-context"]')
+    this.cursorCoordsEl = this.query('[data-role="cursor-coords"]')
+    this.exportMenuEl = this.query('[data-role="export-menu"]')
+    this.exportMenuTriggerEl = this.query<HTMLButtonElement>('[data-action="toggle-export-menu"]')
     this.canvasHintEl = this.query('[data-role="canvas-hint"]')
     this.docPropsEl = this.query('[data-role="doc-props"]')
     this.elementPropsEl = this.query('[data-role="element-props"]')
@@ -580,6 +437,26 @@ export class DrawApp {
     }
     for (const button of root.querySelectorAll<HTMLButtonElement>('[data-tool]'))
       button.addEventListener('click', () => this.setActiveTool(button.dataset.tool as DrawTool))
+    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-dock-tab]')) {
+      button.addEventListener('click', () => this.setDockTab(button.dataset.dockTab === 'icons'
+        ? 'icons'
+        : 'elements'))
+    }
+    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-inspector-tab]'))
+      button.addEventListener('click', () => this.setInspectorTab(parseInspectorTab(button.dataset.inspectorTab)))
+    this.root.addEventListener('keydown', this.handleTablistKeyDown)
+    this.freehandToleranceEl.value = String(this.pathTolerance)
+    this.freehandToleranceEl.addEventListener('change', () => {
+      const value = Number(this.freehandToleranceEl.value)
+      if (Number.isFinite(value) && value >= 0.1 && value <= 1) {
+        this.pathTolerance = value
+        this.freehandToleranceEl.value = String(value)
+      }
+      else {
+        this.freehandToleranceEl.value = String(this.pathTolerance)
+        this.showBanner('手绘容差需在 0.1 到 1 之间', 'error')
+      }
+    })
     this.drawStyleEl.value = this.drawStyle
     this.drawStyleEl.addEventListener('change', () => {
       this.drawStyle = this.drawStyleEl.value === 'solid'
@@ -619,6 +496,16 @@ export class DrawApp {
       this.renderIconBrowserList()
     })
     this.iconBrowserListEl.addEventListener('click', event => void this.handleIconBrowserClick(event))
+    document.addEventListener('click', (event) => {
+      if (this.exportMenuEl.hidden)
+        return
+      const target = event.target instanceof Element
+        ? event.target
+        : null
+      if (target?.closest('.export-menu-wrap'))
+        return
+      this.closeExportMenu()
+    })
     this.themeToggleEl.addEventListener('click', () => {
       this.themePreference = nextSiteThemePreference(this.themePreference)
       saveSiteThemePreference(this.themePreference, DrawApp.readThemeStorage())
@@ -629,6 +516,8 @@ export class DrawApp {
         this.applyTheme()
     })
 
+    this.applyLayoutState()
+    this.syncGuidesButton()
     this.updateToolUi()
     this.applyTheme()
 
@@ -643,6 +532,10 @@ export class DrawApp {
     this.stageEl.addEventListener('pointerup', this.handlePointerUp)
     this.stageEl.addEventListener('pointercancel', this.handlePointerUp)
     this.stageEl.addEventListener('click', this.handleCanvasClick)
+    this.stageEl.addEventListener('pointerleave', () => {
+      if (!this.elementDrag && !this.nodeDrag && !this.marqueeState && !this.panState && !this.transformHandleDrag && !this.shapeDrag)
+        this.cursorCoordsEl.textContent = 'x — · y —'
+    })
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.handleResize())
@@ -788,10 +681,25 @@ export class DrawApp {
         this.handleRedo()
         break
       case 'export':
+        this.closeExportMenu()
         await this.handleExportSvg()
         break
       case 'copy':
+        this.closeExportMenu()
         await this.handleCopySource()
+        break
+      case 'toggle-export-menu':
+        this.toggleExportMenu()
+        break
+      case 'open-export-tab':
+        this.closeExportMenu()
+        this.openInspectorTab('export')
+        break
+      case 'toggle-dock':
+        this.toggleLeftDock()
+        break
+      case 'toggle-inspector':
+        this.toggleInspector()
         break
     }
   }
@@ -963,6 +871,7 @@ export class DrawApp {
   }
 
   private async handleCopyExport(kind: string): Promise<void> {
+    this.closeExportMenu()
     try {
       const options = this.currentExportOptions()
       const analysis = buildSvgExportAnalysis(this.state.document, this.state.fileName, options)
@@ -1195,12 +1104,13 @@ export class DrawApp {
       case 'toggle-grid':
         this.view = toggleGridView(this.view)
         this.applyViewTransform()
+        this.persistEditorPreferences()
         break
       case 'toggle-guides':
         this.guidesVisible = !this.guidesVisible
-        this.guidesButtonEl.classList.toggle('is-active', this.guidesVisible)
-        this.guidesButtonEl.setAttribute('aria-pressed', String(this.guidesVisible))
+        this.syncGuidesButton()
         this.renderGuides()
+        this.persistEditorPreferences()
         break
     }
   }
@@ -1318,6 +1228,7 @@ export class DrawApp {
   }
 
   private readonly handlePointerMove = (event: PointerEvent): void => {
+    this.updateCursorCoords(event)
     if (this.transformHandleDrag && this.transformHandleDrag.pointerId === event.pointerId) {
       this.updateTransformHandleDrag(event)
       return
@@ -1652,6 +1563,12 @@ export class DrawApp {
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
     if (!this.confirmEl.hidden && event.key !== 'Escape')
       return
+    if (!this.exportMenuEl.hidden && event.key === 'Escape') {
+      event.preventDefault()
+      this.closeExportMenu()
+      this.exportMenuTriggerEl.focus()
+      return
+    }
 
     const target = event.target instanceof HTMLElement
       ? event.target
@@ -2064,6 +1981,9 @@ export class DrawApp {
     let hint = this.selection.length > 0
       ? '整体模式 · 拖动移动 · 角手柄缩放 · 顶部手柄旋转 · A / Enter 编辑节点'
       : '整体模式 · 点击选中元素 · 空白拖拽框选 · 双击元素进入节点模式'
+    let toolHint = ''
+    let toolLabel = ''
+    let creationActive = false
     if (this.activeTool !== 'select') {
       const labels: Record<Exclude<DrawTool, 'select'>, string> = {
         rect: '矩形',
@@ -2074,6 +1994,8 @@ export class DrawApp {
         freehand: '手绘',
       }
       const label = labels[this.activeTool]
+      toolLabel = label
+      creationActive = true
       badge = `绘制 · ${label}`
       hint = this.activeTool === 'pen'
         ? '钢笔 · 点击加点、拖拽拉曲线手柄、点击起点闭合 · Enter 完成 · Esc 取消'
@@ -2082,6 +2004,13 @@ export class DrawApp {
           : this.activeTool === 'freehand'
             ? '手绘 · 按住拖动自由绘制 · 松开后拟合平滑曲线'
             : `${label} · 拖拽绘制 · Shift 约束 · Esc 取消`
+      toolHint = this.activeTool === 'pen'
+        ? '点击加点 / 拖拽拉控制柄 · 点击起点闭合 · Enter 完成 · Esc 取消'
+        : this.activeTool === 'polyline'
+          ? '点击加点 · 点击起点闭合 · Enter 完成 · Esc 取消'
+          : this.activeTool === 'freehand'
+            ? '按住拖动自由绘制，松开后按容差拟合平滑曲线'
+            : '拖拽绘制 · Shift 正方形/正圆/45° · Esc 取消'
     }
     else if (this.editMode === 'node') {
       badge = '节点模式'
@@ -2094,6 +2023,169 @@ export class DrawApp {
       ? this.editMode
       : 'draw'
     this.canvasHelpEl.textContent = hint
+    this.toolOptionsEl.hidden = !creationActive
+    if (creationActive) {
+      this.freehandToleranceFieldEl.hidden = this.activeTool !== 'freehand'
+      this.toolOptionsHintEl.textContent = toolHint
+      if (document.activeElement !== this.freehandToleranceEl)
+        this.freehandToleranceEl.value = String(this.pathTolerance)
+    }
+    let context = '画布'
+    if (creationActive) {
+      context = `绘制 · ${toolLabel}`
+    }
+    else if (this.editMode === 'node') {
+      context = this.activePathContext() && this.selection[0]
+        ? `节点 · path ${Number.parseInt(this.selection[0], 10) + 1}`
+        : '节点 · 等待路径'
+    }
+    else if (this.selection.length === 1 && this.selection[0]) {
+      context = `整体 · path ${Number.parseInt(this.selection[0], 10) + 1}`
+    }
+    else if (this.selection.length > 1) {
+      context = `整体 · ${this.selection.length} 个元素`
+    }
+    this.inspectorContextEl.textContent = context
+  }
+
+  private applyLayoutState(): void {
+    this.workspaceEl.classList.toggle('is-dock-collapsed', !this.leftDockOpen)
+    this.workspaceEl.classList.toggle('is-inspector-collapsed', !this.inspectorOpen)
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-action="toggle-dock"]')) {
+      button.setAttribute('aria-pressed', String(this.leftDockOpen))
+      if (button.classList.contains('rail-toggle'))
+        button.classList.toggle('is-active', this.leftDockOpen)
+    }
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-action="toggle-inspector"]')) {
+      button.setAttribute('aria-pressed', String(this.inspectorOpen))
+      if (button.classList.contains('status-button'))
+        button.classList.toggle('is-active', this.inspectorOpen)
+    }
+    for (const tab of this.root.querySelectorAll<HTMLButtonElement>('[data-dock-tab]')) {
+      const active = tab.dataset.dockTab === this.dockTab
+      tab.setAttribute('aria-selected', String(active))
+      tab.tabIndex = active
+        ? 0
+        : -1
+      tab.classList.toggle('is-active', active)
+    }
+    for (const panel of this.root.querySelectorAll<HTMLElement>('[data-dock-panel]'))
+      panel.hidden = panel.dataset.dockPanel !== this.dockTab
+    for (const tab of this.root.querySelectorAll<HTMLButtonElement>('[data-inspector-tab]')) {
+      const active = tab.dataset.inspectorTab === this.inspectorTab
+      tab.setAttribute('aria-selected', String(active))
+      tab.tabIndex = active
+        ? 0
+        : -1
+      tab.classList.toggle('is-active', active)
+    }
+    for (const panel of this.root.querySelectorAll<HTMLElement>('[data-inspector-panel]'))
+      panel.hidden = panel.dataset.inspectorPanel !== this.inspectorTab
+  }
+
+  private setDockTab(tab: DockTab): void {
+    if (this.dockTab === tab)
+      return
+    this.dockTab = tab
+    this.applyLayoutState()
+    this.persistEditorPreferences()
+  }
+
+  private setInspectorTab(tab: InspectorTab): void {
+    if (this.inspectorTab === tab)
+      return
+    this.inspectorTab = tab
+    this.applyLayoutState()
+    this.persistEditorPreferences()
+  }
+
+  private toggleLeftDock(): void {
+    this.leftDockOpen = !this.leftDockOpen
+    this.applyLayoutState()
+    this.persistEditorPreferences()
+  }
+
+  private toggleInspector(): void {
+    this.inspectorOpen = !this.inspectorOpen
+    this.applyLayoutState()
+    this.persistEditorPreferences()
+  }
+
+  private openInspectorTab(tab: InspectorTab): void {
+    this.inspectorOpen = true
+    this.inspectorTab = tab
+    this.applyLayoutState()
+    this.persistEditorPreferences()
+  }
+
+  private persistEditorPreferences(): void {
+    saveEditorPreferences({
+      leftDockOpen: this.leftDockOpen,
+      dockTab: this.dockTab,
+      inspectorOpen: this.inspectorOpen,
+      inspectorTab: this.inspectorTab,
+      showGrid: this.view.showGrid,
+      guidesVisible: this.guidesVisible,
+    }, readEditorStorage())
+  }
+
+  private syncGuidesButton(): void {
+    this.guidesButtonEl.classList.toggle('is-active', this.guidesVisible)
+    this.guidesButtonEl.setAttribute('aria-pressed', String(this.guidesVisible))
+  }
+
+  private toggleExportMenu(): void {
+    this.setExportMenuOpen(Boolean(this.exportMenuEl.hidden))
+  }
+
+  private closeExportMenu(): void {
+    if (!this.exportMenuEl.hidden)
+      this.setExportMenuOpen(false)
+  }
+
+  private setExportMenuOpen(open: boolean): void {
+    this.exportMenuEl.hidden = !open
+    this.exportMenuTriggerEl.setAttribute('aria-expanded', String(open))
+    if (open)
+      this.exportMenuEl.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
+  }
+
+  private readonly handleTablistKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End')
+      return
+    const target = event.target instanceof HTMLElement
+      ? event.target.closest<HTMLButtonElement>('[role="tab"]')
+      : null
+    if (!target)
+      return
+    const tablist = target.closest('[role="tablist"]')
+    if (!tablist)
+      return
+    const tabs = [
+      ...tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ]
+    if (tabs.length === 0)
+      return
+    event.preventDefault()
+    event.stopPropagation()
+    const current = tabs.indexOf(target)
+    let next = current
+    if (event.key === 'Home')
+      next = 0
+    else if (event.key === 'End')
+      next = tabs.length - 1
+    else if (event.key === 'ArrowRight')
+      next = (current + 1) % tabs.length
+    else
+      next = (current - 1 + tabs.length) % tabs.length
+    const nextTab = tabs[next]!
+    nextTab.focus()
+    nextTab.click()
+  }
+
+  private updateCursorCoords(event: PointerEvent): void {
+    const world = this.clientToWorld(event.clientX, event.clientY)
+    this.cursorCoordsEl.textContent = `x ${formatFieldNumber(round2(world.x))} · y ${formatFieldNumber(round2(world.y))}`
   }
 
   private cancelActiveDrags(): void {
@@ -2369,7 +2461,9 @@ export class DrawApp {
 
     const summary = summarizeDocument(this.state.document)
     this.canvasHintEl.textContent = summary.viewBox
-      ? `viewBox ${summary.viewBox}`
+      ? `${summary.viewBox}${summary.width !== null && summary.height !== null
+        ? ` · ${formatFieldNumber(summary.width)}×${formatFieldNumber(summary.height)}`
+        : ''}`
       : '未设置 viewBox'
 
     const rows: Array<[string, string]> = [
@@ -4568,6 +4662,7 @@ export class DrawApp {
     input.removeAttribute('aria-invalid')
     this.setPathEditorError(null)
     this.pathTolerance = value
+    this.freehandToleranceEl.value = String(value)
     if (isBlur)
       input.value = String(value)
   }
@@ -4918,17 +5013,20 @@ export class DrawApp {
   }
 
   private showBanner(message: string, kind: BannerKind): void {
-    if (this.bannerTimer !== null)
-      window.clearTimeout(this.bannerTimer)
-    this.bannerEl.hidden = false
-    this.bannerEl.dataset.kind = kind
-    this.bannerEl.setAttribute('role', kind === 'error'
+    const toast = document.createElement('div')
+    toast.className = `toast toast-${kind}`
+    toast.dataset.kind = kind
+    toast.dataset.role = 'toast'
+    toast.setAttribute('role', kind === 'error'
       ? 'alert'
       : 'status')
-    this.bannerEl.textContent = message
-    this.bannerTimer = window.setTimeout(() => {
-      this.bannerEl.hidden = true
-      this.bannerTimer = null
+    toast.textContent = message
+    this.toastRegionEl.append(toast)
+    while (this.toastRegionEl.children.length > 3)
+      this.toastRegionEl.firstElementChild?.remove()
+    window.setTimeout(() => {
+      if (toast.isConnected)
+        toast.remove()
     }, kind === 'error'
       ? 8000
       : 4000)
@@ -4968,6 +5066,21 @@ export class DrawApp {
       throw new Error(`Missing UI element: ${selector}`)
     return element
   }
+}
+
+function readEditorStorage(): EditorPrefsStorageLike | null {
+  try {
+    return window.localStorage
+  }
+  catch {
+    return null
+  }
+}
+
+function parseInspectorTab(value: string | undefined): InspectorTab {
+  return value === 'document' || value === 'export'
+    ? value
+    : 'properties'
 }
 
 function creationToolForShortcut(key: string): DrawTool | null {

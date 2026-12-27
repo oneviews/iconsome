@@ -1,6 +1,6 @@
 # draw 编辑体验升级计划（M33–M36）
 
-状态：M33 已完成，M34–M36 待按 Todo 队列依次实施
+状态：M33–M34 已完成，M35–M36 待按 Todo 队列依次实施
 关联 Epic：[Epic #215 draw 编辑体验升级：双模式、画布环境与四区布局](https://github.com/oneviews/iconsome/issues/215)
 规划任务：[Task #216 落盘 draw 编辑体验计划与 Nuxt UI 评估](https://github.com/oneviews/iconsome/issues/216)
 相关评估：[Nuxt UI 引入评估报告](NUXT_UI_EVALUATION.md)
@@ -431,7 +431,7 @@ const originY = viewBox.minY + (viewBox.height - base * 24) / 2
 | 里程碑 | 任务 | 范围 | 验收标准 | 依赖 |
 |---|---|---|---|---|
 | M33 draw 双模式编辑（整体 / 节点）（✅ 已完成） | [#217](https://github.com/oneviews/iconsome/issues/217) | Part A：模式状态机、快捷键、指针路由、叠加层/视觉、面板门控、边界与测试 | 模式互斥且行为可预测；节点模式无变换手柄；V/A/Enter/Esc/双击切换正确；纯函数单测 + 浏览器验证；smoke 全绿 | — |
-| M34 draw 编辑器四区布局重构 | [#218](https://github.com/oneviews/iconsome/issues/218) | Part B3：TopBar、Left rail + Left dock、Canvas/Tool options、Inspector tabs、StatusBar、toast、响应式与 a11y、模块拆分 | 1440/1280/1024/768 布局稳定无重叠；旧 8 区块与功能迁移无遗漏；模式/步长/辅助线有明确容器；深浅主题与焦点可见性一致 | M33（模式入口/面板上下文） |
+| M34 draw 编辑器四区布局重构（✅ 已完成） | [#218](https://github.com/oneviews/iconsome/issues/218) | Part B3：TopBar、Left rail + Left dock、Canvas/Tool options、Inspector tabs、StatusBar、toast、响应式与 a11y、模块拆分 | 1440/1280/1024/768 布局稳定无重叠；旧 8 区块与功能迁移无遗漏；模式/步长/辅助线有明确容器；深浅主题与焦点可见性一致 | M33（模式入口/面板上下文） |
 | M35 draw 移动步长与吸附偏好 | [#219](https://github.com/oneviews/iconsome/issues/219) | Part B1：`editor-prefs`、step 预设/自定义、拖拽/微移/落点量化、网格解耦、状态栏选择器、持久化 | 默认 0.25；预设/自定义生效并持久化；Shift 10×；Alt 自由；参考线优先；控制柄/旋转缩放不变；单测 + 浏览器验证 | M34（状态栏与偏好容器） |
 | M36 draw Google Material keylines 辅助线 | [#220](https://github.com/oneviews/iconsome/issues/220) | Part B2：`keylines` 纯几何、24 基准形状与缩放、图层/视觉/子层开关、偏好持久化、替换旧 guides | 24/32/48/64 精确缩放；非正方形居中；内容下层不拦截指针；子层开关与偏好生效；深浅主题可读；单测 + 浏览器验证 | M34（状态栏开关）、M35（偏好模块） |
 
@@ -443,6 +443,17 @@ const originY = viewBox.minY + (viewBox.height - base * 24) / 2
 - 状态边界与面板：模式切换不写入文档/历史；锁定或隐藏当前激活路径、撤销/文档更新导致激活路径失效、新建/打开文档、切换创建工具（完成后回整体模式）自动退出节点模式；`Ctrl/Cmd+A` 在整体/节点模式分别全选元素/锚点，`Ctrl/Cmd+C/V/D`、`]`/`[` 仅整体模式响应；属性面板增加「编辑节点（A）」与「返回整体模式（V）」入口（#217）。
 - 已采用默认决策：空白拖拽 = 框选（平移统一 `Space`/中键）；`V` 整体 / `A` 节点 / `Enter` 或双击进入节点模式 / `Esc` 节点选择 → 节点模式 → 整体选择；节点模式强制单路径。
 - 测试与验证：draw 测试 107 项（新增 `edit-mode` 5 项）；本地浏览器验证整体/节点切换、节点/控制柄拖拽、节点框选、元素框选、双击进入/线段插入节点、等待激活、点击其他路径/列表行切换、锁定/隐藏自动退出、撤销恢复、Space 平移与创建工具切换等；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
+
+### M34 完成记录（随 PR 落盘）
+
+- 新增静态壳层模块 `apps/draw/src/ui/`：`shell.ts` 组合 `top-bar.ts` / `left-rail.ts` / `left-dock.ts` / `canvas-panel.ts` / `inspector.ts` / `status-bar.ts` / `icons.ts`（内联 SVG 图标，不引第三方图标/UI 库）；`SHELL_HTML` 从 `app.ts` 移除（#218）。
+- 顶栏：品牌/应用切换/文档名与状态 + 文件与历史命令 + 导出 split 菜单（导出 SVG、复制 SVG/body/d/path 片段/Iconify JSON/引用、导出设置…）+ 主题切换；单行不换行，窄屏隐藏次要项；导出菜单支持点击外部/Esc 关闭与菜单项自动关闭（#218）。
+- 左侧：56px 工具轨（整体/节点、矩形/椭圆/线段/钢笔/折线/手绘、面板开关）与 220px 可折叠左坞（tabs 元素 / 图标库）；原右侧「元素」「命名空间图标」区块迁入左坞，图标库完整保留筛选/加载/点击打开（#218）。
+- 中央画布：移除永久「画布」标题栏；仅创建工具激活时显示工具选项条（绘制样式、手绘容差、快捷提示）；画布保持 SVG 视口与原有指针/叠加/快捷键行为；banner 改为底部居中 toast 区域（最多 3 条，错误 8s / 信息 4s）（#218）。
+- 右侧检查器：312px 可折叠，上下文标题随模式/选择/工具更新 + ARIA tabs `属性 / 文档 / 导出`；`属性` 聚合元素属性与节点面板（节点模式替换整体表单），`文档` 聚合多尺寸预览/文档信息/画布尺寸，`导出` 聚合导出预设/指标/复制格式/CLI 提示；原 8 个单列区块全部迁移无遗漏（#218）。
+- 底部状态栏：模式 badge + 上下文提示、光标世界坐标（pointermove 更新，离开复位）、viewBox/尺寸摘要、网格/辅助线开关、缩放 −/百分比/＋/适应、检查器开关；辅助线/网格按钮状态与视图同步（#218）。
+- 偏好与响应式：新增 `editor-prefs.ts`（localStorage `iconsome-draw-prefs-v1`，容错读取/写入）持久化左坞/检查器开合、当前 tab、网格/辅助线显示；默认 ≥1280 左坞展开、900–1279 左坞收起（打开为覆盖抽屉）、<900 左右面板均为覆盖抽屉；tabs 支持方向键/Home/End 与焦点切换（#218）。
+- 测试与验证：draw 测试 110 项（新增 editor-prefs 3 项）；浏览器验证 1440/1280/1024/768 布局无横向溢出、左坞/检查器折叠与持久化、检查器/左坞 tabs 点击与键盘切换、导出菜单打开/外部点击关闭/复制与 toast/导出设置跳转、文档尺寸预设更新状态栏、创建工具选项条显隐与实心矩形绘制、元素显隐、图标库打开派生图标、整体/节点模式与画布交互回归；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
 
 执行顺序：**M33 → M34 → M35 → M36**；同一时刻只推进一个里程碑。M34 是视觉容器重构，M35/M36 依赖其状态栏/偏好模块，M35 先于 M36 共享 `editor-prefs` 扩展。
 

@@ -343,7 +343,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 1. **draw 编辑体验升级**（Epic [#215](https://github.com/oneviews/iconsome/issues/215)，计划 [DRAW_EDITOR_UX_PLAN.md](DRAW_EDITOR_UX_PLAN.md)，评估 [NUXT_UI_EVALUATION.md](NUXT_UI_EVALUATION.md)）
    - 落盘计划与 Nuxt UI 评估（#216）· 随规划 PR 合并
    - M33 draw 双模式编辑（整体 / 节点）（#217）· ✅ 已完成
-   - M34 draw 编辑器四区布局重构（#218）
+   - M34 draw 编辑器四区布局重构（#218）· ✅ 已完成
    - M35 draw 移动步长与吸附偏好（#219）
    - M36 draw Google Material keylines 辅助线（#220）
 2. **draw path-first 编辑器打磨**（Epic [#197](https://github.com/oneviews/iconsome/issues/197)，计划 [DRAW_PATH_POLISH_PLAN.md](DRAW_PATH_POLISH_PLAN.md)）· ✅ 已完成
@@ -356,7 +356,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 > 已完成的 Path-first 与造字组合语言（Epic #172）M22–M27 见 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
-> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；当前方向为 draw 编辑体验升级（Epic #215，M33–M36），M33 已完成，M34 待推进。
+> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；当前方向为 draw 编辑体验升级（Epic #215，M33–M36），M33–M34 已完成，M35 待推进。
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 
@@ -366,7 +366,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 - 落盘计划与 Nuxt UI 评估（#216）· 随规划 PR 合并
 - M33 draw 双模式编辑（整体 / 节点）（#217）· ✅ 已完成
-- M34 draw 编辑器四区布局重构（#218）
+- M34 draw 编辑器四区布局重构（#218）· ✅ 已完成
 - M35 draw 移动步长与吸附偏好（#219）
 - M36 draw Google Material keylines 辅助线（#220）
 
@@ -459,3 +459,18 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 - 文档、changeset、发布部署更新
 
 验收：整体与节点模式互斥且行为可预测；节点模式不出现变换手柄；`V`/`A`/`Enter`/双击/`Esc` 切换与逐级退出正确；锁定/隐藏/撤销等边界不破坏状态；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
+
+## M34 draw 编辑器四区布局重构（Epic #215 / Task #218）· ✅ 已完成
+
+目标：把 draw 重构为上 / 左 / 右 / 下四区布局，厘清全局命令、工具/资源、画布、上下文属性与状态栏职责，解决右侧单列 8 区块与顶栏堆叠问题。
+
+- 静态壳层拆分：`apps/draw/src/ui/` 新增 `shell.ts` / `top-bar.ts` / `left-rail.ts` / `left-dock.ts` / `canvas-panel.ts` / `inspector.ts` / `status-bar.ts` / `icons.ts`（内联 SVG 图标），`SHELL_HTML` 移出 `app.ts`；新增 `editor-prefs.ts` 偏好模块与容错读写（#218）
+- 顶栏：品牌/应用切换、文档名与未保存状态、新建/打开/保存/另存为/撤销/重做、导出 split 菜单（导出 SVG、复制 SVG/body/d/path 片段/Iconify JSON/引用、导出设置…）与主题切换；单行不换行，导出菜单支持外部点击/Esc 关闭（#218）
+- 左侧：56px 工具轨（整体/节点、矩形/椭圆/线段/钢笔/折线/手绘、面板开关）与 220px 可折叠左坞（tabs 元素 / 图标库）；元素列表与只读命名空间图标浏览器迁入左坞（#218）
+- 右侧：312px 可折叠检查器，上下文标题 + tabs 属性 / 文档 / 导出；属性聚合整体表单或节点面板，文档聚合多尺寸预览/文档信息/画布尺寸，导出聚合导出预设/指标/复制格式/CLI 提示；原 8 个单列区块无遗漏迁移（#218）
+- 中央画布与底部状态栏：移除永久「画布」标题栏，仅创建工具激活时显示工具选项条（绘制样式、手绘容差、快捷提示）；状态栏显示模式 badge/提示、光标坐标、viewBox/尺寸、网格/辅助线、缩放与检查器开关；banner 改为底部居中 toast（最多 3 条，信息 4s / 错误 8s）（#218）
+- 响应式与可访问性：`iconsome-draw-prefs-v1` 持久化左坞/检查器开合、当前 tab、网格/辅助线；默认 ≥1280 左坞展开、900–1279 左坞收起（覆盖抽屉）、<900 左右面板均为覆盖抽屉；tabs 使用 ARIA role 与方向键/Home/End 切换；1440/1280/1024/768 无横向溢出（#218）
+- 测试：draw 测试 110 项（新增 editor-prefs 3 项）；浏览器验证布局、折叠/持久化、tabs 点击与键盘切换、导出菜单/复制/toast、文档尺寸预设、工具选项条与实心矩形绘制、元素显隐、图标库打开派生图标、整体/节点模式回归（#218）
+- 文档、changeset、发布部署更新
+
+验收：四区职责清晰、面板可折叠/抽屉且布局偏好持久化；原 M28–M33 功能在新布局下全部可用；无横向溢出；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
