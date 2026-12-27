@@ -62,6 +62,11 @@ export interface SiteData {
 
 export type SiteIconKind = 'all' | 'icons' | 'aliases'
 
+/** Built derived glyphs have static `/icons/<prefix>/<name>.svg` assets; locally saved derived glyphs do not. */
+export function canOpenIconInDraw(icon: Pick<SiteIcon, 'derived'>): boolean {
+  return icon.derived?.local !== true
+}
+
 export interface SiteSearchOptions {
   /** Restrict results to one namespace prefix. */
   namespace?: string

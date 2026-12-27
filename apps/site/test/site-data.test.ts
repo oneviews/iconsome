@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   buildSiteData,
+  canOpenIconInDraw,
   filterSiteNamespaces,
   findNamespace,
   findSiteIcon,
@@ -355,6 +356,15 @@ test('merges derived glyph metadata, expressions and derived search', () => {
   const icon = findSiteIcon(data, 'derived:heart-check')!
   assert.equal(icon.expression, 'row(example:check, interface:heart, gap=2)')
   assert.equal(icon.derived?.stale, false)
+  assert.equal(canOpenIconInDraw(icon), true)
   assert.deepEqual(searchSiteIcons(data, 'gap=2').map(item => item.reference), ['derived:heart-check'])
   assert.deepEqual(searchSiteIcons(data, 'derived').map(item => item.reference), ['derived:heart-check'])
+
+  const localData = buildSiteData([derivedPreview], [], {
+    'derived:heart-check': {
+      ...metadata['derived:heart-check'],
+      local: true,
+    },
+  })
+  assert.equal(canOpenIconInDraw(findSiteIcon(localData, 'derived:heart-check')!), false)
 })

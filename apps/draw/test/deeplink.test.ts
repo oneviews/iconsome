@@ -9,6 +9,12 @@ test('parses an icon reference into a site asset path', () => {
     path: '/icons/example/check.svg',
     fileName: 'check.svg',
   })
+  assert.deepEqual(parseDrawLaunch('?icon=derived%3Aheart-check'), {
+    kind: 'icon',
+    reference: 'derived:heart-check',
+    path: '/icons/derived/heart-check.svg',
+    fileName: 'heart-check.svg',
+  })
 })
 
 test('parses a safe site svg path', () => {

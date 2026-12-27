@@ -36,6 +36,23 @@ export {
 } from './elements.ts'
 export type { DrawStylePreset, DrawTool, DuplicateElementsResult, ElementReorderDirection, ShapeDragResult, ShapeDragTool, ShapeStyle } from './elements.ts'
 
+export {
+  buildExportReference,
+  buildPathExportSnippet,
+  buildSvgExportAnalysis,
+  measureSvgExportGzip,
+  utf8ByteLength,
+} from './export-analysis.ts'
+export type {
+  ExportAnalysisOptions,
+  ExportMetricPair,
+  ExportMode,
+  IconifyIconPayload,
+  SvgExportAnalysis,
+  SvgExportGzipMetrics,
+  SvgExportMetrics,
+  SvgExportPathSnippet,
+} from './export-analysis.ts'
 export { applySvgExportOptions, buildSvgExport, buildSvgExportContent, computeContentBBox, EXPORT_SIZE_PRESETS } from './export.ts'
 export type { ExportSizePreset, SvgExport, SvgExportOptions } from './export.ts'
 export {
@@ -49,6 +66,8 @@ export {
   undoHistory,
 } from './history.ts'
 export type { HistoryState } from './history.ts'
+export { filterIconCatalog, namespaceIconPath, namespaceIconReference, parseIconCatalog } from './icon-browser.ts'
+export type { NamespaceCatalogEntry } from './icon-browser.ts'
 
 export {
   deletePathNode,

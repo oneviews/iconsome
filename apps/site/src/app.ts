@@ -22,6 +22,7 @@ import {
 import { buildSiteHash, parseSiteHash } from './routes.ts'
 import {
   buildSiteData,
+  canOpenIconInDraw,
   findNamespace,
   findSiteIcon,
   listSiteCategories,
@@ -738,7 +739,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       downloadJsonLink.download = buildNamespaceDownloadName(icon.namespace)
     }
     downloadSvgLink.download = buildIconDownloadName(icon.namespace, icon.name)
-    editDrawLink.hidden = Boolean(icon.derived)
+    editDrawLink.hidden = !canOpenIconInDraw(icon)
     editDrawLink.href = resolveSiteAssetUrl(window.location.href, buildDrawEditorPath(icon.reference))
     useComposeLink.href = resolveSiteAssetUrl(
       window.location.href,

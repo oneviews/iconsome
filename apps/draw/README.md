@@ -36,7 +36,11 @@
   - 属性面板（`path-panel` 模块）集中提供上述操作与错误提示，`@iconsome/svg` 提供纯几何实现（`path-editing` / `path-fit` / `path-snap` / `path-structure`）。
   - 起点不可删除、至少保留两个节点；简化容差需为大于 0 的数字，非法输入会提示并回退。
 - 撤销/重做：所有文档编辑（属性修改、路径节点移动/增删/简化）进入统一历史栈；支持 `Ctrl/Cmd+Z` 撤销、`Ctrl/Cmd+Shift+Z` / `Ctrl+Y` 重做；视图状态不计入历史。连续输入同一属性会合并为一步；回到与已保存文档一致时自动清除未保存标记。
-- 导出：工具栏「导出 SVG」确保 `xmlns` 并补末尾换行后保存为 `.svg` 文件（浏览器/设计工具可直接打开）；「复制源码」复制同样的 SVG 源码到剪贴板。属性面板「导出预设」支持尺寸（原始 / 16 / 24 / 32 / 48 / 64）、裁剪 viewBox 到内容、优化（移除注释/空白并排序属性），两项操作均使用当前预设。
+- 导出（M32）：工具栏「导出 SVG」按当前导出档位保存 `.svg` 文件并提示 `pnpm iconify add <prefix> <name> <file>` 命令；「复制源码」复制当前档位 SVG 源码。属性面板「导出预设」支持：
+  - 档位：**优化交付**（精度 2/4 可选、RDP 容差、合并同样式路径、自动 H/V 与相对简写）与 **规范源码**（固定 4 位精度、不简化），均支持尺寸（原始 / 16 / 24 / 32 / 48 / 64）、裁剪 viewBox 到内容与属性排序/去空白。
+  - 实时指标：路径数、命令数、小数位与 SVG/body 的 raw 与 gzip 字节前后对比（以 canonical 4 位规范源码为基线，gzip 通过 `CompressionStream` 实测），并显示 `prefix:name` 引用。
+  - 复制格式：SVG、body、`d`（单选路径优先，否则拼接全部）、path 片段、Iconify icon JSON（body/width/height，含非零 viewBox 原点的 body 平移）与 `prefix:name` 引用（保留深链/浏览器来源前缀，缺省 `custom`）。
+- 只读命名空间图标浏览器（M32）：读取站点同源静态 `/icons/metrics.json` 展示可按命名空间/图标筛选的图标列表，点击从 `/icons/<prefix>/<name>.svg` 载入编辑器（有未保存更改时先确认）；配合 `?icon=prefix:name`（含 `?icon=derived:heart-check`）深链打开 sets 与 built derived 图标。
 - 文件读写：
   - 支持 File System Access API 的浏览器（Chromium）使用系统文件选择器，打开后可原地保存。
   - 其他浏览器回退为文件选择 input 打开、Blob 下载保存。

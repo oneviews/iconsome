@@ -3,8 +3,10 @@ import type { SiteThemePreference, ThemeStorageLike } from '@iconsome/ui'
 import type { FileHandleLike } from './browser-files.ts'
 import type { ElementMetaMap } from './element-meta.ts'
 import type { DrawStylePreset, DrawTool, ElementReorderDirection, ShapeDragTool } from './elements.ts'
-import type { ExportSizePreset, SvgExportOptions } from './export.ts'
+import type { ExportAnalysisOptions, SvgExportAnalysis, SvgExportGzipMetrics } from './export-analysis.ts'
+import type { ExportSizePreset } from './export.ts'
 import type { HistoryState } from './history.ts'
+import type { NamespaceCatalogEntry } from './icon-browser.ts'
 import type { PathControlKind } from './path-edit.ts'
 import type { PathSimplifyMode } from './path-panel.ts'
 import type { PropertyDefinition } from './properties.ts'
@@ -93,7 +95,8 @@ import {
   reorderElementsWithPaths,
   SHAPE_TOOLS,
 } from './elements.ts'
-import { buildSvgExport, EXPORT_SIZE_PRESETS } from './export.ts'
+import { buildPathExportSnippet, buildSvgExportAnalysis, measureSvgExportGzip } from './export-analysis.ts'
+import { EXPORT_SIZE_PRESETS } from './export.ts'
 import {
   canRedo,
   canUndo,
@@ -104,6 +107,7 @@ import {
   replaceHistoryPresent,
   undoHistory,
 } from './history.ts'
+import { filterIconCatalog, namespaceIconPath, parseIconCatalog } from './icon-browser.ts'
 import {
   findInsertableSegment,
   getPathAnchorNodes,
@@ -313,8 +317,25 @@ const SHELL_HTML = `
         <dl class="prop-list" data-role="doc-props"></dl>
       </section>
       <section class="panel-section">
+        <h2 class="panel-title">命名空间图标</h2>
+        <div class="icon-browser" data-role="icon-browser">
+          <input class="prop-input" type="search" data-role="icon-browser-filter" placeholder="筛选命名空间或图标" aria-label="筛选命名空间图标" />
+          <div class="icon-browser-status" data-role="icon-browser-status"></div>
+          <div class="icon-browser-list" data-role="icon-browser-list"></div>
+        </div>
+      </section>
+      <section class="panel-section">
         <h2 class="panel-title">导出预设</h2>
         <div class="export-options" data-role="export-options">
+          <label class="prop-field">
+            <span class="prop-field-label">档位</span>
+            <div class="prop-field-control">
+              <select class="prop-input" data-role="export-mode" aria-label="导出档位">
+                <option value="delivery">优化交付（路径优化）</option>
+                <option value="canonical">规范源码（4 位精度）</option>
+              </select>
+            </div>
+          </label>
           <label class="prop-field">
             <span class="prop-field-label">尺寸</span>
             <div class="prop-field-control">
@@ -328,9 +349,23 @@ const SHELL_HTML = `
               </select>
             </div>
           </label>
+          <div class="export-parameter-grid">
+            <label class="transform-field"><span>精度</span><select class="prop-input" data-role="export-precision" aria-label="导出精度"><option value="2">2 位</option><option value="4">4 位</option></select></label>
+            <label class="transform-field"><span>RDP 容差</span><input class="prop-input" type="number" min="0" step="0.05" value="0.1" data-role="export-tolerance" aria-label="RDP 容差" /></label>
+          </div>
+          <label class="export-check"><input type="checkbox" data-role="export-merge" checked /> 合并同样式路径</label>
           <label class="export-check"><input type="checkbox" data-role="export-fit" /> 裁剪 viewBox 到内容</label>
-          <label class="export-check"><input type="checkbox" data-role="export-optimize" checked /> 优化（移除注释/空白并排序属性）</label>
         </div>
+        <dl class="export-metrics" data-role="export-metrics" aria-live="polite"></dl>
+        <div class="export-copy-grid" role="group" aria-label="复制导出格式">
+          <button type="button" class="tool-button compact" data-copy-export="svg">复制 SVG</button>
+          <button type="button" class="tool-button compact" data-copy-export="body">复制 body</button>
+          <button type="button" class="tool-button compact" data-copy-export="d">复制 d</button>
+          <button type="button" class="tool-button compact" data-copy-export="path">复制 path 片段</button>
+          <button type="button" class="tool-button compact" data-copy-export="iconify">复制 Iconify JSON</button>
+          <button type="button" class="tool-button compact" data-copy-export="reference">复制引用</button>
+        </div>
+        <p class="export-cli-hint" data-role="export-cli-hint"></p>
       </section>
       <section class="panel-section">
         <h2 class="panel-title">画布尺寸</h2>
@@ -403,9 +438,17 @@ export class DrawApp {
   private readonly pathEditorEl: HTMLElement
   private readonly undoButtonEl: HTMLButtonElement
   private readonly redoButtonEl: HTMLButtonElement
+  private readonly exportModeEl: HTMLSelectElement
   private readonly exportSizeEl: HTMLSelectElement
+  private readonly exportPrecisionEl: HTMLSelectElement
+  private readonly exportToleranceEl: HTMLInputElement
+  private readonly exportMergeEl: HTMLInputElement
   private readonly exportFitEl: HTMLInputElement
-  private readonly exportOptimizeEl: HTMLInputElement
+  private readonly exportMetricsEl: HTMLElement
+  private readonly exportCliHintEl: HTMLElement
+  private readonly iconBrowserFilterEl: HTMLInputElement
+  private readonly iconBrowserStatusEl: HTMLElement
+  private readonly iconBrowserListEl: HTMLElement
   private readonly themeToggleEl: HTMLButtonElement
   private readonly prefersDarkQuery: MediaQueryList | null
   private themePreference: SiteThemePreference
@@ -432,6 +475,11 @@ export class DrawApp {
   private transformHandleDrag: TransformHandleDrag | null = null
   private transformPreviewDocument: SvgDocument | null = null
   private draggingElementId: string | null = null
+  private deliveryPrecision = '2'
+  private exportRefreshToken = 0
+  private sourcePrefix: string | null = null
+  private iconCatalog: NamespaceCatalogEntry[] = []
+  private iconBrowserQuery = ''
   private pathTolerance = 0.5
   private activeTool: DrawTool = 'select'
   private drawStyle: DrawStylePreset = DEFAULT_DRAW_STYLE_PRESET
@@ -479,9 +527,17 @@ export class DrawApp {
     this.pathEditorEl = this.query('[data-role="path-editor"]')
     this.undoButtonEl = this.query<HTMLButtonElement>('[data-action="undo"]')
     this.redoButtonEl = this.query<HTMLButtonElement>('[data-action="redo"]')
+    this.exportModeEl = this.query<HTMLSelectElement>('[data-role="export-mode"]')
     this.exportSizeEl = this.query<HTMLSelectElement>('[data-role="export-size"]')
+    this.exportPrecisionEl = this.query<HTMLSelectElement>('[data-role="export-precision"]')
+    this.exportToleranceEl = this.query<HTMLInputElement>('[data-role="export-tolerance"]')
+    this.exportMergeEl = this.query<HTMLInputElement>('[data-role="export-merge"]')
     this.exportFitEl = this.query<HTMLInputElement>('[data-role="export-fit"]')
-    this.exportOptimizeEl = this.query<HTMLInputElement>('[data-role="export-optimize"]')
+    this.exportMetricsEl = this.query<HTMLElement>('[data-role="export-metrics"]')
+    this.exportCliHintEl = this.query<HTMLElement>('[data-role="export-cli-hint"]')
+    this.iconBrowserFilterEl = this.query<HTMLInputElement>('[data-role="icon-browser-filter"]')
+    this.iconBrowserStatusEl = this.query<HTMLElement>('[data-role="icon-browser-status"]')
+    this.iconBrowserListEl = this.query<HTMLElement>('[data-role="icon-browser-list"]')
     this.themeToggleEl = this.query<HTMLButtonElement>('[data-role="theme-toggle"]')
     this.prefersDarkQuery = typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-color-scheme: dark)')
@@ -523,6 +579,22 @@ export class DrawApp {
     this.elementListEl.addEventListener('dragover', event => this.handleElementListDragOver(event))
     this.elementListEl.addEventListener('dragleave', event => this.handleElementListDragLeave(event))
     this.elementListEl.addEventListener('drop', event => this.handleElementListDrop(event))
+    for (const control of [
+      this.exportModeEl,
+      this.exportSizeEl,
+      this.exportPrecisionEl,
+      this.exportMergeEl,
+      this.exportFitEl,
+    ] as const)
+      control.addEventListener('change', () => this.handleExportOptionChange())
+    this.exportToleranceEl.addEventListener('input', () => this.handleExportOptionChange())
+    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-copy-export]'))
+      button.addEventListener('click', () => void this.handleCopyExport(button.dataset.copyExport ?? ''))
+    this.iconBrowserFilterEl.addEventListener('input', () => {
+      this.iconBrowserQuery = this.iconBrowserFilterEl.value
+      this.renderIconBrowserList()
+    })
+    this.iconBrowserListEl.addEventListener('click', event => void this.handleIconBrowserClick(event))
     this.themeToggleEl.addEventListener('click', () => {
       this.themePreference = nextSiteThemePreference(this.themePreference)
       saveSiteThemePreference(this.themePreference, DrawApp.readThemeStorage())
@@ -553,9 +625,11 @@ export class DrawApp {
       this.resizeObserver.observe(this.stageEl)
     }
 
+    this.updateExportControls()
     this.measureStageAndFit()
     this.renderDocument()
     void this.openLaunchTarget()
+    void this.loadIconBrowserCatalog()
   }
 
   private async openLaunchTarget(): Promise<void> {
@@ -571,6 +645,9 @@ export class DrawApp {
       const text = await response.text()
       const next = loadWorkspaceSvg(text, launch.fileName)
       this.fileHandle = null
+      this.sourcePrefix = launch.kind === 'icon'
+        ? launch.reference.split(':')[0] ?? null
+        : null
       this.loadDocumentState(next)
       this.showBanner(`已从链接打开 ${next.fileName}`, 'info')
     }
@@ -583,6 +660,7 @@ export class DrawApp {
     if (!(await this.confirmDiscard()))
       return
     this.fileHandle = null
+    this.sourcePrefix = null
     this.loadDocumentState(createNewWorkspaceState())
     this.showBanner('已新建空白图标', 'info')
   }
@@ -596,6 +674,7 @@ export class DrawApp {
         return
       const next = loadWorkspaceSvg(opened.text, opened.name)
       this.fileHandle = opened.handle
+      this.sourcePrefix = null
       this.loadDocumentState(next)
       this.showBanner(`已打开 ${next.fileName}`, 'info')
     }
@@ -688,25 +767,155 @@ export class DrawApp {
     }
   }
 
-  private currentExportOptions(): SvgExportOptions {
+  private currentExportOptions(): ExportAnalysisOptions {
     const rawSize = this.exportSizeEl.value
     const sizePreset = (EXPORT_SIZE_PRESETS as readonly string[]).includes(rawSize)
       ? rawSize as ExportSizePreset
       : 'original'
+    const mode = this.exportModeEl.value === 'canonical'
+      ? 'canonical'
+      : 'delivery'
+    const rawTolerance = Number.parseFloat(this.exportToleranceEl.value)
+    const tolerance = Number.isFinite(rawTolerance) && rawTolerance >= 0
+      ? rawTolerance
+      : 0.1
+    const precision = this.exportPrecisionEl.value === '4'
+      ? 4
+      : 2
     return {
+      mode,
+      precision,
+      tolerance,
+      mergeSameStyle: this.exportMergeEl.checked,
       sizePreset,
       fitContent: this.exportFitEl.checked,
-      optimize: this.exportOptimizeEl.checked,
+      sourcePrefix: this.sourcePrefix,
     }
+  }
+
+  private handleExportOptionChange(): void {
+    if (this.exportModeEl.value === 'delivery' && !this.exportPrecisionEl.disabled) {
+      this.deliveryPrecision = this.exportPrecisionEl.value === '4'
+        ? '4'
+        : '2'
+    }
+    this.updateExportControls()
+    this.refreshExportPanel()
+  }
+
+  private updateExportControls(): void {
+    const canonical = this.exportModeEl.value === 'canonical'
+    if (canonical) {
+      this.exportPrecisionEl.value = '4'
+    }
+    else {
+      this.exportPrecisionEl.value = this.deliveryPrecision
+    }
+    this.exportPrecisionEl.disabled = canonical
+    this.exportToleranceEl.disabled = canonical
+    this.exportMergeEl.disabled = canonical
+    this.exportPrecisionEl.title = canonical
+      ? '规范源码固定 4 位精度'
+      : '交付优化坐标精度'
+    this.exportToleranceEl.title = canonical
+      ? '规范源码不做简化'
+      : '线性子路径 RDP 简化容差（0 关闭）'
+    this.exportMergeEl.title = canonical
+      ? '规范源码保留每条路径'
+      : '合并展示属性一致的路径'
+  }
+
+  private refreshExportPanel(): void {
+    const container = this.exportMetricsEl
+    if (!container)
+      return
+    let analysis: SvgExportAnalysis
+    try {
+      analysis = buildSvgExportAnalysis(this.state.document, this.state.fileName, this.currentExportOptions())
+    }
+    catch (error) {
+      this.exportRefreshToken++
+      const message = document.createElement('p')
+      message.className = 'export-metrics-error'
+      message.textContent = errorMessage(error)
+      container.replaceChildren(message)
+      this.exportCliHintEl.textContent = ''
+      return
+    }
+    const token = ++this.exportRefreshToken
+    this.renderExportMetrics(analysis, null)
+    this.exportCliHintEl.textContent = `提交：${analysis.iconifyAddCommand}`
+    void measureSvgExportGzip(analysis)
+      .then((gzip) => {
+        if (token !== this.exportRefreshToken)
+          return
+        this.renderExportMetrics(analysis, gzip)
+      })
+      .catch(() => {
+        if (token !== this.exportRefreshToken)
+          return
+        this.renderExportMetrics(analysis, {
+          gzipBytes: {
+            before: analysis.metrics.rawBytes.before,
+            after: analysis.metrics.rawBytes.after,
+          },
+          bodyGzipBytes: {
+            before: analysis.metrics.bodyRawBytes.before,
+            after: analysis.metrics.bodyRawBytes.after,
+          },
+        })
+      })
+  }
+
+  private renderExportMetrics(analysis: SvgExportAnalysis, gzip: SvgExportGzipMetrics | null): void {
+    const container = this.exportMetricsEl
+    container.replaceChildren()
+    const rows: Array<[string, { before: number, after: number } | null]> = [
+      ['路径', analysis.metrics.paths],
+      ['命令', analysis.metrics.commands],
+      ['小数位', analysis.metrics.decimals],
+      ['SVG raw 字节', analysis.metrics.rawBytes],
+      ['SVG gzip 字节', gzip?.gzipBytes ?? null],
+      ['body raw 字节', analysis.metrics.bodyRawBytes],
+      ['body gzip 字节', gzip?.bodyGzipBytes ?? null],
+    ]
+    for (const [label, pair] of rows) {
+      const row = document.createElement('div')
+      row.className = 'export-metric-row'
+      const dt = document.createElement('dt')
+      dt.textContent = label
+      const dd = document.createElement('dd')
+      if (!pair) {
+        dd.textContent = '计算中…'
+        dd.classList.add('is-pending')
+      }
+      else {
+        dd.textContent = pair.before === pair.after
+          ? String(pair.after)
+          : `${pair.before} → ${pair.after}`
+        if (pair.after < pair.before)
+          dd.classList.add('is-reduced')
+      }
+      row.append(dt, dd)
+      container.append(row)
+    }
+    const referenceRow = document.createElement('div')
+    referenceRow.className = 'export-metric-row export-reference-row'
+    const referenceLabel = document.createElement('dt')
+    referenceLabel.textContent = '引用'
+    const referenceCode = document.createElement('code')
+    referenceCode.textContent = analysis.reference
+    referenceRow.append(referenceLabel, referenceCode)
+    container.append(referenceRow)
   }
 
   async handleExportSvg(): Promise<void> {
     try {
-      const exported = buildSvgExport(this.state.document, this.state.fileName, this.currentExportOptions())
-      const saved = await saveSvgFile({ text: exported.content, suggestedName: exported.fileName, handle: null })
+      const analysis = buildSvgExportAnalysis(this.state.document, this.state.fileName, this.currentExportOptions())
+      const saved = await saveSvgFile({ text: analysis.content, suggestedName: analysis.fileName, handle: null })
       if (!saved)
         return
-      this.showBanner(`已导出 ${saved.name}`, 'info')
+      this.showBanner(`已导出 ${saved.name} · ${analysis.iconifyAddCommand}`, 'info')
     }
     catch (error) {
       this.showBanner(`导出失败：${errorMessage(error)}`, 'error')
@@ -715,12 +924,181 @@ export class DrawApp {
 
   async handleCopySource(): Promise<void> {
     try {
-      const exported = buildSvgExport(this.state.document, this.state.fileName, this.currentExportOptions())
-      await copyTextToClipboard(exported.content)
-      this.showBanner('已复制 SVG 源码', 'info')
+      const analysis = buildSvgExportAnalysis(this.state.document, this.state.fileName, this.currentExportOptions())
+      await copyTextToClipboard(analysis.content)
+      this.showBanner(`已复制 SVG 源码（${analysis.metrics.rawBytes.after} 字节）`, 'info')
     }
     catch (error) {
       this.showBanner(`复制失败：${errorMessage(error)}`, 'error')
+    }
+  }
+
+  private async handleCopyExport(kind: string): Promise<void> {
+    try {
+      const options = this.currentExportOptions()
+      const analysis = buildSvgExportAnalysis(this.state.document, this.state.fileName, options)
+      const selectedPath = this.singleSelectedPathElement()
+      const selectedSnippet = selectedPath
+        ? buildPathExportSnippet(selectedPath, options)
+        : null
+      let text: string
+      let label: string
+      switch (kind) {
+        case 'svg':
+          text = analysis.content
+          label = 'SVG 源码'
+          break
+        case 'body':
+          text = analysis.body
+          label = 'body'
+          break
+        case 'd':
+          text = selectedSnippet
+            ? selectedSnippet.d
+            : analysis.paths.map(path => path.d).join(' ')
+          label = 'path d'
+          break
+        case 'path':
+          text = selectedSnippet
+            ? selectedSnippet.markup
+            : analysis.paths.map(path => path.markup).join('')
+          label = 'path 片段'
+          break
+        case 'iconify':
+          text = analysis.iconifyJson
+          label = 'Iconify JSON'
+          break
+        case 'reference':
+          text = analysis.reference
+          label = '引用'
+          break
+        default:
+          return
+      }
+      await copyTextToClipboard(text)
+      this.showBanner(`已复制 ${label}`, 'info')
+    }
+    catch (error) {
+      this.showBanner(`复制失败：${errorMessage(error)}`, 'error')
+    }
+  }
+
+  private singleSelectedPathElement(): SvgElement | null {
+    const paths = this.getSelectedElements()
+      .map(item => item.element)
+      .filter(element => element.name.toLowerCase() === 'path')
+    return paths.length === 1
+      ? paths[0]!
+      : null
+  }
+
+  private async loadIconBrowserCatalog(): Promise<void> {
+    this.iconBrowserStatusEl.textContent = '加载中…'
+    try {
+      const response = await fetch('/icons/metrics.json', {
+        headers: { Accept: 'application/json' },
+      })
+      if (!response.ok)
+        throw new Error(`HTTP ${response.status}`)
+      const payload: unknown = await response.json()
+      this.iconCatalog = parseIconCatalog(payload)
+      if (this.iconCatalog.length === 0) {
+        this.iconBrowserStatusEl.textContent = '未发现可用命名空间图标'
+        this.iconBrowserListEl.replaceChildren()
+        return
+      }
+      const total = this.iconCatalog.reduce((sum, entry) => sum + entry.icons.length, 0)
+      this.iconBrowserStatusEl.textContent = `共 ${total} 个图标（只读）`
+      this.renderIconBrowserList()
+    }
+    catch {
+      this.iconBrowserStatusEl.textContent = '无法加载 /icons/metrics.json（需要站点同源静态资源）'
+      this.iconBrowserListEl.replaceChildren()
+    }
+  }
+
+  private renderIconBrowserList(): void {
+    const container = this.iconBrowserListEl
+    if (this.iconCatalog.length === 0) {
+      container.replaceChildren()
+      return
+    }
+    const filtered = filterIconCatalog(this.iconCatalog, this.iconBrowserQuery)
+    container.replaceChildren()
+    if (filtered.length === 0) {
+      const empty = document.createElement('p')
+      empty.className = 'empty-hint'
+      empty.textContent = '没有匹配的图标'
+      container.append(empty)
+      return
+    }
+    for (const entry of filtered) {
+      const group = document.createElement('div')
+      group.className = 'icon-browser-group'
+      const prefix = document.createElement('div')
+      prefix.className = 'icon-browser-prefix'
+      prefix.textContent = entry.prefix
+      const grid = document.createElement('div')
+      grid.className = 'icon-browser-grid'
+      for (const name of entry.icons) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'icon-browser-item'
+        button.dataset.iconPrefix = entry.prefix
+        button.dataset.iconName = name
+        button.title = `${entry.prefix}:${name}`
+        button.setAttribute('aria-label', `打开 ${entry.prefix}:${name}`)
+        const path = namespaceIconPath(entry.prefix, name)
+        if (path) {
+          const img = document.createElement('img')
+          img.src = path
+          img.alt = ''
+          img.loading = 'lazy'
+          img.draggable = false
+          button.append(img)
+        }
+        const caption = document.createElement('span')
+        caption.textContent = name
+        button.append(caption)
+        grid.append(button)
+      }
+      group.append(prefix, grid)
+      container.append(group)
+    }
+  }
+
+  private async handleIconBrowserClick(event: MouseEvent): Promise<void> {
+    const target = event.target instanceof Element
+      ? event.target.closest<HTMLButtonElement>('[data-icon-prefix]')
+      : null
+    const prefix = target?.dataset.iconPrefix
+    const name = target?.dataset.iconName
+    if (!prefix || !name)
+      return
+    const path = namespaceIconPath(prefix, name)
+    if (!path)
+      return
+    await this.openNamespaceIcon(prefix, name, path)
+  }
+
+  private async openNamespaceIcon(prefix: string, name: string, path: string): Promise<void> {
+    if (!(await this.confirmDiscard()))
+      return
+    try {
+      const response = await fetch(path, {
+        headers: { Accept: 'image/svg+xml' },
+      })
+      if (!response.ok)
+        throw new Error(`HTTP ${response.status}`)
+      const text = await response.text()
+      const next = loadWorkspaceSvg(text, `${name}.svg`)
+      this.fileHandle = null
+      this.sourcePrefix = prefix
+      this.loadDocumentState(next)
+      this.showBanner(`已打开 ${prefix}:${name}`, 'info')
+    }
+    catch (error) {
+      this.showBanner(`无法打开 ${prefix}:${name}：${errorMessage(error)}`, 'error')
     }
   }
 
@@ -1682,6 +2060,7 @@ export class DrawApp {
     if (document.activeElement !== this.docViewboxEl)
       this.docViewboxEl.value = summary.viewBox ?? ''
     this.renderPreviewStrip()
+    this.refreshExportPanel()
   }
 
   private renderCanvas(): void {
