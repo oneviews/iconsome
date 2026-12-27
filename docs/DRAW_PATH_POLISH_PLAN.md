@@ -1,6 +1,7 @@
 # draw path-first 编辑器打磨计划（M28–M32）
 
 状态：M28–M32 全部完成
+后续计划：[docs/DRAW_EDITOR_UX_PLAN.md](DRAW_EDITOR_UX_PLAN.md)（M33–M36：双模式编辑、四区布局、移动步长、Google Material keylines）
 关联 Epic：[Epic #197 draw path-first 编辑器打磨](https://github.com/oneviews/iconsome/issues/197)
 规划任务：[Task #203 落盘 draw path 打磨计划与看板编排](https://github.com/oneviews/iconsome/issues/203)
 

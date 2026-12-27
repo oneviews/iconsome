@@ -3,7 +3,7 @@
 功能 ① **单图标编辑器**：编辑单个 SVG 图标（画布、节点/路径、属性、导出）。
 
 - 依赖：`@iconsome/svg`、`@iconsome/ui`
-- 计划：[docs/DRAW_PATH_POLISH_PLAN.md](../../docs/DRAW_PATH_POLISH_PLAN.md)（M28–M32）
+- 计划：[docs/DRAW_PATH_POLISH_PLAN.md](../../docs/DRAW_PATH_POLISH_PLAN.md)（M28–M32，已完成）、[docs/DRAW_EDITOR_UX_PLAN.md](../../docs/DRAW_EDITOR_UX_PLAN.md)（M33–M36，待确认/按队列推进）
 - 实现任务：见 milestone **M1** 中 `area: draw` 的 issue
 
 ## 当前能力（工作区）
