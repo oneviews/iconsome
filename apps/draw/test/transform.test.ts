@@ -2,7 +2,14 @@ import type { SvgDocument } from '@iconsome/svg'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { getAttribute, getRootElement, parseSvg } from '@iconsome/svg'
-import { alignSelection, getSelectionBBox, transformSelection } from '../src/transform.ts'
+import {
+  alignSelection,
+  distributeSelection,
+  getSelectionBBox,
+  setSelectionBBox,
+  transformSelection,
+  transformSelectionMatrix,
+} from '../src/transform.ts'
 import { findElementByPath, getElementBBoxInRoot } from '../src/tree.ts'
 
 function bboxOf(document: SvgDocument, path: number[]) {
@@ -247,4 +254,65 @@ test('aligns path elements by baking translations and rounds to canonical precis
   assert.equal(getAttribute(findElementByPath(root, [1])!, 'd'), 'M6 4 L10 4 L10 6 L6 6 Z')
   closeBBox(bboxOf(aligned, [0]), { x: 6, y: 4, width: 4, height: 2 })
   closeBBox(bboxOf(aligned, [1]), { x: 6, y: 4, width: 4, height: 2 })
+})
+
+test('applies arbitrary matrices and moves/resizes selection bounding boxes', () => {
+  const doc = parseSvg('<svg viewBox="0 0 24 24"><path d="M2 4 H6 V6 H2 Z"/><path d="M10 4 H14 V6 H10 Z"/></svg>')
+  const rotated = transformSelectionMatrix(doc, [
+    [0],
+  ], [0, 1, -1, 0, 10, 2])!
+  closeBBox(bboxOf(rotated, [0]), { x: 4, y: 4, width: 2, height: 4 })
+  assert.equal(getAttribute(findElementByPath(getRootElement(rotated), [0])!, 'transform'), undefined)
+
+  const moved = setSelectionBBox(doc, [
+    [0],
+  ], { x: 5, y: 8 })!
+  closeBBox(bboxOf(moved, [0]), { x: 5, y: 8, width: 4, height: 2 })
+  const resized = setSelectionBBox(doc, [
+    [0],
+  ], { width: 8, height: 4 })!
+  closeBBox(bboxOf(resized, [0]), { x: 2, y: 4, width: 8, height: 4 })
+  const both = setSelectionBBox(doc, [
+    [0],
+    [1],
+  ], { x: 0, y: 0, width: 8, height: 4 })!
+  closeBBox(bboxOf(both, [0]), { x: 0, y: 0, width: 8 / 3, height: 4 })
+  closeBBox(bboxOf(both, [1]), {
+    x: 16 / 3,
+    y: 0,
+    width: 8 / 3,
+    height: 4,
+  })
+  assert.equal(setSelectionBBox(doc, [
+    [0],
+  ], { width: 0 }), null)
+  assert.equal(setSelectionBBox(doc, [
+    [0],
+  ], { x: Number.NaN }), null)
+  assert.equal(transformSelectionMatrix(doc, [
+    [9],
+  ], [1, 0, 0, 1, 1, 1]), null)
+})
+
+test('distributes three or more elements with equal gaps', () => {
+  const doc = parseSvg('<svg viewBox="0 0 24 24"><path d="M0 0 H2 V2 H0 Z"/><path d="M4 0 H6 V2 H4 Z"/><path d="M20 0 H22 V2 H20 Z"/></svg>')
+  const horizontal = distributeSelection(doc, [
+    [0],
+    [1],
+    [2],
+  ], 'horizontal')!
+  closeBBox(bboxOf(horizontal, [0]), { x: 0, y: 0, width: 2, height: 2 })
+  closeBBox(bboxOf(horizontal, [1]), { x: 10, y: 0, width: 2, height: 2 })
+  closeBBox(bboxOf(horizontal, [2]), { x: 20, y: 0, width: 2, height: 2 })
+  const verticalDoc = parseSvg('<svg viewBox="0 0 24 24"><path d="M0 0 H2 V2 H0 Z"/><path d="M0 3 H2 V5 H0 Z"/><path d="M0 20 H2 V22 H0 Z"/></svg>')
+  const vertical = distributeSelection(verticalDoc, [
+    [0],
+    [1],
+    [2],
+  ], 'vertical')!
+  closeBBox(bboxOf(vertical, [1]), { x: 0, y: 10, width: 2, height: 2 })
+  assert.equal(distributeSelection(doc, [
+    [0],
+    [1],
+  ], 'horizontal'), null)
 })

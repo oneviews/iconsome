@@ -152,7 +152,7 @@ site     ──▶ iconify, lexicon, expression, ui
   - M28 draw 编辑内核与 path 真相（[#198](https://github.com/oneviews/iconsome/issues/198)）· ✅ 已完成
   - M29 draw 节点与子路径编辑补齐（[#199](https://github.com/oneviews/iconsome/issues/199)）· ✅ 已完成
   - M30 draw 钢笔与路径创建（[#200](https://github.com/oneviews/iconsome/issues/200)）· ✅ 已完成
-  - M31 draw 元素管理、变换与尺寸精修（[#201](https://github.com/oneviews/iconsome/issues/201)）
+  - M31 draw 元素管理、变换与尺寸精修（[#201](https://github.com/oneviews/iconsome/issues/201)）· ✅ 已完成
   - M32 draw 导出度量与命名空间/派生字闭环（[#202](https://github.com/oneviews/iconsome/issues/202)）
   - 已确认决策：编辑期 transform 烘焙进 `d`；曲线简化折线+拟合两档；纯几何工具下沉 `@iconsome/svg`；draw 不做布尔/描边转轮廓；draw 增加只读命名空间图标浏览器。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。

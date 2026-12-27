@@ -159,3 +159,21 @@ const path = penPathCommands([
 
 - `penPathCommands(anchors, { closed })`：钢笔锚点（角点输出 `L`，带 `in`/`out` 控制点输出 `C`）构建路径，闭合时追加回起点线段与 `Z`；`appendPenCommands(baseCommands, anchors, { closed })` 在开放路径末端追加锚点并可闭合；`polylinePathCommands(points, { closed })` 构建折线/多边形。
 - `freehandPathCommands(points, { tolerance, closed })`：使用 `fitPointCurves` 将手绘点列拟合为平滑三次贝塞尔路径（容差控制误差）。
+
+
+## 参考线吸附（M31）
+
+```ts
+import { computeGuideSnap, computeGuideSnapInBox } from '@iconsome/svg'
+
+const snap = computeGuideSnapInBox(
+  { x: 4, y: 4, width: 6, height: 6 },
+  [{ x: 20, y: 4, width: 6, height: 6 }],
+  { dx: 9.8, dy: 0 },
+  { x: 0, y: 0, width: 24, height: 24 },
+  0.6,
+)
+// snap.adjustmentX / snap.adjustmentY / snap.guides：吸附位移与对齐参考线（x/y 轴及坐标）
+```
+
+- `computeGuideSnapInBox(moving, others, delta, canvas, threshold)` 对拖拽包围盒的边缘/中心与其他元素及画布边缘/中心进行吸附，支持任意 `viewBox` 原点；`computeGuideSnap(moving, others, delta, canvasWidth, canvasHeight, threshold)` 为原点 `0,0` 的兼容签名；draw 与 compose 共用同一实现。

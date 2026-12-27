@@ -10,6 +10,7 @@ import {
   DRAW_STYLE_PRESETS,
   duplicateElements,
   getDrawStyleAttributes,
+  moveElementToIndex,
   reorderElements,
 } from '../src/elements.ts'
 import { findElementByPath, getElementBBoxInRoot } from '../src/tree.ts'
@@ -196,4 +197,19 @@ test('offers line and solid drawing style presets for shapes and path creation',
   const solidPath = createPathElementFromData('M0 0 H4 V4 H0 Z', 'solid')
   assert.equal(getAttribute(solidPath, 'fill'), 'currentColor')
   assert.equal(getAttribute(solidPath, 'stroke'), undefined)
+})
+
+test('moves a root element to a target index and reports old→new index mapping', () => {
+  const doc = parseSvg('<svg viewBox="0 0 24 24"><path id="a" d="M0 0"/><path id="b" d="M1 1"/><path id="c" d="M2 2"/></svg>')
+  const moved = moveElementToIndex(doc, 0, 2)!
+  const root = getRootElement(moved.document)
+  assert.deepEqual(root.children.map(child => child.type === 'element'
+    ? getAttribute(child, 'id')
+    : null), ['b', 'c', 'a'])
+  assert.equal(moved.indexMap.get(0), 2)
+  assert.equal(moved.indexMap.get(1), 0)
+  assert.equal(moved.indexMap.get(2), 1)
+  assert.equal(moveElementToIndex(doc, 1, 1), null)
+  assert.equal(moveElementToIndex(doc, 0, 5), null)
+  assert.equal(moveElementToIndex(doc, -1, 1), null)
 })

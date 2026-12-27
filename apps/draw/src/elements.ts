@@ -218,6 +218,37 @@ export function duplicateElements(document: SvgDocument, paths: readonly Element
   }
 }
 
+/** Moves one root-level element to a target root index, returning the old→new index mapping. */
+export function moveElementToIndex(
+  document: SvgDocument,
+  sourceIndex: number,
+  targetIndex: number,
+): { document: SvgDocument, indexMap: Map<number, number> } | null {
+  const root = getRootElement(document)
+  const count = root.children.length
+  if (!Number.isInteger(sourceIndex) || !Number.isInteger(targetIndex))
+    return null
+  if (sourceIndex < 0 || sourceIndex >= count || targetIndex < 0 || targetIndex >= count)
+    return null
+  if (sourceIndex === targetIndex)
+    return null
+  const children = [...root.children]
+  const order = children.map((_, index) => index)
+  const [moved] = children.splice(sourceIndex, 1)
+  const [movedOrder] = order.splice(sourceIndex, 1)
+  children.splice(targetIndex, 0, moved!)
+  order.splice(targetIndex, 0, movedOrder!)
+  const indexMap = new Map<number, number>()
+  order.forEach((originalIndex, newIndex) => indexMap.set(originalIndex, newIndex))
+  return {
+    document: replaceRoot(document, {
+      ...root,
+      children,
+    }),
+    indexMap,
+  }
+}
+
 /** Reorders root-level selected elements. Returns null when no movement is possible. */
 export function reorderElements(
   document: SvgDocument,

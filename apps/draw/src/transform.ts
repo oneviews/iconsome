@@ -64,6 +64,130 @@ export function transformSelection(
   return next
 }
 
+/** Applies an arbitrary global matrix to selected elements (baking path coordinates). */
+export function transformSelectionMatrix(
+  document: SvgDocument,
+  paths: readonly ElementPath[],
+  matrix: Matrix,
+): SvgDocument | null {
+  const targets = topLevelPaths(paths)
+  if (targets.length === 0)
+    return null
+  if (!matrix.every(Number.isFinite))
+    return null
+  let next = document
+  for (const path of targets) {
+    const updated = applyGlobalMatrix(next, path, matrix)
+    if (!updated)
+      return null
+    next = updated
+  }
+  return next
+}
+
+/** Moves/resizes the selection bounding box to the requested coordinates/dimensions. */
+export function setSelectionBBox(
+  document: SvgDocument,
+  paths: readonly ElementPath[],
+  update: { x?: number, y?: number, width?: number, height?: number },
+): SvgDocument | null {
+  const targets = topLevelPaths(paths)
+  if (targets.length === 0)
+    return null
+  const bbox = getSelectionBBox(document, targets)
+  if (!bbox)
+    return null
+  const values = [
+    update.x,
+    update.y,
+    update.width,
+    update.height,
+  ]
+  if (values.some(value => value !== undefined && !Number.isFinite(value)))
+    return null
+  if (update.width !== undefined && (update.width <= 0 || bbox.width <= 0))
+    return null
+  if (update.height !== undefined && (update.height <= 0 || bbox.height <= 0))
+    return null
+  const scaleX = update.width !== undefined
+    ? update.width / bbox.width
+    : 1
+  const scaleY = update.height !== undefined
+    ? update.height / bbox.height
+    : 1
+  const targetX = update.x ?? bbox.x
+  const targetY = update.y ?? bbox.y
+  const matrix = multiplyMatrices(
+    translateMatrix(targetX, targetY),
+    multiplyMatrices(scaleMatrix(scaleX, scaleY), translateMatrix(-bbox.x, -bbox.y)),
+  )
+  return transformSelectionMatrix(document, targets, matrix)
+}
+
+/** Distributes three or more selected elements with equal gaps along an axis. */
+export function distributeSelection(
+  document: SvgDocument,
+  paths: readonly ElementPath[],
+  axis: 'horizontal' | 'vertical',
+): SvgDocument | null {
+  const targets = topLevelPaths(paths)
+  if (targets.length < 3)
+    return null
+  const root = getRootElement(document)
+  const boxes: Array<{ path: ElementPath, box: BBox }> = []
+  for (const path of targets) {
+    const element = findElementByPath(root, path)
+    if (!element)
+      continue
+    const box = getElementBBoxInRoot(root, element, path, document)
+    if (!box)
+      continue
+    boxes.push({ path, box })
+  }
+  if (boxes.length < 3)
+    return null
+  const horizontal = axis === 'horizontal'
+  boxes.sort((a, b) => horizontal
+    ? a.box.x - b.box.x
+    : a.box.y - b.box.y)
+  const first = boxes[0]!
+  const last = boxes[boxes.length - 1]!
+  const start = horizontal
+    ? first.box.x
+    : first.box.y
+  const end = horizontal
+    ? last.box.x + last.box.width
+    : last.box.y + last.box.height
+  const totalSize = boxes.reduce((sum, item) => sum + (horizontal
+    ? item.box.width
+    : item.box.height), 0)
+  const gap = (end - start - totalSize) / (boxes.length - 1)
+  let next = document
+  let cursor = start + (horizontal
+    ? first.box.width
+    : first.box.height) + gap
+  for (let index = 1; index < boxes.length - 1; index++) {
+    const item = boxes[index]!
+    const current = horizontal
+      ? item.box.x
+      : item.box.y
+    const delta = cursor - current
+    if (Math.abs(delta) > 1e-9) {
+      const matrix = horizontal
+        ? translateMatrix(delta, 0)
+        : translateMatrix(0, delta)
+      const updated = applyGlobalMatrix(next, item.path, matrix)
+      if (!updated)
+        return null
+      next = updated
+    }
+    cursor += (horizontal
+      ? item.box.width
+      : item.box.height) + gap
+  }
+  return next
+}
+
 /** Aligns selected elements to their combined selection bounds. */
 export function alignSelection(
   document: SvgDocument,
