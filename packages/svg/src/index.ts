@@ -45,6 +45,13 @@ export { maxPathCoordinateError, optimizePathData, optimizePathDataWithMetrics }
 export type { OptimizePathOptions, PathOptimizationResult } from './optimize.ts'
 export { parseSvg } from './parse.ts'
 export {
+  appendPenCommands,
+  freehandPathCommands,
+  penPathCommands,
+  polylinePathCommands,
+} from './path-build.ts'
+export type { PenAnchor, PenPathOptions } from './path-build.ts'
+export {
   alignPathNodes,
   closestPathSegment,
   closeSubpath,
@@ -75,6 +82,7 @@ export type {
 } from './path-editing.ts'
 export {
   fitPathCurves,
+  fitPointCurves,
   measurePathDeviation,
   simplifyPathCommands,
   tidyPathCommands,

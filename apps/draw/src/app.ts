@@ -1,7 +1,7 @@
-import type { ArcParametersUpdate, NodeAlignMode, PathCommand, Point, SvgDocument, SvgElement, SvgNode } from '@iconsome/svg'
+import type { ArcParametersUpdate, NodeAlignMode, PathCommand, PenAnchor, Point, SvgDocument, SvgElement, SvgNode } from '@iconsome/svg'
 import type { SiteThemePreference, ThemeStorageLike } from '@iconsome/ui'
 import type { FileHandleLike } from './browser-files.ts'
-import type { DrawTool, ElementReorderDirection } from './elements.ts'
+import type { DrawStylePreset, DrawTool, ElementReorderDirection, ShapeDragTool } from './elements.ts'
 import type { ExportSizePreset, SvgExportOptions } from './export.ts'
 import type { HistoryState } from './history.ts'
 import type { PathControlKind } from './path-edit.ts'
@@ -13,6 +13,7 @@ import type { ViewSize, ViewState } from './view.ts'
 import type { DrawWorkspaceState, ViewBox } from './workspace.ts'
 import {
   alignPathNodes,
+  appendPenCommands,
   buildPathSnapTargets,
   closestPathSegment,
   closeSubpath,
@@ -23,6 +24,7 @@ import {
   deleteSubpath,
   duplicateSubpath,
   fitPathCurves,
+  freehandPathCommands,
   getAttribute,
   getRootElement,
   isNodeSmooth,
@@ -34,6 +36,8 @@ import {
   openSubpath,
   parsePathData,
   parsePathStructure,
+  penPathCommands,
+  polylinePathCommands,
   reverseSubpath,
   serializePathData,
   setNodeCorner,
@@ -60,9 +64,12 @@ import { parseDrawLaunch } from './deeplink.ts'
 import {
   appendElement,
   constrainShapeDrag,
+  createPathElementFromData,
   createShapeElement,
+  DEFAULT_DRAW_STYLE_PRESET,
   deleteElements,
   duplicateElements,
+  getDrawStyleAttributes,
   reorderElementsWithPaths,
   SHAPE_TOOLS,
 } from './elements.ts'
@@ -124,9 +131,27 @@ interface PathContext {
 
 interface ShapeDragState {
   pointerId: number
-  tool: Exclude<DrawTool, 'select'>
+  tool: ShapeDragTool
   start: Point
   end: Point
+  preview: SVGElement
+}
+
+interface PenDraftState {
+  mode: 'pen' | 'polyline'
+  anchors: PenAnchor[]
+  baseCommands: PathCommand[] | null
+  basePath: ElementPath | null
+  baseStart: Point | null
+  baseElementId: string | null
+  preview: SVGElement
+  drag: { pointerId: number, anchorIndex: number, moved: boolean } | null
+  hover: Point | null
+}
+
+interface FreehandDragState {
+  pointerId: number
+  points: Point[]
   preview: SVGElement
 }
 
@@ -164,6 +189,7 @@ interface MarqueeState {
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const PATH_PRECISION = 4
+const PREVIEW_SIZES = [16, 24, 32, 48, 64] as const
 
 const SHELL_HTML = `
 <div class="draw-app">
@@ -187,7 +213,17 @@ const SHELL_HTML = `
         <button type="button" class="tool-button" data-tool="rect" title="矩形（R）" aria-pressed="false">矩形</button>
         <button type="button" class="tool-button" data-tool="ellipse" title="圆形/椭圆（E）" aria-pressed="false">椭圆</button>
         <button type="button" class="tool-button" data-tool="line" title="线段（L）" aria-pressed="false">线段</button>
+        <button type="button" class="tool-button" data-tool="pen" title="钢笔（P）：点击加点、拖拽拉曲线手柄、点击起点闭合" aria-pressed="false">钢笔</button>
+        <button type="button" class="tool-button" data-tool="polyline" title="折线/多边形（Y）：点击加点、点击起点闭合" aria-pressed="false">折线</button>
+        <button type="button" class="tool-button" data-tool="freehand" title="手绘（B）：自由笔划并拟合平滑曲线" aria-pressed="false">手绘</button>
       </div>
+      <label class="draw-style-field">
+        <span>样式</span>
+        <select class="prop-input" data-role="draw-style" aria-label="绘制样式">
+          <option value="line">线框（描边）</option>
+          <option value="solid">实心（填充）</option>
+        </select>
+      </label>
       <span class="toolbar-divider" aria-hidden="true"></span>
       <button type="button" class="tool-button" data-action="export" title="导出为 SVG 文件">导出 SVG</button>
       <button type="button" class="tool-button" data-action="copy" title="复制 SVG 源码">复制源码</button>
@@ -212,14 +248,20 @@ const SHELL_HTML = `
           <button type="button" class="icon-button" data-view-action="zoom-in" title="放大（Ctrl/Cmd + +）" aria-label="放大">＋</button>
           <button type="button" class="tool-button compact" data-view-action="fit" title="适应画布（Ctrl/Cmd + 0）">适应</button>
           <button type="button" class="tool-button compact is-active" data-view-action="toggle-grid" title="显示/隐藏网格" aria-pressed="true">网格</button>
+          <button type="button" class="tool-button compact is-active" data-view-action="toggle-guides" title="显示/隐藏辅助线（安全区 / keyline / 中心线）" aria-pressed="true">辅助线</button>
         </div>
       </div>
       <div class="canvas-stage" data-role="stage" tabindex="0" aria-label="图标画布">
         <svg class="viewport-svg" data-role="viewport" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="图标画布"></svg>
-        <div class="canvas-help" aria-hidden="true">滚轮缩放 · 拖拽平移 · Space+拖拽平移 · Shift/Ctrl 点击多选</div>
+        <div class="canvas-help" aria-hidden="true">滚轮缩放 · 拖拽平移 · Space+拖拽平移 · Shift/Ctrl 点击多选 · P 钢笔 / Y 折线 / B 手绘</div>
       </div>
     </section>
     <aside class="properties-panel" aria-label="属性面板">
+      <section class="panel-section preview-section">
+        <h2 class="panel-title">多尺寸预览</h2>
+        <div class="preview-strip" data-role="preview-strip" aria-label="多尺寸预览"></div>
+        <label class="export-check"><input type="checkbox" data-role="preview-dark" /> 深色背景预览</label>
+      </section>
       <section class="panel-section">
         <h2 class="panel-title">文档</h2>
         <dl class="prop-list" data-role="doc-props"></dl>
@@ -284,6 +326,10 @@ export class DrawApp {
   private readonly viewportSvg: SVGSVGElement
   private readonly zoomValueEl: HTMLElement
   private readonly gridButtonEl: HTMLButtonElement
+  private readonly guidesButtonEl: HTMLButtonElement
+  private readonly drawStyleEl: HTMLSelectElement
+  private readonly previewStripEl: HTMLElement
+  private readonly previewDarkEl: HTMLInputElement
   private readonly pathSectionEl: HTMLElement
   private readonly pathEditorEl: HTMLElement
   private readonly undoButtonEl: HTMLButtonElement
@@ -304,6 +350,7 @@ export class DrawApp {
   private worldGroupEl: SVGGElement | null = null
   private selectionLayerEl: SVGGElement | null = null
   private nodeOverlayEl: SVGGElement | null = null
+  private guidesLayerEl: SVGGElement | null = null
   private activeNodeIndex: number | null = null
   private selectedNodeIndices: number[] = []
   private marqueeState: MarqueeState | null = null
@@ -311,6 +358,10 @@ export class DrawApp {
   private simplifyMode: PathSimplifyMode = 'polyline'
   private pathTolerance = 0.5
   private activeTool: DrawTool = 'select'
+  private drawStyle: DrawStylePreset = DEFAULT_DRAW_STYLE_PRESET
+  private guidesVisible = true
+  private penDraft: PenDraftState | null = null
+  private freehandDrag: FreehandDragState | null = null
   private nodeDrag: NodeDragState | null = null
   private shapeDrag: ShapeDragState | null = null
   private elementDrag: ElementDragState | null = null
@@ -340,6 +391,10 @@ export class DrawApp {
     this.viewportSvg = this.query<SVGSVGElement>('[data-role="viewport"]')
     this.zoomValueEl = this.query('[data-role="zoom-value"]')
     this.gridButtonEl = this.query<HTMLButtonElement>('[data-view-action="toggle-grid"]')
+    this.guidesButtonEl = this.query<HTMLButtonElement>('[data-view-action="toggle-guides"]')
+    this.drawStyleEl = this.query<HTMLSelectElement>('[data-role="draw-style"]')
+    this.previewStripEl = this.query<HTMLElement>('[data-role="preview-strip"]')
+    this.previewDarkEl = this.query<HTMLInputElement>('[data-role="preview-dark"]')
     this.pathSectionEl = this.query('[data-role="path-section"]')
     this.pathEditorEl = this.query('[data-role="path-editor"]')
     this.undoButtonEl = this.query<HTMLButtonElement>('[data-action="undo"]')
@@ -365,6 +420,16 @@ export class DrawApp {
       button.addEventListener('click', () => this.handleViewAction(button.dataset.viewAction ?? ''))
     for (const button of root.querySelectorAll<HTMLButtonElement>('[data-tool]'))
       button.addEventListener('click', () => this.setActiveTool(button.dataset.tool as DrawTool))
+    this.drawStyleEl.value = this.drawStyle
+    this.drawStyleEl.addEventListener('change', () => {
+      this.drawStyle = this.drawStyleEl.value === 'solid'
+        ? 'solid'
+        : 'line'
+      this.refreshDraftPreviewStyle()
+    })
+    this.previewDarkEl.addEventListener('change', () => {
+      this.renderPreviewStrip()
+    })
     this.themeToggleEl.addEventListener('click', () => {
       this.themePreference = nextSiteThemePreference(this.themePreference)
       saveSiteThemePreference(this.themePreference, DrawApp.readThemeStorage())
@@ -622,6 +687,12 @@ export class DrawApp {
         this.view = toggleGridView(this.view)
         this.applyViewTransform()
         break
+      case 'toggle-guides':
+        this.guidesVisible = !this.guidesVisible
+        this.guidesButtonEl.classList.toggle('is-active', this.guidesVisible)
+        this.guidesButtonEl.setAttribute('aria-pressed', String(this.guidesVisible))
+        this.renderGuides()
+        break
     }
   }
 
@@ -657,7 +728,12 @@ export class DrawApp {
       : null
     if (this.activeTool !== 'select' && event.button === 0 && !this.spacePressed) {
       this.elementPointerHandled = true
-      this.startShapeDrag(event)
+      if (this.activeTool === 'pen' || this.activeTool === 'polyline')
+        this.handleDraftPointerDown(event)
+      else if (this.activeTool === 'freehand')
+        this.startFreehandDrag(event)
+      else
+        this.startShapeDrag(event)
       return
     }
     const nodeHandle = target?.closest<SVGElement>('.node-handle')
@@ -709,6 +785,21 @@ export class DrawApp {
   }
 
   private readonly handlePointerMove = (event: PointerEvent): void => {
+    if (this.freehandDrag && this.freehandDrag.pointerId === event.pointerId) {
+      this.updateFreehandDrag(event)
+      return
+    }
+    if (this.penDraft?.drag && this.penDraft.drag.pointerId === event.pointerId) {
+      this.updatePenHandleDrag(event)
+      return
+    }
+    if ((this.activeTool === 'pen' || this.activeTool === 'polyline') && this.penDraft && !this.spacePressed) {
+      const world = this.clientToWorld(event.clientX, event.clientY)
+      this.penDraft.hover = this.snapWorldPoint(world)
+      this.updateDraftPreview()
+      this.renderNodeOverlay()
+      return
+    }
     if (this.shapeDrag && this.shapeDrag.pointerId === event.pointerId) {
       this.updateShapeDrag(event)
       return
@@ -740,6 +831,14 @@ export class DrawApp {
   }
 
   private readonly handlePointerUp = (event: PointerEvent): void => {
+    if (this.freehandDrag && this.freehandDrag.pointerId === event.pointerId) {
+      this.finishFreehandDrag(event)
+      return
+    }
+    if (this.penDraft?.drag && this.penDraft.drag.pointerId === event.pointerId) {
+      this.finishPenHandleDrag(event)
+      return
+    }
     if (this.shapeDrag && this.shapeDrag.pointerId === event.pointerId) {
       this.finishShapeDrag(event)
       return
@@ -935,14 +1034,30 @@ export class DrawApp {
             ? 'ellipse'
             : toolKey === 'l'
               ? 'line'
-              : null
+              : toolKey === 'p'
+                ? 'pen'
+                : toolKey === 'y'
+                  ? 'polyline'
+                  : toolKey === 'b'
+                    ? 'freehand'
+                    : null
       if (tool) {
         event.preventDefault()
         this.setActiveTool(tool)
         return
       }
     }
+    if (event.key === 'Enter' && !typing && this.penDraft) {
+      event.preventDefault()
+      this.finishPenDraft(false)
+      return
+    }
     if ((event.key === 'Delete' || event.key === 'Backspace') && !typing) {
+      if (this.penDraft) {
+        event.preventDefault()
+        this.removeLastPenAnchor()
+        return
+      }
       if (this.activePathContext() && this.selectedNodeIndices.length > 0) {
         event.preventDefault()
         this.handleDeletePathNode()
@@ -957,6 +1072,11 @@ export class DrawApp {
     if (event.key === 'Escape') {
       if (!this.confirmEl.hidden)
         return
+      if (this.penDraft) {
+        event.preventDefault()
+        this.cancelPenDraft()
+        return
+      }
       if (this.activeTool !== 'select') {
         this.setActiveTool('select')
         return
@@ -1013,6 +1133,10 @@ export class DrawApp {
     }
     if (key === 'z' && !typing) {
       event.preventDefault()
+      if (!event.shiftKey && this.penDraft) {
+        this.removeLastPenAnchor()
+        return
+      }
       if (event.shiftKey)
         this.handleRedo()
       else
@@ -1112,6 +1236,10 @@ export class DrawApp {
   private setActiveTool(tool: DrawTool): void {
     if (!SHAPE_TOOLS.includes(tool))
       return
+    if (tool !== this.activeTool) {
+      this.cancelPenDraft()
+      this.cancelFreehandDrag()
+    }
     this.activeTool = tool
     this.clearNodeSelection()
     this.updateToolUi()
@@ -1128,6 +1256,8 @@ export class DrawApp {
   }
 
   private cancelActiveDrags(): void {
+    this.cancelPenDraft()
+    this.cancelFreehandDrag()
     if (this.shapeDrag) {
       this.shapeDrag.preview.remove()
       if (this.stageEl.hasPointerCapture(this.shapeDrag.pointerId))
@@ -1146,25 +1276,24 @@ export class DrawApp {
   }
 
   private startShapeDrag(event: PointerEvent): void {
-    if (this.activeTool === 'select')
+    if (this.activeTool !== 'rect' && this.activeTool !== 'ellipse' && this.activeTool !== 'line')
       return
     const tool = this.activeTool
     const start = this.snapWorldPoint(this.clientToWorld(event.clientX, event.clientY))
     let preview: SVGElement
     if (tool === 'rect') {
       preview = createSvgElement('rect')
-      preview.setAttribute('fill', 'currentColor')
+      applyDrawStyleAttributes(preview, this.drawStyle)
     }
     else if (tool === 'ellipse') {
       preview = createSvgElement('ellipse')
-      preview.setAttribute('fill', 'currentColor')
+      applyDrawStyleAttributes(preview, this.drawStyle)
     }
     else {
       preview = createSvgElement('line')
-      preview.setAttribute('fill', 'none')
-      preview.setAttribute('stroke', 'currentColor')
-      preview.setAttribute('stroke-width', '2')
-      preview.setAttribute('stroke-linecap', 'round')
+      applyDrawStyleAttributes(preview, this.drawStyle === 'line'
+        ? 'line'
+        : 'line')
     }
     preview.setAttribute('class', 'shape-preview')
     preview.setAttribute('opacity', '0.5')
@@ -1219,7 +1348,7 @@ export class DrawApp {
     drag.preview.remove()
     this.shapeDrag = null
     this.suppressClickOnce()
-    const shape = createShapeElement(drag.tool, drag.start, drag.end, { constrain: event.shiftKey })
+    const shape = createShapeElement(drag.tool, drag.start, drag.end, { constrain: event.shiftKey, style: this.drawStyle })
     if (!shape)
       return
     const root = getRootElement(this.state.document)
@@ -1358,6 +1487,7 @@ export class DrawApp {
       dd.textContent = value
       return [dt, dd]
     }))
+    this.renderPreviewStrip()
   }
 
   private renderCanvas(): void {
@@ -1410,6 +1540,11 @@ export class DrawApp {
     world.append(selectionLayer)
 
     svg.append(world)
+
+    const guidesLayer = createSvgElement('g')
+    guidesLayer.setAttribute('class', 'guides-layer')
+    this.guidesLayerEl = guidesLayer
+    svg.append(guidesLayer)
 
     const nodeOverlay = createSvgElement('g')
     nodeOverlay.setAttribute('class', 'node-overlay')
@@ -1967,6 +2102,440 @@ export class DrawApp {
     }
   }
 
+  private renderPreviewStrip(): void {
+    const strip = this.previewStripEl
+    if (!strip)
+      return
+    strip.classList.toggle('is-dark', this.previewDarkEl.checked)
+    const svg = serializeWorkspace(this.state)
+    strip.innerHTML = PREVIEW_SIZES.map(size => `<div class="preview-item" data-preview-size="${size}" title="${size}px 预览"><div class="preview-svg">${svg}</div><span class="preview-label">${size}</span></div>`).join('')
+  }
+
+  private renderGuides(): void {
+    const layer = this.guidesLayerEl
+    if (!layer)
+      return
+    layer.replaceChildren()
+    if (!this.guidesVisible)
+      return
+    const viewBox = this.currentViewBox
+    const inset = Math.min(viewBox.width, viewBox.height) * (2 / 24)
+    const width = viewBox.width - inset * 2
+    const height = viewBox.height - inset * 2
+    if (width <= 0 || height <= 0)
+      return
+    const topLeft = this.worldToScreen(viewBox.minX + inset, viewBox.minY + inset)
+    const bottomRight = this.worldToScreen(viewBox.minX + inset + width, viewBox.minY + inset + height)
+    const center = this.worldToScreen(viewBox.minX + viewBox.width / 2, viewBox.minY + viewBox.height / 2)
+    const safe = createSvgElement('rect')
+    safe.setAttribute('class', 'guide-safe')
+    setRectGeometry(safe, topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y)
+    const circle = createSvgElement('circle')
+    circle.setAttribute('class', 'guide-circle')
+    circle.setAttribute('cx', String(center.x))
+    circle.setAttribute('cy', String(center.y))
+    circle.setAttribute('r', String((Math.min(width, height) / 2) * this.view.zoom))
+    const vertical = createSvgElement('line')
+    vertical.setAttribute('class', 'guide-cross')
+    vertical.setAttribute('x1', String(center.x))
+    vertical.setAttribute('x2', String(center.x))
+    vertical.setAttribute('y1', String(topLeft.y))
+    vertical.setAttribute('y2', String(bottomRight.y))
+    const horizontal = createSvgElement('line')
+    horizontal.setAttribute('class', 'guide-cross')
+    horizontal.setAttribute('x1', String(topLeft.x))
+    horizontal.setAttribute('x2', String(bottomRight.x))
+    horizontal.setAttribute('y1', String(center.y))
+    horizontal.setAttribute('y2', String(center.y))
+    layer.append(safe, circle, vertical, horizontal)
+  }
+
+  private createDraftPreview(): SVGElement {
+    const preview = createSvgElement('path')
+    preview.setAttribute('class', 'draft-preview')
+    applyDrawStyleAttributes(preview, this.drawStyle)
+    preview.setAttribute('opacity', '0.65')
+    preview.setAttribute('pointer-events', 'none')
+    this.worldGroupEl?.append(preview)
+    return preview
+  }
+
+  private refreshDraftPreviewStyle(): void {
+    if (this.penDraft)
+      applyDrawStyleAttributes(this.penDraft.preview, this.drawStyle)
+    if (this.freehandDrag)
+      applyDrawStyleAttributes(this.freehandDrag.preview, this.drawStyle)
+  }
+
+  private buildDraftCommands(draft: PenDraftState, closed: boolean, includeHover: boolean): PathCommand[] {
+    const anchors = draft.anchors.map(anchor => ({
+      x: anchor.x,
+      y: anchor.y,
+      ...(anchor.out
+        ? {
+            out: { x: anchor.out.x, y: anchor.out.y },
+          }
+        : {}),
+      ...(anchor.in
+        ? {
+            in: { x: anchor.in.x, y: anchor.in.y },
+          }
+        : {}),
+    }))
+    if (draft.baseCommands) {
+      const appended = anchors.slice(1)
+      if (includeHover && draft.hover)
+        appended.push({ x: draft.hover.x, y: draft.hover.y })
+      if (appended.length === 0 && !closed)
+        return []
+      return appendPenCommands(draft.baseCommands, appended, { closed })
+    }
+    const working = [...anchors]
+    if (includeHover && draft.hover && working.length > 0)
+      working.push({ x: draft.hover.x, y: draft.hover.y })
+    return penPathCommands(working, { closed })
+  }
+
+  private updateDraftPreview(): void {
+    const draft = this.penDraft
+    if (!draft)
+      return
+    const commands = this.buildDraftCommands(draft, false, !draft.drag && draft.hover !== null)
+    if (commands.length === 0) {
+      draft.preview.removeAttribute('d')
+      return
+    }
+    draft.preview.setAttribute('d', normalizePathData(serializePathData(commands), PATH_PRECISION))
+  }
+
+  private draftConstrainedPoint(world: Point, previous: Point | undefined, constrain: boolean): Point {
+    if (!constrain || !previous)
+      return this.snapWorldPoint(world)
+    const dx = world.x - previous.x
+    const dy = world.y - previous.y
+    const length = Math.hypot(dx, dy)
+    if (length === 0) {
+      return {
+        x: round2(previous.x),
+        y: round2(previous.y),
+      }
+    }
+    const step = Math.PI / 4
+    const angle = Math.round(Math.atan2(dy, dx) / step) * step
+    return {
+      x: round2(previous.x + Math.cos(angle) * length),
+      y: round2(previous.y + Math.sin(angle) * length),
+    }
+  }
+
+  private handleDraftPointerDown(event: PointerEvent): void {
+    const mode = this.activeTool === 'pen'
+      ? 'pen'
+      : 'polyline'
+    event.preventDefault()
+    const world = this.clientToWorld(event.clientX, event.clientY)
+    const closeThreshold = Math.min(1.5, Math.max(0.5, 10 / Math.max(this.view.zoom, 0.01)))
+    let draft = this.penDraft
+    if (!draft) {
+      const context = this.activePathContext()
+      if (context && this.selection.length === 1) {
+        const structure = parsePathStructure(context.commands)
+        const subpath = structure.subpaths.length === 1
+          ? structure.subpaths[0]
+          : undefined
+        if (subpath && !subpath.closed && subpath.nodes.length > 0) {
+          const lastNode = subpath.nodes[subpath.nodes.length - 1]!
+          if (Math.hypot(world.x - lastNode.x, world.y - lastNode.y) <= closeThreshold) {
+            const preview = this.createDraftPreview()
+            this.penDraft = {
+              mode,
+              anchors: [
+                { x: lastNode.x, y: lastNode.y },
+              ],
+              baseCommands: context.commands.map(command => ({ ...command })) as PathCommand[],
+              basePath: context.selected.path,
+              baseStart: {
+                x: subpath.nodes[0]!.x,
+                y: subpath.nodes[0]!.y,
+              },
+              baseElementId: context.id,
+              preview,
+              drag: null,
+              hover: null,
+            }
+            this.updateDraftPreview()
+            this.renderNodeOverlay()
+            return
+          }
+        }
+      }
+      const preview = this.createDraftPreview()
+      draft = {
+        mode,
+        anchors: [],
+        baseCommands: null,
+        basePath: null,
+        baseStart: null,
+        baseElementId: null,
+        preview,
+        drag: null,
+        hover: null,
+      }
+      this.penDraft = draft
+    }
+    if (draft.mode !== mode)
+      return
+    const previous = draft.anchors[draft.anchors.length - 1]
+    const point = this.draftConstrainedPoint(world, previous, event.shiftKey)
+    const startPoint = draft.baseStart ?? draft.anchors[0]
+    const closeAnchorCount = draft.baseCommands
+      ? draft.anchors.length >= 1
+      : draft.anchors.length >= 2
+    if (startPoint && closeAnchorCount && Math.hypot(point.x - startPoint.x, point.y - startPoint.y) <= closeThreshold) {
+      this.finishPenDraft(true)
+      return
+    }
+    if (draft.anchors.length === 1 && startPoint && Math.hypot(point.x - startPoint.x, point.y - startPoint.y) <= closeThreshold)
+      return
+    draft.anchors.push({ x: point.x, y: point.y })
+    draft.hover = null
+    draft.drag = {
+      pointerId: event.pointerId,
+      anchorIndex: draft.anchors.length - 1,
+      moved: false,
+    }
+    this.stageEl.setPointerCapture(event.pointerId)
+    this.updateDraftPreview()
+    this.renderNodeOverlay()
+  }
+
+  private updatePenHandleDrag(event: PointerEvent): void {
+    const draft = this.penDraft
+    const drag = draft?.drag
+    if (!draft || !drag)
+      return
+    if (draft.mode !== 'pen')
+      return
+    const anchor = draft.anchors[drag.anchorIndex]
+    if (!anchor)
+      return
+    const point = this.snapWorldPoint(this.clientToWorld(event.clientX, event.clientY))
+    const dx = point.x - anchor.x
+    const dy = point.y - anchor.y
+    if (Math.hypot(dx, dy) < 0.25) {
+      anchor.out = null
+      anchor.in = null
+    }
+    else {
+      anchor.out = {
+        x: round2(anchor.x + dx),
+        y: round2(anchor.y + dy),
+      }
+      anchor.in = {
+        x: round2(anchor.x - dx),
+        y: round2(anchor.y - dy),
+      }
+      drag.moved = true
+    }
+    draft.hover = null
+    this.updateDraftPreview()
+    this.renderNodeOverlay()
+  }
+
+  private finishPenHandleDrag(event: PointerEvent): void {
+    const draft = this.penDraft
+    if (!draft?.drag)
+      return
+    if (this.stageEl.hasPointerCapture(event.pointerId))
+      this.stageEl.releasePointerCapture(event.pointerId)
+    draft.drag = null
+    this.updateDraftPreview()
+    this.renderNodeOverlay()
+  }
+
+  private finishPenDraft(closed: boolean): void {
+    const draft = this.penDraft
+    if (!draft)
+      return
+    if (draft.drag && this.stageEl.hasPointerCapture(draft.drag.pointerId))
+      this.stageEl.releasePointerCapture(draft.drag.pointerId)
+    const commands = this.buildDraftCommands(draft, closed, false)
+    draft.preview.remove()
+    this.penDraft = null
+    if (commands.length === 0 || (closed === false && draft.anchors.length < 2 && draft.baseCommands === null) || (draft.baseCommands && draft.anchors.length < 2 && !closed)) {
+      this.renderNodeOverlay()
+      return
+    }
+    if (draft.baseCommands && draft.basePath) {
+      if (draft.anchors.length < 2 && !closed) {
+        this.renderNodeOverlay()
+        return
+      }
+      const d = normalizePathData(serializePathData(commands), PATH_PRECISION)
+      const next = updateElementsAttributes(this.state.document, [draft.basePath], { d })
+      this.selection = draft.baseElementId
+        ? [draft.baseElementId]
+        : this.selection
+      this.applyDocumentEdit(next, { rebuildPanel: true })
+      this.setActiveTool('select')
+      this.showBanner(closed ? '路径已追加并闭合' : '路径已追加', 'info')
+      this.renderNodeOverlay()
+      return
+    }
+    if (draft.anchors.length < 2) {
+      this.renderNodeOverlay()
+      return
+    }
+    const d = normalizePathData(serializePathData(commands), PATH_PRECISION)
+    const element = createPathElementFromData(d, this.drawStyle)
+    const root = getRootElement(this.state.document)
+    const index = root.children.length
+    const next = appendElement(this.state.document, element)
+    this.selection = [
+      elementPathId([index]),
+    ]
+    this.applyDocumentEdit(next, { rebuildPanel: true })
+    this.setActiveTool('select')
+    this.showBanner(`已创建路径：${draft.anchors.length} 个节点${closed ? '（闭合）' : ''}`, 'info')
+    this.renderNodeOverlay()
+  }
+
+  private cancelPenDraft(): void {
+    const draft = this.penDraft
+    if (!draft)
+      return
+    if (draft.drag && this.stageEl.hasPointerCapture(draft.drag.pointerId))
+      this.stageEl.releasePointerCapture(draft.drag.pointerId)
+    draft.preview.remove()
+    this.penDraft = null
+    this.renderNodeOverlay()
+  }
+
+  private removeLastPenAnchor(): void {
+    const draft = this.penDraft
+    if (!draft)
+      return
+    const minimum = draft.baseCommands
+      ? 1
+      : 0
+    if (draft.anchors.length <= minimum) {
+      this.cancelPenDraft()
+      return
+    }
+    draft.anchors.pop()
+    if (draft.anchors.length === 0) {
+      this.cancelPenDraft()
+      return
+    }
+    draft.hover = null
+    this.updateDraftPreview()
+    this.renderNodeOverlay()
+  }
+
+  private startFreehandDrag(event: PointerEvent): void {
+    const point = this.snapWorldPoint(this.clientToWorld(event.clientX, event.clientY))
+    const preview = this.createDraftPreview()
+    this.freehandDrag = {
+      pointerId: event.pointerId,
+      points: [point],
+      preview,
+    }
+    preview.setAttribute('d', serializePathData(polylinePathCommands([point])))
+    this.clearNodeSelection()
+    event.preventDefault()
+    this.stageEl.setPointerCapture(event.pointerId)
+  }
+
+  private updateFreehandDrag(event: PointerEvent): void {
+    const drag = this.freehandDrag
+    if (!drag)
+      return
+    const point = this.snapWorldPoint(this.clientToWorld(event.clientX, event.clientY))
+    const last = drag.points[drag.points.length - 1]!
+    const minimumStep = Math.max(0.05, 1.5 / Math.max(this.view.zoom, 0.01))
+    if (Math.hypot(point.x - last.x, point.y - last.y) < minimumStep)
+      return
+    drag.points.push(point)
+    drag.preview.setAttribute('d', serializePathData(polylinePathCommands(drag.points)))
+  }
+
+  private finishFreehandDrag(event: PointerEvent): void {
+    this.updateFreehandDrag(event)
+    const drag = this.freehandDrag
+    if (!drag)
+      return
+    if (this.stageEl.hasPointerCapture(event.pointerId))
+      this.stageEl.releasePointerCapture(event.pointerId)
+    this.freehandDrag = null
+    drag.preview.remove()
+    if (drag.points.length < 2)
+      return
+    const commands = freehandPathCommands(drag.points, {
+      tolerance: Math.min(1, Math.max(0.1, this.pathTolerance)),
+    })
+    if (commands.length === 0)
+      return
+    const d = normalizePathData(serializePathData(commands), PATH_PRECISION)
+    const element = createPathElementFromData(d, this.drawStyle)
+    const root = getRootElement(this.state.document)
+    const index = root.children.length
+    const next = appendElement(this.state.document, element)
+    this.selection = [
+      elementPathId([index]),
+    ]
+    this.applyDocumentEdit(next, { rebuildPanel: true })
+    this.setActiveTool('select')
+    this.showBanner(`已创建手绘路径：${getPathAnchorNodes(commands).length} 个节点`, 'info')
+  }
+
+  private cancelFreehandDrag(): void {
+    const drag = this.freehandDrag
+    if (!drag)
+      return
+    if (this.stageEl.hasPointerCapture(drag.pointerId))
+      this.stageEl.releasePointerCapture(drag.pointerId)
+    drag.preview.remove()
+    this.freehandDrag = null
+    this.renderNodeOverlay()
+  }
+
+  private appendPenDraftOverlay(overlay: SVGGElement): void {
+    const draft = this.penDraft
+    if (!draft)
+      return
+    const group = createSvgElement('g')
+    group.setAttribute('class', 'draft-overlay')
+    for (const anchor of draft.anchors) {
+      const point = this.worldToScreen(anchor.x, anchor.y)
+      for (const control of [anchor.out, anchor.in]) {
+        if (!control)
+          continue
+        const controlPoint = this.worldToScreen(control.x, control.y)
+        const line = createSvgElement('line')
+        line.setAttribute('class', 'node-control-line')
+        line.setAttribute('x1', String(point.x))
+        line.setAttribute('y1', String(point.y))
+        line.setAttribute('x2', String(controlPoint.x))
+        line.setAttribute('y2', String(controlPoint.y))
+        group.append(line)
+        const rect = createSvgElement('rect')
+        rect.setAttribute('class', 'draft-control')
+        rect.setAttribute('x', String(controlPoint.x - 3))
+        rect.setAttribute('y', String(controlPoint.y - 3))
+        rect.setAttribute('width', '6')
+        rect.setAttribute('height', '6')
+        group.append(rect)
+      }
+      const circle = createSvgElement('circle')
+      circle.setAttribute('class', 'draft-anchor')
+      circle.setAttribute('cx', String(point.x))
+      circle.setAttribute('cy', String(point.y))
+      circle.setAttribute('r', '4')
+      group.append(circle)
+    }
+    overlay.append(group)
+  }
+
   private renderNodeOverlay(): void {
     const overlay = this.nodeOverlayEl
     if (!overlay)
@@ -1975,6 +2544,7 @@ export class DrawApp {
     if (this.marqueeState) {
       this.appendMarqueeOverlay(overlay, this.marqueeState)
     }
+    this.appendPenDraftOverlay(overlay)
     const context = this.activePathContext()
     if (!context)
       return
@@ -2594,6 +3164,7 @@ export class DrawApp {
     const gridStrokeWidth = 1 / this.view.zoom
     for (const line of this.viewportSvg.querySelectorAll('.grid-minor-line, .grid-major-line'))
       line.setAttribute('stroke-width', String(gridStrokeWidth))
+    this.renderGuides()
     this.renderNodeOverlay()
   }
 
@@ -2655,6 +3226,19 @@ export class DrawApp {
       throw new Error(`Missing UI element: ${selector}`)
     return element
   }
+}
+
+function applyDrawStyleAttributes(element: SVGElement, style: DrawStylePreset): void {
+  for (const name of [
+    'fill',
+    'stroke',
+    'stroke-width',
+    'stroke-linecap',
+    'stroke-linejoin',
+  ])
+    element.removeAttribute(name)
+  for (const [name, value] of getDrawStyleAttributes(style))
+    element.setAttribute(name, value)
 }
 
 function createSvgElement<K extends keyof SVGElementTagNameMap>(name: K): SVGElementTagNameMap[K] {

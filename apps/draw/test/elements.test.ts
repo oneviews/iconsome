@@ -4,9 +4,12 @@ import { getAttribute, getRootElement, parseSvg } from '@iconsome/svg'
 import {
   appendElement,
   constrainShapeDrag,
+  createPathElementFromData,
   createShapeElement,
   deleteElements,
+  DRAW_STYLE_PRESETS,
   duplicateElements,
+  getDrawStyleAttributes,
   reorderElements,
 } from '../src/elements.ts'
 import { findElementByPath, getElementBBoxInRoot } from '../src/tree.ts'
@@ -157,4 +160,40 @@ test('reorders root-level selected elements up/down/top/bottom and rejects neste
   ], 'top')!
   const moved = findElementByPath(getRootElement(reordered), [2])!
   assert.notEqual(getElementBBoxInRoot(getRootElement(reordered), moved, [2], reordered), null)
+})
+
+test('offers line and solid drawing style presets for shapes and path creation', () => {
+  assert.deepEqual(DRAW_STYLE_PRESETS.map(preset => preset.value), ['line', 'solid'])
+  assert.deepEqual(getDrawStyleAttributes('line'), [
+    ['fill', 'none'],
+    ['stroke', 'currentColor'],
+    ['stroke-linecap', 'round'],
+    ['stroke-linejoin', 'round'],
+    ['stroke-width', '2'],
+  ])
+  assert.deepEqual(getDrawStyleAttributes('solid'), [
+    ['fill', 'currentColor'],
+  ])
+
+  const outlinedRect = createShapeElement('rect', { x: 2, y: 3 }, { x: 10, y: 7 }, { style: 'line' })!
+  assert.equal(getAttribute(outlinedRect, 'fill'), 'none')
+  assert.equal(getAttribute(outlinedRect, 'stroke'), 'currentColor')
+  assert.equal(getAttribute(outlinedRect, 'stroke-width'), '2')
+  assert.equal(getAttribute(outlinedRect, 'stroke-linecap'), 'round')
+  assert.equal(getAttribute(outlinedRect, 'stroke-linejoin'), 'round')
+
+  const solidCircle = createShapeElement('ellipse', { x: 0, y: 0 }, { x: 8, y: 8 }, { style: 'solid' })!
+  assert.equal(getAttribute(solidCircle, 'fill'), 'currentColor')
+  assert.equal(getAttribute(solidCircle, 'stroke'), undefined)
+
+  const line = createShapeElement('line', { x: 1, y: 2 }, { x: 5, y: 6 }, { style: 'line' })!
+  assert.equal(getAttribute(line, 'stroke-linejoin'), 'round')
+
+  const penPath = createPathElementFromData('M0 0 C1 1 2 2 3 3', 'line')
+  assert.equal(penPath.name, 'path')
+  assert.equal(getAttribute(penPath, 'fill'), 'none')
+  assert.equal(getAttribute(penPath, 'stroke-linejoin'), 'round')
+  const solidPath = createPathElementFromData('M0 0 H4 V4 H0 Z', 'solid')
+  assert.equal(getAttribute(solidPath, 'fill'), 'currentColor')
+  assert.equal(getAttribute(solidPath, 'stroke'), undefined)
 })

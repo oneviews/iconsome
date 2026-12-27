@@ -191,6 +191,92 @@ interface FitSegment {
   error: number
 }
 
+/** Fits a point list (e.g. freehand stroke) into cubic bezier commands within tolerance. */
+export function fitPointCurves(
+  points: readonly Point[],
+  tolerance: number = 0.5,
+  options: { closed?: boolean } = {},
+): PathCommand[] {
+  assertTolerance(tolerance)
+  const deduped = dedupePoints(points.map(point => ({ x: point.x, y: point.y })))
+  const closed = options.closed ?? false
+  let working = deduped
+  if (closed && working.length > 1 && samePoint(working[0]!, working[working.length - 1]!))
+    working = working.slice(0, -1)
+  if (working.length === 0)
+    return []
+  if (working.length === 1) {
+    return closed
+      ? [
+          { type: 'M', x: working[0]!.x, y: working[0]!.y },
+          { type: 'Z' },
+        ]
+      : [
+          { type: 'M', x: working[0]!.x, y: working[0]!.y },
+        ]
+  }
+  if (!closed && isNearlyStraight(working, tolerance)) {
+    const first = working[0]!
+    const last = working[working.length - 1]!
+    return [
+      { type: 'M', x: first.x, y: first.y },
+      { type: 'L', x: last.x, y: last.y },
+    ]
+  }
+  const result: PathCommand[] = [
+    { type: 'M', x: working[0]!.x, y: working[0]!.y },
+  ]
+  if (closed) {
+    const splitIndex = farthestPointIndex(working, working[0]!)
+    const firstChain = working.slice(0, splitIndex + 1)
+    const secondChain = [
+      ...working.slice(splitIndex),
+      working[0]!,
+    ]
+    const prev = working[(splitIndex - 1 + working.length) % working.length]!
+    const next = working[(splitIndex + 1) % working.length]!
+    const centerForward = normalizeVector({ x: next.x - prev.x, y: next.y - prev.y })
+    const startTangent = normalizeVector({ x: working[1]!.x - working[0]!.x, y: working[1]!.y - working[0]!.y })
+    const endTangent = normalizeVector({ x: working[working.length - 1]!.x - working[1]!.x, y: working[working.length - 1]!.y - working[1]!.y })
+    const firstSegments = firstChain.length >= 2
+      ? fitCubicChain(firstChain, startTangent, { x: -centerForward.x, y: -centerForward.y }, tolerance)
+      : []
+    const secondSegments = secondChain.length >= 2
+      ? fitCubicChain(secondChain, centerForward, endTangent, tolerance)
+      : []
+    for (const segment of [
+      ...firstSegments,
+      ...secondSegments,
+    ]) {
+      result.push({
+        type: 'C',
+        x1: segment.c1.x,
+        y1: segment.c1.y,
+        x2: segment.c2.x,
+        y2: segment.c2.y,
+        x: segment.p3.x,
+        y: segment.p3.y,
+      })
+    }
+    result.push({ type: 'Z' })
+    return result
+  }
+  const leftTangent = normalizeVector({ x: working[1]!.x - working[0]!.x, y: working[1]!.y - working[0]!.y })
+  const rightTangent = normalizeVector({ x: working[working.length - 2]!.x - working[working.length - 1]!.x, y: working[working.length - 2]!.y - working[working.length - 1]!.y })
+  for (const segment of fitCubicChain(working, leftTangent, rightTangent, tolerance)) {
+    result.push({
+      type: 'C',
+      x1: segment.c1.x,
+      y1: segment.c1.y,
+      x2: segment.c2.x,
+      y2: segment.c2.y,
+      x: segment.p3.x,
+      y: segment.p3.y,
+    })
+  }
+  return result
+}
+
 function fitCubicChain(points: Point[], leftTangent: Point, rightTangent: Point, tolerance: number): FitSegment[] {
   return fitCubicRecursive(points, leftTangent, rightTangent, tolerance, 0)
 }

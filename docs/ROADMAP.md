@@ -344,7 +344,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
    - 落盘计划与看板编排（#203）· ✅ 已完成
    - M28 draw 编辑内核与 path 真相（#198）· ✅ 已完成
    - M29 draw 节点与子路径编辑补齐（#199）· ✅ 已完成
-   - M30 draw 钢笔与路径创建（#200）
+   - M30 draw 钢笔与路径创建（#200）· ✅ 已完成
    - M31 draw 元素管理、变换与尺寸精修（#201）
    - M32 draw 导出度量与命名空间/派生字闭环（#202）
 
@@ -388,3 +388,16 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 - 文档（draw/svg README、ROADMAP、计划、AGENTS）、changeset、发布部署更新
 
 验收：常见图标可全程用 draw 精修并导出规范 path；纯函数单测与 `pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
+
+## M30 draw 钢笔与路径创建（Epic #197 / Task #200）· ✅ 已完成
+
+目标：提供 path-first 的路径创建工具与图标设计辅助视图。
+
+- `@iconsome/svg` 新增 `path-build`：`penPathCommands`（角点/对称贝塞尔控制柄、闭合）、`appendPenCommands`（在开放路径末端追加/闭合）、`polylinePathCommands`、`freehandPathCommands`（基于 `fitPointCurves` 的手绘点列拟合），并导出 `fitPointCurves`（#200）
+- `apps/draw` 绘制样式预设：`line`（fill none + stroke currentColor + stroke-width 2 + round cap/join）与 `solid`（fill currentColor），工具栏样式选择器，新形状/钢笔/折线/手绘路径继承样式；`createPathElementFromData` 与 `getDrawStyleAttributes`（#200）
+- 钢笔/折线/多边形/手绘工具：钢笔点击加点、拖拽对称控制柄、Shift 角度约束、点击起点闭合、Enter 结束、Esc 取消草稿、Backspace 或 Ctrl/Cmd+Z 回退锚点、选中开放路径末端附近可继续追加；折线工具点击创建直线/多边形并支持闭合；手绘自由笔划拟合平滑曲线；草稿预览路径与锚点/控制柄叠加；提交为单步撤销（#200）
+- 图标辅助：画布辅助线开关（24 keyline 圆、2 单位安全区、中心线）与属性面板多尺寸预览条（16/24/32/48/64，深色背景切换）；实时随文档编辑更新（#200）
+- 测试：svg 测试 113 项（新增 path-build 钢笔/追加/折线/手绘拟合）；draw 测试 83 项（样式预设与路径元素样式）；浏览器验证钢笔曲线/闭合、Esc 取消、Backspace 回退、折线多边形、手绘拟合、开放路径追加、实心样式、辅助线与深色预览（#200）
+- 文档、changeset、发布部署更新
+
+验收：仅用钢笔可画出带曲线的 line icon 并导出规范 path；绘制过程可撤销/取消且不破坏文档；样式预设与 sets 约定一致；多尺寸预览与安全区可切换；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
