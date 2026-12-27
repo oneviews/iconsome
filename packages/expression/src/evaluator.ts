@@ -231,7 +231,13 @@ function evaluateReference(reference: string, context: EvaluationContext, depth:
       : definition
     context.stack.push(reference)
     try {
-      return evaluateNode(ast, context, depth + 1)
+      const graphic = evaluateNode(ast, context, depth + 1)
+      return graphic.sourceReference
+        ? graphic
+        : {
+            ...graphic,
+            sourceReference: reference,
+          }
     }
     finally {
       context.stack.pop()
