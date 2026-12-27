@@ -44,6 +44,18 @@ export type { SvgNormalizeOptions } from './normalize.ts'
 export { maxPathCoordinateError, optimizePathData, optimizePathDataWithMetrics } from './optimize.ts'
 export type { OptimizePathOptions, PathOptimizationResult } from './optimize.ts'
 export { parseSvg } from './parse.ts'
+export { parsePathStructure, parsePathStructureData } from './path-structure.ts'
+export type {
+  PathHandle,
+  PathHandleSide,
+  PathNode,
+  PathNodeKind,
+  PathPoint,
+  PathSegment,
+  PathSegmentKind,
+  PathStructure,
+  PathSubpath,
+} from './path-structure.ts'
 export { endpointToCenterParameters, parsePathData, serializePathData, transformPathCommands, transformPathData } from './path.ts'
 export type { ArcCenterParameters, PathCommand, SvgArcCommand } from './path.ts'
 export { serializeSvg } from './serialize.ts'

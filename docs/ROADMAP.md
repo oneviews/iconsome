@@ -341,8 +341,8 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
 1. **draw path-first 编辑器打磨**（Epic [#197](https://github.com/oneviews/iconsome/issues/197)，计划 [DRAW_PATH_POLISH_PLAN.md](DRAW_PATH_POLISH_PLAN.md)）
-   - 落盘计划与看板编排（#203）
-   - M28 draw 编辑内核与 path 真相（#198）
+   - 落盘计划与看板编排（#203）· ✅ 已完成
+   - M28 draw 编辑内核与 path 真相（#198）· ✅ 已完成
    - M29 draw 节点与子路径编辑补齐（#199）
    - M30 draw 钢笔与路径创建（#200）
    - M31 draw 元素管理、变换与尺寸精修（#201）
@@ -360,8 +360,19 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 方向：把 draw 打磨为真正的 path-first 单图标编辑器——path 是唯一几何真相（编辑期同样把 transform 烘焙进 `d`），节点/子路径/曲线是核心编辑对象，并补齐钢笔创建、元素管理、优化导出与命名空间/派生字闭环。计划与决策见 [docs/DRAW_PATH_POLISH_PLAN.md](DRAW_PATH_POLISH_PLAN.md)。
 
-- M28 编辑内核与 path 真相（#198）
+- M28 编辑内核与 path 真相（#198）· ✅ 已完成
 - M29 节点与子路径编辑补齐（#199）
 - M30 钢笔与路径创建（#200）
 - M31 元素管理、变换与尺寸精修（#201）
 - M32 导出度量与命名空间/派生字闭环（#202）
+
+## M28 draw 编辑内核与 path 真相（Epic #197 / Task #198）· ✅ 已完成
+
+目标：消除 draw 编辑期 `transform` 属性双模型，让 path 的 `d` 成为唯一几何真相，并补齐路径结构模型、坐标精度与属性白名单。
+
+- `apps/draw` 变换烘焙：移动/对齐/旋转/翻转/缩放直接在 `<path>` 的 `d` 上应用全局矩阵（`transformCanonicalPathData`，支持 L/H/V/C/S/Q/T/A 与已有 `transform`/嵌套祖先组合），不再写 `transform` 属性；拖动预览同步更新 `d`；节点 overlay/bbox/导出坐标一致（#198）
+- `@iconsome/svg` 新增路径结构模型：`parsePathStructure` / `parsePathStructureData` 输出子路径/节点/线段/控制柄（含 S/T 隐式反射控制点与闭合 Z 段）及单测（#198）
+- 统一精度：`commitPathCommands` 提交按 canonical 4 位精度规范化；新增 `canvas-coords` 模块（世界坐标映射与网格/两位吸附）与 `path-panel` 面板模块，`app.ts` 减负并补单测（#198）
+- 属性面板补齐 `fill-rule`、`stroke-miterlimit`、`color`、`clip-rule`（选择/数值/颜色校验与混合值），更新 draw/svg README、changeset 与文档队列（#198）
+
+验收：变换烘焙覆盖各类 path 命令与嵌套组合；path 结构模型单测通过；draw 测试 81 项、svg 测试 94 项通过；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿；PR 合并、发布并部署。

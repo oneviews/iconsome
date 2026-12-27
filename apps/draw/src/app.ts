@@ -10,7 +10,7 @@ import type { DrawAlignMode, DrawTransformOperation } from './transform.ts'
 import type { ElementPath } from './tree.ts'
 import type { ViewSize, ViewState } from './view.ts'
 import type { DrawWorkspaceState, ViewBox } from './workspace.ts'
-import { getAttribute, getRootElement, parsePathData, serializePathData } from '@iconsome/svg'
+import { getAttribute, getRootElement, normalizePathData, parsePathData, serializePathData } from '@iconsome/svg'
 import {
   applySiteThemeToDocument,
   loadSiteThemePreference,
@@ -21,6 +21,7 @@ import {
   siteThemeLabel,
 } from '@iconsome/ui'
 import { copyTextToClipboard, openSvgFile, saveSvgFile } from './browser-files.ts'
+import { clientPointToWorld, snapWorldPointToGrid } from './canvas-coords.ts'
 import { parseDrawLaunch } from './deeplink.ts'
 import {
   appendElement,
@@ -52,6 +53,7 @@ import {
   simplifyPathCommands,
   splitPathSegmentAt,
 } from './path-edit.ts'
+import { setPathEditorError as applyPathEditorError, renderPathEditorPanel } from './path-panel.ts'
 import { EDITABLE_PROPERTIES, getCommonPropertyValue, validatePropertyValue } from './properties.ts'
 import { alignSelection, transformSelection } from './transform.ts'
 import { elementPathId, findElementByPath, getElementBBoxInRoot, pruneSelection, toggleElementSelection, updateElementsAttributes } from './tree.ts'
@@ -123,6 +125,7 @@ interface NodeDragState {
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
+const PATH_PRECISION = 4
 
 const SHELL_HTML = `
 <div class="draw-app">
@@ -952,16 +955,7 @@ export class DrawApp {
   }
 
   private snapWorldPoint(point: Point): Point {
-    if (this.view.showGrid) {
-      return {
-        x: Math.round(point.x),
-        y: Math.round(point.y),
-      }
-    }
-    return {
-      x: round2(point.x),
-      y: round2(point.y),
-    }
+    return snapWorldPointToGrid(point, this.view.showGrid)
   }
 
   private startShapeDrag(event: PointerEvent): void {
@@ -1103,6 +1097,9 @@ export class DrawApp {
       const previewElement = findElementByPath(previewRoot, entry.path)
       if (!domElement || !previewElement)
         continue
+      const previewPathData = getAttribute(previewElement, 'd')
+      if (previewPathData !== undefined)
+        domElement.setAttribute('d', previewPathData)
       const transform = getAttribute(previewElement, 'transform')
       if (transform)
         domElement.setAttribute('transform', transform)
@@ -1897,7 +1894,7 @@ export class DrawApp {
     options: { rebuildPanel: boolean, coalesceKey?: string } = { rebuildPanel: true },
   ): void {
     const nextDocument = updateElementsAttributes(this.state.document, [path], {
-      d: serializePathData(commands),
+      d: normalizePathData(serializePathData(commands), PATH_PRECISION),
     })
     this.applyDocumentEdit(nextDocument, options)
   }
@@ -1910,77 +1907,15 @@ export class DrawApp {
       return
     }
     this.pathSectionEl.hidden = false
-    const container = this.pathEditorEl
-    container.replaceChildren()
-    const commands = this.nodeDrag?.previewCommands ?? context.commands
-    const nodes = getPathAnchorNodes(commands)
-    const activePosition = this.activeNodeIndex === null
-      ? -1
-      : nodes.findIndex(node => node.commandIndex === this.activeNodeIndex)
-
-    const info = document.createElement('p')
-    info.className = 'path-info'
-    info.textContent = activePosition >= 0
-      ? `共 ${nodes.length} 个节点 · 当前节点 ${activePosition + 1}`
-      : `共 ${nodes.length} 个节点`
-    container.append(info)
-
-    const actions = document.createElement('div')
-    actions.className = 'path-actions'
-
-    const addButton = document.createElement('button')
-    addButton.type = 'button'
-    addButton.className = 'tool-button compact'
-    addButton.textContent = '添加节点'
-    addButton.title = '在当前节点后的线段中点插入节点'
-    addButton.disabled = findInsertableSegment(commands, this.activeNodeIndex) === null
-    addButton.addEventListener('click', () => this.handleInsertPathNode())
-    actions.append(addButton)
-
-    const deleteButton = document.createElement('button')
-    deleteButton.type = 'button'
-    deleteButton.className = 'tool-button compact'
-    deleteButton.textContent = '删除节点'
-    deleteButton.title = '删除当前选中的节点（Delete / Backspace）'
-    deleteButton.disabled = this.activeNodeIndex === null || deletePathNode(commands, this.activeNodeIndex) === null
-    deleteButton.addEventListener('click', () => this.handleDeletePathNode())
-    actions.append(deleteButton)
-
-    const simplifyButton = document.createElement('button')
-    simplifyButton.type = 'button'
-    simplifyButton.className = 'tool-button compact'
-    simplifyButton.textContent = '简化路径'
-    simplifyButton.title = '按容差将路径简化为折线'
-    simplifyButton.addEventListener('click', () => this.handleSimplifyPath())
-    actions.append(simplifyButton)
-
-    container.append(actions)
-
-    const toleranceField = document.createElement('label')
-    toleranceField.className = 'tolerance-field'
-    const toleranceLabel = document.createElement('span')
-    toleranceLabel.textContent = '简化容差'
-    const toleranceInput = document.createElement('input')
-    toleranceInput.type = 'text'
-    toleranceInput.inputMode = 'decimal'
-    toleranceInput.className = 'prop-input'
-    toleranceInput.value = String(this.pathTolerance)
-    toleranceInput.setAttribute('data-role', 'path-tolerance')
-    toleranceInput.addEventListener('input', () => this.handleToleranceInput(toleranceInput, false))
-    toleranceInput.addEventListener('blur', () => this.handleToleranceInput(toleranceInput, true))
-    toleranceField.append(toleranceLabel, toleranceInput)
-    container.append(toleranceField)
-
-    const errorEl = document.createElement('span')
-    errorEl.className = 'prop-error'
-    errorEl.dataset.role = 'path-error'
-    errorEl.hidden = true
-    container.append(errorEl)
-
-    const hint = document.createElement('p')
-    hint.className = 'path-hint'
-    hint.textContent = '拖拽圆点移动节点，拖拽方块调整曲线控制点；点击节点后可用 Delete 删除。'
-    container.append(hint)
+    renderPathEditorPanel(this.pathEditorEl, {
+      commands: this.nodeDrag?.previewCommands ?? context.commands,
+      activeNodeIndex: this.activeNodeIndex,
+      tolerance: this.pathTolerance,
+      onInsertNode: () => this.handleInsertPathNode(),
+      onDeleteNode: () => this.handleDeletePathNode(),
+      onSimplify: () => this.handleSimplifyPath(),
+      onToleranceInput: (input, isBlur) => this.handleToleranceInput(input, isBlur),
+    })
   }
 
   private handleToleranceInput(input: HTMLInputElement, isBlur: boolean): void {
@@ -2054,24 +1989,19 @@ export class DrawApp {
   }
 
   private setPathEditorError(message: string | null): void {
-    const errorEl = this.pathEditorEl.querySelector<HTMLElement>('[data-role="path-error"]')
-    if (!errorEl)
-      return
-    if (message === null) {
-      errorEl.hidden = true
-      errorEl.textContent = ''
-      return
-    }
-    errorEl.hidden = false
-    errorEl.textContent = message
+    applyPathEditorError(this.pathEditorEl, message)
   }
 
   private clientToWorld(clientX: number, clientY: number): Point {
     const rect = this.viewportSvg.getBoundingClientRect()
-    return {
-      x: (clientX - rect.left - this.view.panX) / this.view.zoom + this.currentViewBox.minX,
-      y: (clientY - rect.top - this.view.panY) / this.view.zoom + this.currentViewBox.minY,
-    }
+    return clientPointToWorld({
+      clientX,
+      clientY,
+      rectLeft: rect.left,
+      rectTop: rect.top,
+      view: this.view,
+      viewBox: this.currentViewBox,
+    })
   }
 
   private worldToScreen(x: number, y: number): Point {

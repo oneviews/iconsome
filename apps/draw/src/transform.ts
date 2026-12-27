@@ -10,10 +10,13 @@ import {
   parseTransformList,
   rotateMatrix,
   scaleMatrix,
+  transformCanonicalPathData,
   translateMatrix,
   unionBBox,
 } from '@iconsome/svg'
 import { findElementByPath, getElementBBoxInRoot, updateElementsAttributes } from './tree.ts'
+
+const PATH_PRECISION = 4
 
 export type DrawAlignMode = 'left' | 'center-x' | 'right' | 'top' | 'middle' | 'bottom'
 
@@ -162,6 +165,21 @@ function applyGlobalMatrix(document: SvgDocument, path: ElementPath, globalMatri
     multiplyMatrices(multiplyMatrices(inverse, globalMatrix), ancestor),
     existing,
   )
+  if (element.name.toLowerCase() === 'path') {
+    const d = getAttribute(element, 'd')
+    if (d !== undefined) {
+      try {
+        const baked = transformCanonicalPathData(d, localMatrix, PATH_PRECISION)
+        return updateElementsAttributes(document, [path], {
+          d: baked,
+          transform: null,
+        })
+      }
+      catch {
+        // Fall back to an element transform attribute when path data cannot be parsed.
+      }
+    }
+  }
   return updateElementsAttributes(document, [path], {
     transform: formatMatrix(localMatrix),
   })

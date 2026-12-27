@@ -31,6 +31,15 @@ export const EDITABLE_PROPERTIES: readonly PropertyDefinition[] = [
     placeholder: 'none / currentColor / #hex / 颜色名',
   },
   {
+    key: 'fill-rule',
+    label: '填充规则',
+    type: 'select',
+    options: [
+      { value: 'nonzero', label: 'nonzero' },
+      { value: 'evenodd', label: 'evenodd' },
+    ],
+  },
+  {
     key: 'stroke',
     label: '描边',
     type: 'color',
@@ -41,6 +50,32 @@ export const EDITABLE_PROPERTIES: readonly PropertyDefinition[] = [
     label: '描边宽度',
     type: 'number',
     placeholder: '≥ 0',
+  },
+  {
+    key: 'stroke-linecap',
+    label: '线帽',
+    type: 'select',
+    options: [
+      { value: 'butt', label: 'butt' },
+      { value: 'round', label: 'round' },
+      { value: 'square', label: 'square' },
+    ],
+  },
+  {
+    key: 'stroke-linejoin',
+    label: '拐角',
+    type: 'select',
+    options: [
+      { value: 'miter', label: 'miter' },
+      { value: 'round', label: 'round' },
+      { value: 'bevel', label: 'bevel' },
+    ],
+  },
+  {
+    key: 'stroke-miterlimit',
+    label: '斜接限制',
+    type: 'number',
+    placeholder: '≥ 1',
   },
   {
     key: 'opacity',
@@ -61,23 +96,18 @@ export const EDITABLE_PROPERTIES: readonly PropertyDefinition[] = [
     placeholder: '0 – 1',
   },
   {
-    key: 'stroke-linecap',
-    label: '线帽',
-    type: 'select',
-    options: [
-      { value: 'butt', label: 'butt' },
-      { value: 'round', label: 'round' },
-      { value: 'square', label: 'square' },
-    ],
+    key: 'color',
+    label: '当前颜色',
+    type: 'color',
+    placeholder: 'currentColor / #hex / 颜色名',
   },
   {
-    key: 'stroke-linejoin',
-    label: '拐角',
+    key: 'clip-rule',
+    label: '裁剪规则',
     type: 'select',
     options: [
-      { value: 'miter', label: 'miter' },
-      { value: 'round', label: 'round' },
-      { value: 'bevel', label: 'bevel' },
+      { value: 'nonzero', label: 'nonzero' },
+      { value: 'evenodd', label: 'evenodd' },
     ],
   },
 ]
@@ -145,6 +175,14 @@ export function validatePropertyValue(key: string, raw: string): PropertyValidat
       if (key === 'stroke-width') {
         if (value < 0)
           return { ok: false, message: '描边宽度必须是不小于 0 的数字' }
+        return {
+          ok: true,
+          value: String(value),
+        }
+      }
+      if (key === 'stroke-miterlimit') {
+        if (value < 1)
+          return { ok: false, message: '斜接限制必须是不小于 1 的数字' }
         return {
           ok: true,
           value: String(value),
