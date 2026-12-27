@@ -19,23 +19,45 @@ export function clientPointToWorld(input: ClientPointInput): Point {
   }
 }
 
-/** Snaps world coordinates to the 1-unit grid when enabled, otherwise rounds to 0.01. */
-export function snapWorldPointToGrid(point: Point, gridEnabled: boolean): Point {
-  if (gridEnabled) {
-    return {
-      x: Math.round(point.x),
-      y: Math.round(point.y),
-    }
-  }
-  return {
-    x: roundCoordinate(point.x),
-    y: roundCoordinate(point.y),
-  }
-}
-
-function roundCoordinate(value: number): number {
-  const rounded = Math.round(value * 100) / 100
+export function roundCoordinate(value: number, precision = 4): number {
+  const factor = 10 ** precision
+  const rounded = Math.round(value * factor) / factor
   return Object.is(rounded, -0)
     ? 0
     : rounded
+}
+
+/** Quantizes an absolute coordinate or delta to the nearest multiple of `step`. */
+export function quantizeToStep(value: number, step: number): number {
+  if (!Number.isFinite(value) || !Number.isFinite(step) || step <= 0)
+    return roundCoordinate(value)
+  return roundCoordinate(Math.round(value / step) * step)
+}
+
+/** Quantizes a movement delta to the nearest multiple of `step` (4-decimal precision). */
+export function quantizeDeltaToStep(delta: number, step: number): number {
+  return quantizeToStep(delta, step)
+}
+
+export function quantizePointToStep(point: Point, step: number): Point {
+  return {
+    x: quantizeToStep(point.x, step),
+    y: quantizeToStep(point.y, step),
+  }
+}
+
+export function roundPointToPrecision(point: Point, precision = 4): Point {
+  return {
+    x: roundCoordinate(point.x, precision),
+    y: roundCoordinate(point.y, precision),
+  }
+}
+
+/** Keyboard nudge distance: 1x moveStep, or 10x with Shift. */
+export function nudgeStep(step: number, large = false): number {
+  if (!Number.isFinite(step) || step <= 0)
+    return 0
+  return roundCoordinate((large
+    ? 10
+    : 1) * step)
 }

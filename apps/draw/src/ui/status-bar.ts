@@ -12,6 +12,19 @@ export function renderStatusBarHtml(): string {
     <div class="status-group status-right">
       <span class="status-doc" data-role="canvas-hint"></span>
       <span class="status-divider" aria-hidden="true"></span>
+      <label class="status-step-field" title="移动最小单位：方向键 = 1×步长，Shift+方向键 = 10×步长；拖拽位移按步长量化，Alt 临时自由移动">
+        <span>步长</span>
+        <select class="status-select" data-role="move-step" aria-label="移动步长">
+          <option value="0.125">0.125</option>
+          <option value="0.25">0.25</option>
+          <option value="0.5">0.5</option>
+          <option value="0.75">0.75</option>
+          <option value="1">1</option>
+          <option value="custom">自定义…</option>
+        </select>
+      </label>
+      <input class="status-step-input prop-input" type="number" min="0.001" max="10" step="0.001" data-role="move-step-custom" aria-label="自定义移动步长" hidden />
+      <span class="status-divider" aria-hidden="true"></span>
       <button type="button" class="status-button is-active" data-view-action="toggle-grid" title="显示/隐藏网格" aria-pressed="true">网格</button>
       <button type="button" class="status-button is-active" data-view-action="toggle-guides" title="显示/隐藏辅助线" aria-pressed="true">辅助线</button>
       <span class="status-divider" aria-hidden="true"></span>

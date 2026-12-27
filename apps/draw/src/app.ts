@@ -69,7 +69,7 @@ import {
   siteThemeLabel,
 } from '@iconsome/ui'
 import { copyTextToClipboard, openSvgFile, saveSvgFile } from './browser-files.ts'
-import { clientPointToWorld, snapWorldPointToGrid } from './canvas-coords.ts'
+import { clientPointToWorld, nudgeStep, quantizeDeltaToStep, quantizePointToStep, roundCoordinate, roundPointToPrecision } from './canvas-coords.ts'
 import { parseDrawLaunch } from './deeplink.ts'
 import {
   centerContentInDocument,
@@ -83,7 +83,7 @@ import {
   resolveModeShortcut,
   resolveNodeModeEntry,
 } from './edit-mode.ts'
-import { loadEditorPreferences, saveEditorPreferences } from './editor-prefs.ts'
+import { DEFAULT_MOVE_STEP, loadEditorPreferences, MOVE_STEP_PRESETS, normalizeMoveStep, saveEditorPreferences } from './editor-prefs.ts'
 import {
   captureMetaByElement,
   cloneSvgElement,
@@ -270,6 +270,8 @@ export class DrawApp {
   private readonly cursorCoordsEl: HTMLElement
   private readonly exportMenuEl: HTMLElement
   private readonly exportMenuTriggerEl: HTMLButtonElement
+  private readonly moveStepSelectEl: HTMLSelectElement
+  private readonly moveStepCustomEl: HTMLInputElement
   private readonly canvasHintEl: HTMLElement
   private readonly docPropsEl: HTMLElement
   private readonly elementPropsEl: HTMLElement
@@ -335,6 +337,7 @@ export class DrawApp {
   private iconCatalog: NamespaceCatalogEntry[] = []
   private iconBrowserQuery = ''
   private pathTolerance = 0.5
+  private moveStep = DEFAULT_MOVE_STEP
   private leftDockOpen = true
   private inspectorOpen = true
   private dockTab: DockTab = 'elements'
@@ -368,6 +371,7 @@ export class DrawApp {
     this.dockTab = preferences.dockTab
     this.inspectorTab = preferences.inspectorTab
     this.guidesVisible = preferences.guidesVisible
+    this.moveStep = preferences.moveStep
     this.view = createViewState(preferences.showGrid)
     this.docNameEl = this.query('[data-role="doc-name"]')
     this.docStateEl = this.query('[data-role="doc-state"]')
@@ -381,6 +385,8 @@ export class DrawApp {
     this.cursorCoordsEl = this.query('[data-role="cursor-coords"]')
     this.exportMenuEl = this.query('[data-role="export-menu"]')
     this.exportMenuTriggerEl = this.query<HTMLButtonElement>('[data-action="toggle-export-menu"]')
+    this.moveStepSelectEl = this.query<HTMLSelectElement>('[data-role="move-step"]')
+    this.moveStepCustomEl = this.query<HTMLInputElement>('[data-role="move-step-custom"]')
     this.canvasHintEl = this.query('[data-role="canvas-hint"]')
     this.docPropsEl = this.query('[data-role="doc-props"]')
     this.elementPropsEl = this.query('[data-role="element-props"]')
@@ -445,6 +451,14 @@ export class DrawApp {
     for (const button of root.querySelectorAll<HTMLButtonElement>('[data-inspector-tab]'))
       button.addEventListener('click', () => this.setInspectorTab(parseInspectorTab(button.dataset.inspectorTab)))
     this.root.addEventListener('keydown', this.handleTablistKeyDown)
+    this.moveStepSelectEl.addEventListener('change', () => this.handleMoveStepSelect())
+    this.moveStepCustomEl.addEventListener('change', () => this.handleMoveStepCustomChange())
+    this.moveStepCustomEl.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault()
+        this.moveStepCustomEl.blur()
+      }
+    })
     this.freehandToleranceEl.value = String(this.pathTolerance)
     this.freehandToleranceEl.addEventListener('change', () => {
       const value = Number(this.freehandToleranceEl.value)
@@ -517,6 +531,7 @@ export class DrawApp {
     })
 
     this.applyLayoutState()
+    this.syncMoveStepUi()
     this.syncGuidesButton()
     this.updateToolUi()
     this.applyTheme()
@@ -1243,7 +1258,7 @@ export class DrawApp {
     }
     if ((this.activeTool === 'pen' || this.activeTool === 'polyline') && this.penDraft && !this.spacePressed) {
       const world = this.clientToWorld(event.clientX, event.clientY)
-      this.penDraft.hover = this.snapWorldPoint(world)
+      this.penDraft.hover = this.snapWorldPoint(world, event.altKey)
       this.updateDraftPreview()
       this.renderNodeOverlay()
       return
@@ -1676,9 +1691,7 @@ export class DrawApp {
       else if (event.key === 'ArrowDown')
         dy = 1
       if (dx !== 0 || dy !== 0) {
-        const step = event.shiftKey
-          ? 10
-          : 1
+        const step = nudgeStep(this.moveStep, event.shiftKey)
         if (this.isNodeMode()) {
           event.preventDefault()
           if (this.selectedNodeIndices.length > 0)
@@ -2126,7 +2139,53 @@ export class DrawApp {
       inspectorTab: this.inspectorTab,
       showGrid: this.view.showGrid,
       guidesVisible: this.guidesVisible,
+      moveStep: this.moveStep,
     }, readEditorStorage())
+  }
+
+  private handleMoveStepSelect(): void {
+    if (this.moveStepSelectEl.value === 'custom') {
+      this.moveStepCustomEl.hidden = false
+      this.moveStepCustomEl.value = String(this.moveStep)
+      this.moveStepCustomEl.focus()
+      this.moveStepCustomEl.select()
+      return
+    }
+    const value = normalizeMoveStep(Number.parseFloat(this.moveStepSelectEl.value))
+    if (value === null) {
+      this.syncMoveStepUi()
+      return
+    }
+    this.setMoveStep(value)
+  }
+
+  private handleMoveStepCustomChange(): void {
+    const value = normalizeMoveStep(Number.parseFloat(this.moveStepCustomEl.value.trim()))
+    if (value === null) {
+      this.syncMoveStepUi()
+      this.showBanner('移动步长需为 0.001 到 10 之间的数字（最多 4 位小数）', 'error')
+      return
+    }
+    this.setMoveStep(value)
+  }
+
+  private setMoveStep(step: number): void {
+    this.moveStep = normalizeMoveStep(step) ?? DEFAULT_MOVE_STEP
+    this.syncMoveStepUi()
+    this.persistEditorPreferences()
+  }
+
+  private syncMoveStepUi(): void {
+    const preset = MOVE_STEP_PRESETS.find(item => Math.abs(item - this.moveStep) < 1e-9)
+    if (preset !== undefined) {
+      this.moveStepSelectEl.value = String(preset)
+      this.moveStepCustomEl.hidden = true
+    }
+    else {
+      this.moveStepSelectEl.value = 'custom'
+      this.moveStepCustomEl.hidden = false
+      this.moveStepCustomEl.value = String(this.moveStep)
+    }
   }
 
   private syncGuidesButton(): void {
@@ -2215,15 +2274,17 @@ export class DrawApp {
     }
   }
 
-  private snapWorldPoint(point: Point): Point {
-    return snapWorldPointToGrid(point, this.view.showGrid)
+  private snapWorldPoint(point: Point, free = false): Point {
+    return free
+      ? roundPointToPrecision(point)
+      : quantizePointToStep(point, this.moveStep)
   }
 
   private startShapeDrag(event: PointerEvent): void {
     if (this.activeTool !== 'rect' && this.activeTool !== 'ellipse' && this.activeTool !== 'line')
       return
     const tool = this.activeTool
-    const start = this.snapWorldPoint(this.clientToWorld(event.clientX, event.clientY))
+    const start = this.snapWorldPoint(this.clientToWorld(event.clientX, event.clientY), event.altKey)
     let preview: SVGElement
     if (tool === 'rect') {
       preview = createSvgElement('rect')
@@ -2259,7 +2320,7 @@ export class DrawApp {
     const drag = this.shapeDrag
     if (!drag)
       return
-    const current = this.snapWorldPoint(this.clientToWorld(event.clientX, event.clientY))
+    const current = this.snapWorldPoint(this.clientToWorld(event.clientX, event.clientY), event.altKey)
     const constrained = constrainShapeDrag(drag.tool, drag.start, current, event.shiftKey)
     drag.end = constrained.end
     if (drag.tool === 'rect') {
@@ -2354,29 +2415,31 @@ export class DrawApp {
     if (!drag)
       return
     const point = this.clientToWorld(event.clientX, event.clientY)
-    let dx = point.x - drag.startWorld.x
-    let dy = point.y - drag.startWorld.y
-    if (this.view.showGrid) {
-      dx = Math.round(dx)
-      dy = Math.round(dy)
+    const rawDx = point.x - drag.startWorld.x
+    const rawDy = point.y - drag.startWorld.y
+    let dx = roundCoordinate(rawDx)
+    let dy = roundCoordinate(rawDy)
+    if (!event.altKey) {
+      dx = quantizeDeltaToStep(rawDx, this.moveStep)
+      dy = quantizeDeltaToStep(rawDy, this.moveStep)
+      const threshold = Math.min(1, 6 / Math.max(this.view.zoom, 0.01))
+      const snap = computeGuideSnapInBox(drag.movingBox, drag.others, { dx, dy }, {
+        x: this.currentViewBox.minX,
+        y: this.currentViewBox.minY,
+        width: this.currentViewBox.width,
+        height: this.currentViewBox.height,
+      }, threshold)
+      dx = roundCoordinate(dx + snap.adjustmentX)
+      dy = roundCoordinate(dy + snap.adjustmentY)
+      drag.guides = snap.guides
+      this.renderElementSnapGuides(drag.guides)
     }
     else {
-      dx = round2(dx)
-      dy = round2(dy)
+      drag.guides = []
+      this.renderElementSnapGuides([])
     }
-    const threshold = Math.min(1, 6 / Math.max(this.view.zoom, 0.01))
-    const snap = computeGuideSnapInBox(drag.movingBox, drag.others, { dx, dy }, {
-      x: this.currentViewBox.minX,
-      y: this.currentViewBox.minY,
-      width: this.currentViewBox.width,
-      height: this.currentViewBox.height,
-    }, threshold)
-    dx = round2(dx + snap.adjustmentX)
-    dy = round2(dy + snap.adjustmentY)
-    drag.guides = snap.guides
     drag.lastDx = dx
     drag.lastDy = dy
-    this.renderElementSnapGuides(drag.guides)
     if (dx === 0 && dy === 0)
       return
     const preview = transformSelection(drag.baseDocument, drag.paths, { type: 'move', dx, dy })
@@ -4012,23 +4075,20 @@ export class DrawApp {
     draft.preview.setAttribute('d', normalizePathData(serializePathData(commands), PATH_PRECISION))
   }
 
-  private draftConstrainedPoint(world: Point, previous: Point | undefined, constrain: boolean): Point {
+  private draftConstrainedPoint(world: Point, previous: Point | undefined, constrain: boolean, free = false): Point {
+    const point = this.snapWorldPoint(world, free)
     if (!constrain || !previous)
-      return this.snapWorldPoint(world)
-    const dx = world.x - previous.x
-    const dy = world.y - previous.y
+      return point
+    const dx = point.x - previous.x
+    const dy = point.y - previous.y
     const length = Math.hypot(dx, dy)
-    if (length === 0) {
-      return {
-        x: round2(previous.x),
-        y: round2(previous.y),
-      }
-    }
+    if (length === 0)
+      return roundPointToPrecision(previous)
     const step = Math.PI / 4
     const angle = Math.round(Math.atan2(dy, dx) / step) * step
     return {
-      x: round2(previous.x + Math.cos(angle) * length),
-      y: round2(previous.y + Math.sin(angle) * length),
+      x: roundCoordinate(previous.x + Math.cos(angle) * length),
+      y: roundCoordinate(previous.y + Math.sin(angle) * length),
     }
   }
 
@@ -4090,7 +4150,7 @@ export class DrawApp {
     if (draft.mode !== mode)
       return
     const previous = draft.anchors[draft.anchors.length - 1]
-    const point = this.draftConstrainedPoint(world, previous, event.shiftKey)
+    const point = this.draftConstrainedPoint(world, previous, event.shiftKey, event.altKey)
     const startPoint = draft.baseStart ?? draft.anchors[0]
     const closeAnchorCount = draft.baseCommands
       ? draft.anchors.length >= 1
@@ -4123,7 +4183,7 @@ export class DrawApp {
     const anchor = draft.anchors[drag.anchorIndex]
     if (!anchor)
       return
-    const point = this.snapWorldPoint(this.clientToWorld(event.clientX, event.clientY))
+    const point = this.snapWorldPoint(this.clientToWorld(event.clientX, event.clientY), event.altKey)
     const dx = point.x - anchor.x
     const dy = point.y - anchor.y
     if (Math.hypot(dx, dy) < 0.25) {
@@ -4132,12 +4192,12 @@ export class DrawApp {
     }
     else {
       anchor.out = {
-        x: round2(anchor.x + dx),
-        y: round2(anchor.y + dy),
+        x: roundCoordinate(anchor.x + dx),
+        y: roundCoordinate(anchor.y + dy),
       }
       anchor.in = {
-        x: round2(anchor.x - dx),
-        y: round2(anchor.y - dy),
+        x: roundCoordinate(anchor.x - dx),
+        y: roundCoordinate(anchor.y - dy),
       }
       drag.moved = true
     }
@@ -4237,7 +4297,7 @@ export class DrawApp {
   }
 
   private startFreehandDrag(event: PointerEvent): void {
-    const point = this.snapWorldPoint(this.clientToWorld(event.clientX, event.clientY))
+    const point = roundPointToPrecision(this.clientToWorld(event.clientX, event.clientY))
     const preview = this.createDraftPreview()
     this.freehandDrag = {
       pointerId: event.pointerId,
@@ -4254,7 +4314,7 @@ export class DrawApp {
     const drag = this.freehandDrag
     if (!drag)
       return
-    const point = this.snapWorldPoint(this.clientToWorld(event.clientX, event.clientY))
+    const point = roundPointToPrecision(this.clientToWorld(event.clientX, event.clientY))
     const last = drag.points[drag.points.length - 1]!
     const minimumStep = Math.max(0.05, 1.5 / Math.max(this.view.zoom, 0.01))
     if (Math.hypot(point.x - last.x, point.y - last.y) < minimumStep)
@@ -4527,24 +4587,28 @@ export class DrawApp {
     const rawY = world.y + drag.offsetY
     drag.moved = true
     if (drag.kind === 'anchor') {
-      let x = rawX
-      let y = rawY
+      const anchor = getPathAnchorNodes(drag.startCommands).find(item => item.commandIndex === drag.commandIndex)
+      const origin = anchor ?? { x: rawX, y: rawY }
+      const rawDeltaX = rawX - origin.x
+      const rawDeltaY = rawY - origin.y
+      let deltaX = roundCoordinate(rawDeltaX)
+      let deltaY = roundCoordinate(rawDeltaY)
+      let x = origin.x + deltaX
+      let y = origin.y + deltaY
       let snappedX: ReturnType<typeof snapPointToTargets>['snappedX'] = null
       let snappedY: ReturnType<typeof snapPointToTargets>['snappedY'] = null
       if (!event.altKey) {
+        deltaX = quantizeDeltaToStep(rawDeltaX, this.moveStep)
+        deltaY = quantizeDeltaToStep(rawDeltaY, this.moveStep)
+        x = origin.x + deltaX
+        y = origin.y + deltaY
         const targets = buildPathSnapTargets(drag.startCommands, { excludeCommandIndices: drag.selectedIndices })
         const threshold = Math.min(1, 6 / Math.max(this.view.zoom, 0.01))
-        const snapped = snapPointToTargets({ x: rawX, y: rawY }, targets, threshold)
-        x = snapped.x
-        y = snapped.y
+        const snapped = snapPointToTargets({ x, y }, targets, threshold)
+        x = roundCoordinate(snapped.x)
+        y = roundCoordinate(snapped.y)
         snappedX = snapped.snappedX
         snappedY = snapped.snappedY
-        if (this.view.showGrid) {
-          if (!snappedX)
-            x = Math.round(rawX)
-          if (!snappedY)
-            y = Math.round(rawY)
-        }
       }
       drag.snapGuides = {
         x: snappedX && snappedX.kind !== 'grid'
@@ -4554,8 +4618,6 @@ export class DrawApp {
           ? y
           : null,
       }
-      const anchor = getPathAnchorNodes(drag.startCommands).find(item => item.commandIndex === drag.commandIndex)
-      const origin = anchor ?? { x: rawX, y: rawY }
       const indices = drag.selectedIndices.length > 0
         ? drag.selectedIndices
         : [drag.commandIndex]
@@ -4567,7 +4629,7 @@ export class DrawApp {
         : drag.controlKind === 'quadratic'
           ? 'quadratic'
           : 'second'
-      drag.previewCommands = moveControlHandle(drag.startCommands, drag.commandIndex, side, rawX, rawY, {
+      drag.previewCommands = moveControlHandle(drag.startCommands, drag.commandIndex, side, roundCoordinate(rawX), roundCoordinate(rawY), {
         mirror: !event.altKey,
       })
       drag.snapGuides = { x: null, y: null }

@@ -1994,3 +1994,44 @@ select.prop-input {
     transition: none;
   }
 }
+
+.status-step-field {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.status-select {
+  padding: 2px 4px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--text);
+  cursor: pointer;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.status-step-input {
+  width: 68px;
+  padding: 2px 4px;
+  font-size: 11px;
+}
+
+.status-step-input[hidden] {
+  display: none;
+}
+
+@media (max-width: 1099px) {
+  .status-step-field > span {
+    display: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .status-step-input {
+    width: 58px;
+  }
+}
