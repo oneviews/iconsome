@@ -65,6 +65,13 @@ test('validatePropertyValue validates numbers and ranges', () => {
   assert.equal(validatePropertyValue('opacity', '1.5').ok, false)
   assert.equal(validatePropertyValue('opacity', '-0.1').ok, false)
   assert.equal(validatePropertyValue('opacity', 'nan').ok, false)
+
+  assert.deepEqual(validatePropertyValue('stroke-miterlimit', '4'), { ok: true, value: '4' })
+  assert.deepEqual(validatePropertyValue('stroke-miterlimit', '1'), { ok: true, value: '1' })
+  assert.equal(validatePropertyValue('stroke-miterlimit', '0.5').ok, false)
+  assert.equal(validatePropertyValue('stroke-miterlimit', 'abc').ok, false)
+  assert.deepEqual(validatePropertyValue('color', ' currentColor '), { ok: true, value: 'currentColor' })
+  assert.equal(validatePropertyValue('color', 'url(#grad)').ok, false)
 })
 
 test('validatePropertyValue validates select properties and unknown keys', () => {
@@ -73,6 +80,11 @@ test('validatePropertyValue validates select properties and unknown keys', () =>
   assert.equal(validatePropertyValue('stroke-linecap', 'flat').ok, false)
   assert.equal(validatePropertyValue('stroke-linejoin', 'bevel').ok, true)
   assert.equal(validatePropertyValue('stroke-linejoin', 'sharp').ok, false)
+  assert.deepEqual(validatePropertyValue('fill-rule', 'evenodd'), { ok: true, value: 'evenodd' })
+  assert.deepEqual(validatePropertyValue('fill-rule', 'nonzero'), { ok: true, value: 'nonzero' })
+  assert.equal(validatePropertyValue('fill-rule', 'wind').ok, false)
+  assert.deepEqual(validatePropertyValue('clip-rule', 'evenodd'), { ok: true, value: 'evenodd' })
+  assert.deepEqual(validatePropertyValue('clip-rule', ''), { ok: true, value: null })
   assert.equal(validatePropertyValue('unknown', 'x').ok, false)
 })
 
@@ -89,12 +101,16 @@ test('exposes editable property definitions', () => {
   const keys = EDITABLE_PROPERTIES.map(item => item.key)
   assert.deepEqual(keys, [
     'fill',
+    'fill-rule',
     'stroke',
     'stroke-width',
+    'stroke-linecap',
+    'stroke-linejoin',
+    'stroke-miterlimit',
     'opacity',
     'fill-opacity',
     'stroke-opacity',
-    'stroke-linecap',
-    'stroke-linejoin',
+    'color',
+    'clip-rule',
   ])
 })

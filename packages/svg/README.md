@@ -116,3 +116,16 @@ const result = optimizePathDataWithMetrics('M20 6 L9 17 L4 12', { precision: 2 }
 - `precision`（默认 2）控制交付坐标精度；`tolerance`（默认 0.1）控制线性子路径 RDP 简化，`0` 关闭简化；`preferRelative` 强制偏好相对命令（默认逐命令选择更短写法）。
 - 支持绝对/相对命令、`H`/`V` 简写、紧凑数字（`.5`/负数免分隔符）、去重/零长度线段、闭合/开放折线简化；曲线/圆弧保留并参与精度量化与紧凑编码。
 - `maxPathCoordinateError` 提供简化前后端点/包围盒近似误差估计。
+
+
+## 路径结构模型（M28）
+
+```ts
+import { parsePathData, parsePathStructure, parsePathStructureData } from '@iconsome/svg'
+
+const structure = parsePathStructure(parsePathData('M0 0 C1 2 3 4 5 6 S7 8 9 10 Z'))
+// structure.subpaths / nodes / segments：子路径闭合状态、节点与入/出控制柄、线段与控制点、隐藏反射控制点
+```
+
+- `parsePathStructure(commands)` / `parsePathStructureData(d)` 返回子路径、节点、线段与控制柄的只读结构：`PathNode`（commandIndex、kind、subpath/node 索引、incoming/outgoing handle）、`PathSegment`（from/to、controls、closing）、`PathSubpath`（startCommandIndex、closed、nodes、segments）。
+- 曲柄标注 `side`（`first`/`second`/`quadratic`）与 `implicit`（S/T 反射生成的隐式控制点）；供 draw/compose 等节点编辑、简化与变换复用。

@@ -170,3 +170,81 @@ test('aligns selected elements to their selection bounds', () => {
     [9],
   ], 'left'), null)
 })
+
+test('bakes transforms directly into path data for all path command families', () => {
+  const doc = parseSvg('<svg viewBox="0 0 24 24"><path d="M2 3 L8 3 C10 3 12 5 12 7 S10 11 8 11 Q6 11 6 9 T4 7 A2 2 0 0 1 2 5 Z" fill="currentColor"/></svg>')
+  const moved = transformSelection(doc, [
+    [0],
+  ], { type: 'move', dx: 1, dy: 2 })!
+  const element = findElementByPath(getRootElement(moved), [0])!
+  assert.equal(getAttribute(element, 'transform'), undefined)
+  const d = getAttribute(element, 'd') ?? ''
+  assert.match(d, /^M3 5 L9 5 C11 5 13 7 13 9 S11 13 9 13 Q7 13 7 11 T5 9 A2 2 0 0 1 3 7 Z$/)
+  closeBBox(bboxOf(moved, [0]), bboxOf(doc, [0]).x === undefined
+    ? { x: 0, y: 0, width: 0, height: 0 }
+    : {
+        x: bboxOf(doc, [0]).x + 1,
+        y: bboxOf(doc, [0]).y + 2,
+        width: bboxOf(doc, [0]).width,
+        height: bboxOf(doc, [0]).height,
+      })
+
+  const rotated = transformSelection(doc, [
+    [0],
+  ], { type: 'rotate', angle: 90 })!
+  const rotatedElement = findElementByPath(getRootElement(rotated), [0])!
+  assert.equal(getAttribute(rotatedElement, 'transform'), undefined)
+  assert.match(getAttribute(rotatedElement, 'd') ?? '', /^M/)
+  closeBBox(bboxOf(rotated, [0]), (() => {
+    const box = bboxOf(doc, [0])
+    const cx = box.x + box.width / 2
+    const cy = box.y + box.height / 2
+    return {
+      x: cx - box.height / 2,
+      y: cy - box.width / 2,
+      width: box.height,
+      height: box.width,
+    }
+  })())
+
+  const flipped = transformSelection(doc, [
+    [0],
+  ], { type: 'flip', axis: 'horizontal' })!
+  const flippedElement = findElementByPath(getRootElement(flipped), [0])!
+  assert.equal(getAttribute(flippedElement, 'transform'), undefined)
+  closeBBox(bboxOf(flipped, [0]), bboxOf(doc, [0]))
+})
+
+test('bakes existing local path transforms and nested ancestor transforms into d', () => {
+  const withLocal = parseSvg('<svg viewBox="0 0 24 24"><path d="M0 0 H4 V2 H0 Z" transform="translate(4 4)"/></svg>')
+  const moved = transformSelection(withLocal, [
+    [0],
+  ], { type: 'move', dx: 3, dy: -1 })!
+  const element = findElementByPath(getRootElement(moved), [0])!
+  assert.equal(getAttribute(element, 'transform'), undefined)
+  assert.equal(getAttribute(element, 'd'), 'M7 3 L11 3 L11 5 L7 5 Z')
+  closeBBox(bboxOf(moved, [0]), { x: 7, y: 3, width: 4, height: 2 })
+
+  const nested = parseSvg('<svg viewBox="0 0 24 24"><g transform="translate(10 0)"><path d="M0 0 H4 V2 H0 Z"/></g></svg>')
+  const movedNested = transformSelection(nested, [
+    [0, 0],
+  ], { type: 'move', dx: 1, dy: 2 })!
+  const child = findElementByPath(getRootElement(movedNested), [0, 0])!
+  assert.equal(getAttribute(child, 'transform'), undefined)
+  assert.equal(getAttribute(child, 'd'), 'M1 2 L5 2 L5 4 L1 4 Z')
+  closeBBox(bboxOf(movedNested, [0, 0]), { x: 11, y: 2, width: 4, height: 2 })
+})
+
+test('aligns path elements by baking translations and rounds to canonical precision', () => {
+  const doc = parseSvg('<svg viewBox="0 0 24 24"><path d="M2 4 H6 V6 H2 Z"/><path d="M10 4 H14 V6 H10 Z"/></svg>')
+  const aligned = alignSelection(doc, [
+    [0],
+    [1],
+  ], 'center-x')!
+  const root = getRootElement(aligned)
+  assert.equal(getAttribute(findElementByPath(root, [0])!, 'transform'), undefined)
+  assert.equal(getAttribute(findElementByPath(root, [0])!, 'd'), 'M6 4 L10 4 L10 6 L6 6 Z')
+  assert.equal(getAttribute(findElementByPath(root, [1])!, 'd'), 'M6 4 L10 4 L10 6 L6 6 Z')
+  closeBBox(bboxOf(aligned, [0]), { x: 6, y: 4, width: 4, height: 2 })
+  closeBBox(bboxOf(aligned, [1]), { x: 6, y: 4, width: 4, height: 2 })
+})
