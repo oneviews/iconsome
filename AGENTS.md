@@ -150,7 +150,7 @@ site     ──▶ iconify, lexicon, expression, ui
 - **当前 Todo 波次（按序）**：draw path-first 编辑器打磨（Epic [#197](https://github.com/oneviews/iconsome/issues/197)，计划见 [docs/DRAW_PATH_POLISH_PLAN.md](docs/DRAW_PATH_POLISH_PLAN.md)）
   - 落盘计划与看板编排（[#203](https://github.com/oneviews/iconsome/issues/203)）· ✅ 已完成
   - M28 draw 编辑内核与 path 真相（[#198](https://github.com/oneviews/iconsome/issues/198)）· ✅ 已完成
-  - M29 draw 节点与子路径编辑补齐（[#199](https://github.com/oneviews/iconsome/issues/199)）
+  - M29 draw 节点与子路径编辑补齐（[#199](https://github.com/oneviews/iconsome/issues/199)）· ✅ 已完成
   - M30 draw 钢笔与路径创建（[#200](https://github.com/oneviews/iconsome/issues/200)）
   - M31 draw 元素管理、变换与尺寸精修（[#201](https://github.com/oneviews/iconsome/issues/201)）
   - M32 draw 导出度量与命名空间/派生字闭环（[#202](https://github.com/oneviews/iconsome/issues/202)）

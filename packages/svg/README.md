@@ -129,3 +129,10 @@ const structure = parsePathStructure(parsePathData('M0 0 C1 2 3 4 5 6 S7 8 9 10 
 
 - `parsePathStructure(commands)` / `parsePathStructureData(d)` 返回子路径、节点、线段与控制柄的只读结构：`PathNode`（commandIndex、kind、subpath/node 索引、incoming/outgoing handle）、`PathSegment`（from/to、controls、closing）、`PathSubpath`（startCommandIndex、closed、nodes、segments）。
 - 曲柄标注 `side`（`first`/`second`/`quadratic`）与 `implicit`（S/T 反射生成的隐式控制点）；供 draw/compose 等节点编辑、简化与变换复用。
+
+
+## 路径编辑、拟合与吸附（M29）
+
+- `path-editing.ts`：`movePathNodes`（多节点平移并带动显式控制柄）、`alignPathNodes`、`deletePathNodes`、`convertSegmentToCubic` / `convertSegmentToLine` / `convertArcToCubics`、`updateArcParameters`、`isNodeSmooth` / `setNodeSmooth` / `setNodeCorner`、`moveControlHandle`（可选镜像对面控制柄）、`closestPathSegment`（最近线段与参数）、子路径 `closeSubpath` / `openSubpath` / `reverseSubpath` / `deleteSubpath` / `duplicateSubpath` / `splitSubpathAtNode` / `joinPathNodes`。
+- `path-fit.ts`：`simplifyPathCommands(commands, tolerance, { mode: 'polyline' | 'curves' })`（RDP 折线简化与 Schneider 三次贝塞尔拟合）、`fitPathCurves`（返回最大拟合误差）、`measurePathDeviation`（采样最大偏差）、`tidyPathCommands`（去重/共线/轴向简写）。
+- `path-snap.ts`：`buildPathSnapTargets`（端点/中点/对齐坐标，可排除拖拽节点）与 `snapPointToTargets`（按阈值独立吸附 x/y，端点优先）。

@@ -343,7 +343,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 1. **draw path-first 编辑器打磨**（Epic [#197](https://github.com/oneviews/iconsome/issues/197)，计划 [DRAW_PATH_POLISH_PLAN.md](DRAW_PATH_POLISH_PLAN.md)）
    - 落盘计划与看板编排（#203）· ✅ 已完成
    - M28 draw 编辑内核与 path 真相（#198）· ✅ 已完成
-   - M29 draw 节点与子路径编辑补齐（#199）
+   - M29 draw 节点与子路径编辑补齐（#199）· ✅ 已完成
    - M30 draw 钢笔与路径创建（#200）
    - M31 draw 元素管理、变换与尺寸精修（#201）
    - M32 draw 导出度量与命名空间/派生字闭环（#202）
@@ -361,7 +361,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 方向：把 draw 打磨为真正的 path-first 单图标编辑器——path 是唯一几何真相（编辑期同样把 transform 烘焙进 `d`），节点/子路径/曲线是核心编辑对象，并补齐钢笔创建、元素管理、优化导出与命名空间/派生字闭环。计划与决策见 [docs/DRAW_PATH_POLISH_PLAN.md](DRAW_PATH_POLISH_PLAN.md)。
 
 - M28 编辑内核与 path 真相（#198）· ✅ 已完成
-- M29 节点与子路径编辑补齐（#199）
+- M29 节点与子路径编辑补齐（#199）· ✅ 已完成
 - M30 钢笔与路径创建（#200）
 - M31 元素管理、变换与尺寸精修（#201）
 - M32 导出度量与命名空间/派生字闭环（#202）
@@ -376,3 +376,15 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 - 属性面板补齐 `fill-rule`、`stroke-miterlimit`、`color`、`clip-rule`（选择/数值/颜色校验与混合值），更新 draw/svg README、changeset 与文档队列（#198）
 
 验收：变换烘焙覆盖各类 path 命令与嵌套组合；path 结构模型单测通过；draw 测试 81 项、svg 测试 94 项通过；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿；PR 合并、发布并部署。
+
+## M29 draw 节点与子路径编辑补齐（Epic #197 / Task #199）· ✅ 已完成
+
+目标：让仅靠 draw 即可精修直线、几何弧、贝塞尔、多子路径与 evenodd 填充图标。
+
+- `@iconsome/svg` 新增 `path-editing`：多节点移动（控制柄随动）、节点对齐/批量删除、线段直线/曲线互转与圆弧转三次曲线、圆弧参数更新、平滑/角点、控制柄镜像、最近线段/参数查询、子路径闭合/断开/反转/删除/复制/拆分/连接（#199）
+- `@iconsome/svg` 新增 `path-fit` 与 `path-snap`：折线 RDP + Schneider 三次贝塞尔拟合（含最大误差与采样偏差估算）、整理路径（去重/共线/H-V 简写）；节点吸附目标（端点/中点/对齐坐标）与阈值吸附（端点优先）（#199）
+- draw UI：多节点选择（点击/Shift/框选/全选/Ctrl+A）、整体拖拽与吸附参考线、Tab 切换、批量删除/对齐；节点与线段转换按钮、双击节点平滑/角点、双击线段任意位置插入、控制柄镜像与 Alt 断开；圆弧参数表单；子路径操作按钮；简化模式选择（折线/曲线拟合）与整理路径；`path-panel` 扩展为分组操作面板（#199）
+- 测试：svg 测试 110 项（新增 path-editing / path-fit / path-snap 全套单测）、draw 测试 82 项（含曲线简化模式）；浏览器验证弧参数编辑/弧转曲线、多节点拖拽与吸附参考线、双击平滑、双击插入、子路径开关、曲线拟合简化与整理（#199）
+- 文档（draw/svg README、ROADMAP、计划、AGENTS）、changeset、发布部署更新
+
+验收：常见图标可全程用 draw 精修并导出规范 path；纯函数单测与 `pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
