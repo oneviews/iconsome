@@ -34,9 +34,10 @@ iconsome/
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 能力边界、包职责、依赖方向
 3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M21）与当前队列
 4. [docs/PATH_COMPOSITION_PLAN.md](docs/PATH_COMPOSITION_PLAN.md) — Path-first 与造字组合语言改造计划（M22–M27）
-5. [CONTRIBUTING.md](CONTRIBUTING.md) — 分支、提交、PR、CI 与合并规范
-6. [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md) 与 [sets/README.md](sets/README.md) — 图标 / 命名空间规范
-7. 涉及包的 README：`packages/*/README.md`、`apps/*/README.md`
+5. [docs/DRAW_PATH_POLISH_PLAN.md](docs/DRAW_PATH_POLISH_PLAN.md) — draw path-first 编辑器打磨计划（M28–M32）
+6. [CONTRIBUTING.md](CONTRIBUTING.md) — 分支、提交、PR、CI 与合并规范
+7. [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md) 与 [sets/README.md](sets/README.md) — 图标 / 命名空间规范
+8. 涉及包的 README：`packages/*/README.md`、`apps/*/README.md`
 
 ## 常用命令
 
@@ -145,7 +146,15 @@ site     ──▶ iconify, lexicon, expression, ui
   - M25 compose 表达式双向工作台（[#176](https://github.com/oneviews/iconsome/issues/176)）· ✅ 已完成
   - M26 路径最小化与传输优化（[#177](https://github.com/oneviews/iconsome/issues/177)）· ✅ 已完成
   - M27 派生字闭环与站点/CLI 集成（[#178](https://github.com/oneviews/iconsome/issues/178)）· ✅ 已完成
-  - Path-first 与造字组合语言 M22–M27 全部完成；当前 Todo 队列暂无进行中的方向，等待新 issue/Epic 进入 Project #2 `Todo`。
+  - Path-first 与造字组合语言 M22–M27 全部完成。
+- **当前 Todo 波次（按序）**：draw path-first 编辑器打磨（Epic [#197](https://github.com/oneviews/iconsome/issues/197)，计划见 [docs/DRAW_PATH_POLISH_PLAN.md](docs/DRAW_PATH_POLISH_PLAN.md)）
+  - 落盘计划与看板编排（[#203](https://github.com/oneviews/iconsome/issues/203)）
+  - M28 draw 编辑内核与 path 真相（[#198](https://github.com/oneviews/iconsome/issues/198)）
+  - M29 draw 节点与子路径编辑补齐（[#199](https://github.com/oneviews/iconsome/issues/199)）
+  - M30 draw 钢笔与路径创建（[#200](https://github.com/oneviews/iconsome/issues/200)）
+  - M31 draw 元素管理、变换与尺寸精修（[#201](https://github.com/oneviews/iconsome/issues/201)）
+  - M32 draw 导出度量与命名空间/派生字闭环（[#202](https://github.com/oneviews/iconsome/issues/202)）
+  - 已确认决策：编辑期 transform 烘焙进 `d`；曲线简化折线+拟合两档；纯几何工具下沉 `@iconsome/svg`；draw 不做布尔/描边转轮廓；draw 增加只读命名空间图标浏览器。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）

@@ -72,6 +72,7 @@ site     ──▶ iconify, lexicon, ui
 - 造字表达式语言：[packages/expression/README.md](packages/expression/README.md)
 - 交付压缩与预算：[packages/iconify/README.md](packages/iconify/README.md)（`@iconsome/iconify/optimize`、`pnpm metrics:icons`）
 - 派生字清单与闭环：[docs/PATH_COMPOSITION_PLAN.md](docs/PATH_COMPOSITION_PLAN.md)（`derived/registry.json`、`pnpm expr derive`、`pnpm iconify derived`）
+- draw 编辑器打磨计划：[docs/DRAW_PATH_POLISH_PLAN.md](docs/DRAW_PATH_POLISH_PLAN.md)（M28–M32）
 - [贡献指南](CONTRIBUTING.md)
 - [图标与命名空间贡献指南](docs/CONTRIBUTING-ICONS.md)（新增图标 / 新建命名空间 / 校验与构建流程）
 - [站点预览](apps/site/README.md)（静态命名空间预览站点）
