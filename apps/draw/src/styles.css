@@ -537,7 +537,7 @@ button {
 
 .node-control-line {
   pointer-events: none;
-  stroke: var(--accent-border);
+  stroke: #c4b5fd;
   stroke-width: 1;
 }
 
@@ -547,29 +547,37 @@ button {
 
 .node-anchor {
   fill: #fff;
-  stroke: #2563eb;
+  stroke: #7c3aed;
   stroke-width: 2;
   cursor: move;
 }
 
 .node-anchor:hover {
-  fill: var(--accent-soft);
+  fill: #f5f3ff;
 }
 
 .node-anchor.is-active {
-  fill: #2563eb;
-  stroke: var(--accent-strong);
+  fill: #7c3aed;
+  stroke: #5b21b6;
 }
 
 .node-control {
   fill: #fff;
-  stroke: #60a5fa;
+  stroke: #8b5cf6;
   stroke-width: 1.5;
   cursor: move;
 }
 
 .node-control:hover {
-  fill: var(--accent-soft);
+  fill: #f5f3ff;
+}
+
+.node-active-path {
+  pointer-events: none;
+  fill: none;
+  stroke: #7c3aed;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
 }
 
 .property-form {
@@ -705,10 +713,17 @@ select.prop-input {
   width: 64px;
 }
 
+.selection-marquee {
+  pointer-events: none;
+  fill: rgb(37 99 235 / 10%);
+  stroke: #2563eb;
+  stroke-dasharray: 3 2;
+}
+
 .node-marquee {
   pointer-events: none;
-  fill: rgb(37 99 235 / 12%);
-  stroke: #2563eb;
+  fill: rgb(124 58 237 / 12%);
+  stroke: #7c3aed;
   stroke-dasharray: 3 2;
 }
 
@@ -1291,4 +1306,46 @@ select.prop-input {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.mode-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-strong);
+  white-space: nowrap;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+}
+
+.mode-badge[data-editor-mode='node'] {
+  color: #5b21b6;
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+}
+
+.mode-badge[data-editor-mode='draw'] {
+  color: var(--muted);
+  background: var(--surface-muted);
+  border-color: var(--border);
+}
+
+.node-mode-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.node-mode-panel .empty-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.node-mode-panel .tool-button {
+  align-self: flex-start;
 }

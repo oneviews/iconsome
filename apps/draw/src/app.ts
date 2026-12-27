@@ -1,6 +1,7 @@
 import type { ArcParametersUpdate, BBox, GuideBox, NodeAlignMode, PathCommand, PenAnchor, Point, SnapGuide, SvgDocument, SvgElement, SvgNode } from '@iconsome/svg'
 import type { SiteThemePreference, ThemeStorageLike } from '@iconsome/ui'
 import type { FileHandleLike } from './browser-files.ts'
+import type { EditMode, NodeModeTarget } from './edit-mode.ts'
 import type { ElementMetaMap } from './element-meta.ts'
 import type { DrawStylePreset, DrawTool, ElementReorderDirection, ShapeDragTool } from './elements.ts'
 import type { ExportAnalysisOptions, SvgExportAnalysis, SvgExportGzipMetrics } from './export-analysis.ts'
@@ -74,6 +75,13 @@ import {
   cropDocumentToContent,
   updateDocumentDimensions,
 } from './document-ops.ts'
+import {
+  canActivateNodePath,
+  nodeModeEntryMessage,
+  resolveEscapeAction,
+  resolveModeShortcut,
+  resolveNodeModeEntry,
+} from './edit-mode.ts'
 import {
   captureMetaByElement,
   cloneSvgElement,
@@ -232,6 +240,7 @@ interface NodeDragState {
 
 interface MarqueeState {
   pointerId: number
+  target: 'elements' | 'nodes'
   start: Point
   current: Point
 }
@@ -258,8 +267,12 @@ const SHELL_HTML = `
       <button type="button" class="tool-button" data-action="undo" title="撤销（Ctrl/Cmd+Z）" disabled>撤销</button>
       <button type="button" class="tool-button" data-action="redo" title="重做（Ctrl/Cmd+Shift+Z）" disabled>重做</button>
       <span class="toolbar-divider" aria-hidden="true"></span>
+      <div class="tool-group" role="group" aria-label="编辑模式">
+        <button type="button" class="tool-button tool-select" data-mode="object" title="整体操作模式（V）：选择元素、移动、变换与对齐" aria-pressed="true">整体</button>
+        <button type="button" class="tool-button" data-mode="node" title="节点模式（A）：编辑锚点、控制柄、线段与子路径" aria-pressed="false">节点</button>
+      </div>
+      <span class="toolbar-divider" aria-hidden="true"></span>
       <div class="tool-group" role="group" aria-label="绘制工具">
-        <button type="button" class="tool-button tool-select" data-tool="select" title="选择/移动（V）" aria-pressed="true">选择</button>
         <button type="button" class="tool-button" data-tool="rect" title="矩形（R）" aria-pressed="false">矩形</button>
         <button type="button" class="tool-button" data-tool="ellipse" title="圆形/椭圆（E）" aria-pressed="false">椭圆</button>
         <button type="button" class="tool-button" data-tool="line" title="线段（L）" aria-pressed="false">线段</button>
@@ -290,6 +303,7 @@ const SHELL_HTML = `
       <div class="panel-header">
         <div class="panel-heading">
           <h1 class="panel-title">画布</h1>
+          <span class="mode-badge" data-role="mode-badge">整体模式</span>
           <span class="panel-hint" data-role="canvas-hint"></span>
         </div>
         <div class="view-controls" role="group" aria-label="画布视图">
@@ -303,7 +317,7 @@ const SHELL_HTML = `
       </div>
       <div class="canvas-stage" data-role="stage" tabindex="0" aria-label="图标画布">
         <svg class="viewport-svg" data-role="viewport" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="图标画布"></svg>
-        <div class="canvas-help" aria-hidden="true">滚轮缩放 · 拖拽平移 · Space+拖拽平移 · Shift/Ctrl 点击多选 · P 钢笔 / Y 折线 / B 手绘</div>
+        <div class="canvas-help" data-role="canvas-help" aria-hidden="true">滚轮缩放 · Space+拖拽平移 · 点击选中元素 · 空白拖拽框选 · 双击元素进入节点模式</div>
       </div>
     </section>
     <aside class="properties-panel" aria-label="属性面板">
@@ -425,6 +439,8 @@ export class DrawApp {
   private readonly stageEl: HTMLElement
   private readonly viewportSvg: SVGSVGElement
   private readonly zoomValueEl: HTMLElement
+  private readonly modeBadgeEl: HTMLElement
+  private readonly canvasHelpEl: HTMLElement
   private readonly gridButtonEl: HTMLButtonElement
   private readonly guidesButtonEl: HTMLButtonElement
   private readonly drawStyleEl: HTMLSelectElement
@@ -481,6 +497,7 @@ export class DrawApp {
   private iconCatalog: NamespaceCatalogEntry[] = []
   private iconBrowserQuery = ''
   private pathTolerance = 0.5
+  private editMode: EditMode = 'object'
   private activeTool: DrawTool = 'select'
   private drawStyle: DrawStylePreset = DEFAULT_DRAW_STYLE_PRESET
   private guidesVisible = true
@@ -514,6 +531,8 @@ export class DrawApp {
     this.stageEl = this.query('[data-role="stage"]')
     this.viewportSvg = this.query<SVGSVGElement>('[data-role="viewport"]')
     this.zoomValueEl = this.query('[data-role="zoom-value"]')
+    this.modeBadgeEl = this.query('[data-role="mode-badge"]')
+    this.canvasHelpEl = this.query('[data-role="canvas-help"]')
     this.gridButtonEl = this.query<HTMLButtonElement>('[data-view-action="toggle-grid"]')
     this.guidesButtonEl = this.query<HTMLButtonElement>('[data-view-action="toggle-guides"]')
     this.drawStyleEl = this.query<HTMLSelectElement>('[data-role="draw-style"]')
@@ -554,6 +573,11 @@ export class DrawApp {
       button.addEventListener('click', () => void this.handleAction(button.dataset.action ?? ''))
     for (const button of root.querySelectorAll<HTMLButtonElement>('[data-view-action]'))
       button.addEventListener('click', () => this.handleViewAction(button.dataset.viewAction ?? ''))
+    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
+      button.addEventListener('click', () => this.setEditMode(button.dataset.mode === 'node'
+        ? 'node'
+        : 'object'))
+    }
     for (const button of root.querySelectorAll<HTMLButtonElement>('[data-tool]'))
       button.addEventListener('click', () => this.setActiveTool(button.dataset.tool as DrawTool))
     this.drawStyleEl.value = this.drawStyle
@@ -725,17 +749,22 @@ export class DrawApp {
 
   private loadDocumentState(next: DrawWorkspaceState): void {
     this.cancelActiveDrags()
+    this.activeTool = 'select'
+    this.editMode = 'object'
     this.state = next
     this.rootElement = getRootElement(next.document)
     this.currentViewBox = resolveDocumentViewBox(next.document)
     this.selection = []
     this.clearNodeSelection()
     this.nodeDrag = null
+    this.marqueeState = null
+    this.lastPointerDown = null
     this.history = createHistory(next.document)
     this.savedDocument = next.document
     this.lastCoalesce = null
     this.measureStageAndFit()
     this.renderDocument()
+    this.updateToolUi()
   }
 
   private async handleAction(action: string): Promise<void> {
@@ -1122,19 +1151,28 @@ export class DrawApp {
 
   private restoreHistoryDocument(document: SvgDocument): void {
     this.cancelActiveDrags()
+    const wasNodeMode = this.isNodeMode()
+    const hadActiveSelection = this.selection.length > 0
     this.state = { ...this.state, document, dirty: document !== this.savedDocument }
     this.rootElement = getRootElement(document)
     this.currentViewBox = resolveDocumentViewBox(document)
     this.nodeDrag = null
+    this.marqueeState = null
+    this.lastPointerDown = null
     this.clearNodeSelection()
     this.renderChrome()
     this.renderCanvas()
     this.selection = pruneSelection(this.selection, new Set(this.elementByNodeId.keys()))
+    if (wasNodeMode && ((hadActiveSelection && this.selection.length === 0) || (this.selection.length > 0 && !this.activePathContext()))) {
+      this.editMode = 'object'
+      this.clearNodeSelection()
+    }
     this.renderSelectionOverlay()
     this.renderNodeOverlay()
     this.applyViewTransform()
     this.renderSelectionPanel()
     this.updateHistoryControls()
+    this.updateToolUi()
   }
 
   private updateHistoryControls(): void {
@@ -1207,58 +1245,76 @@ export class DrawApp {
         this.startShapeDrag(event)
       return
     }
-    const transformHandle = target?.closest<SVGElement>('.transform-handle')
-    if (transformHandle && event.button === 0) {
-      this.elementPointerHandled = true
-      this.startTransformHandleDrag(event, transformHandle)
-      return
-    }
-    const nodeHandle = target?.closest<SVGElement>('.node-handle')
-    if (nodeHandle && event.button === 0) {
-      this.startNodeDrag(event, nodeHandle)
-      return
-    }
-    if (event.button === 0 && !this.spacePressed) {
+    if (this.isObjectSelectMode() && event.button === 0 && !this.spacePressed) {
+      const transformHandle = target?.closest<SVGElement>('.transform-handle')
+      if (transformHandle) {
+        this.elementPointerHandled = true
+        this.startTransformHandleDrag(event, transformHandle)
+        return
+      }
       const elementTarget = target?.closest('[data-node-id]')
       const elementId = elementTarget?.getAttribute('data-node-id')
-      if (elementId && !this.isElementLocked(elementId)) {
+      if (elementId) {
+        if (this.isElementLocked(elementId))
+          return
         this.elementPointerHandled = true
         const additive = event.shiftKey || event.ctrlKey || event.metaKey
         if (additive) {
           this.selection = toggleElementSelection(this.selection, elementId, true)
           this.clearNodeSelection()
+          this.lastPointerDown = null
           this.updateSelectionUi()
           return
         }
+        if (this.tryEnterNodeModeFromDoubleClick(event, elementId))
+          return
         if (!this.selection.includes(elementId)) {
           this.selection = [elementId]
           this.clearNodeSelection()
           this.updateSelectionUi()
         }
-        if (this.tryInsertNodeFromDoubleClick(event, elementId))
-          return
         this.startElementDrag(event, elementId)
         return
       }
-    }
-    if (event.button === 0 && !this.spacePressed && event.shiftKey && this.activePathContext() && !target?.closest('[data-node-id]')) {
       this.elementPointerHandled = true
-      this.startNodeMarquee(event)
+      this.startMarquee(event, 'elements')
       return
     }
-    const onElement = target?.closest('[data-node-id]') != null
-    const shouldPan = event.button === 1 || this.spacePressed || !onElement
-    if (!shouldPan)
+    if (this.isNodeMode() && event.button === 0 && !this.spacePressed) {
+      const nodeHandle = target?.closest<SVGElement>('.node-handle')
+      if (nodeHandle) {
+        this.elementPointerHandled = true
+        this.startNodeDrag(event, nodeHandle)
+        return
+      }
+      const elementTarget = target?.closest('[data-node-id]')
+      const elementId = elementTarget?.getAttribute('data-node-id')
+      if (elementId) {
+        this.elementPointerHandled = true
+        if (elementId !== this.selection[0]) {
+          this.activateNodePath(elementId)
+          return
+        }
+        this.handleNodeModePathPointerDown(event, elementId)
+        return
+      }
+      if (this.activePathContext()) {
+        this.elementPointerHandled = true
+        this.startMarquee(event, 'nodes')
+      }
       return
-    event.preventDefault()
-    this.panState = {
-      pointerId: event.pointerId,
-      lastX: event.clientX,
-      lastY: event.clientY,
-      moved: false,
     }
-    this.stageEl.setPointerCapture(event.pointerId)
-    this.stageEl.classList.add('is-panning')
+    if (event.button === 1 || (event.button === 0 && this.spacePressed)) {
+      event.preventDefault()
+      this.panState = {
+        pointerId: event.pointerId,
+        lastX: event.clientX,
+        lastY: event.clientY,
+        moved: false,
+      }
+      this.stageEl.setPointerCapture(event.pointerId)
+      this.stageEl.classList.add('is-panning')
+    }
   }
 
   private readonly handlePointerMove = (event: PointerEvent): void => {
@@ -1294,7 +1350,7 @@ export class DrawApp {
       return
     }
     if (this.marqueeState && this.marqueeState.pointerId === event.pointerId) {
-      this.updateNodeMarquee(event)
+      this.updateMarquee(event)
       return
     }
     const pan = this.panState
@@ -1337,7 +1393,7 @@ export class DrawApp {
       return
     }
     if (this.marqueeState && this.marqueeState.pointerId === event.pointerId) {
-      this.finishNodeMarquee(event)
+      this.finishMarquee(event)
       return
     }
     const pan = this.panState
@@ -1363,13 +1419,16 @@ export class DrawApp {
     }
     if (this.activeTool !== 'select')
       return
-    if (this.activePathContext() && this.selectedNodeIndices.length > 0) {
-      this.clearNodeSelection()
-      this.renderNodeOverlay()
-      this.renderPathEditor()
+    if (this.isNodeMode()) {
+      if (this.selectedNodeIndices.length > 0) {
+        this.clearNodeSelection()
+        this.renderNodeOverlay()
+        this.renderPathEditor()
+        this.updateModeHint()
+      }
+      this.lastCoalesce = null
       return
     }
-    this.clearNodeSelection()
     this.lastCoalesce = null
     if (this.selection.length > 0) {
       this.selection = []
@@ -1378,10 +1437,15 @@ export class DrawApp {
     void event
   }
 
-  private tryInsertNodeFromDoubleClick(event: PointerEvent, elementId: string): boolean {
-    const context = this.activePathContext()
+  private tryEnterNodeModeFromDoubleClick(event: PointerEvent, elementId: string): boolean {
     const now = Date.now()
-    if (!context || this.selection.length !== 1 || this.selection[0] !== elementId) {
+    const last = this.lastPointerDown
+    const isDouble = last !== null
+      && last.elementId === elementId
+      && last.nodeIndex === null
+      && now - last.time < 400
+      && Math.hypot(event.clientX - last.x, event.clientY - last.y) < 6
+    if (!isDouble) {
       this.lastPointerDown = {
         time: now,
         x: event.clientX,
@@ -1391,25 +1455,40 @@ export class DrawApp {
       }
       return false
     }
+    this.lastPointerDown = null
+    this.elementPointerHandled = true
+    const entered = this.enterNodeMode(elementId, { silent: true })
+    if (!entered)
+      return true
+    const world = this.clientToWorld(event.clientX, event.clientY)
+    this.selectNearestAnchorNear(world)
+    return true
+  }
+
+  private handleNodeModePathPointerDown(event: PointerEvent, elementId: string): void {
+    const context = this.activePathContext()
+    if (!context || context.id !== elementId)
+      return
+    const now = Date.now()
     const last = this.lastPointerDown
-    if (last
+    const isDouble = last !== null
       && last.elementId === elementId
       && last.nodeIndex === null
       && now - last.time < 400
-      && Math.hypot(event.clientX - last.x, event.clientY - last.y) < 6) {
+      && Math.hypot(event.clientX - last.x, event.clientY - last.y) < 6
+    if (isDouble) {
+      this.lastPointerDown = null
       const world = this.clientToWorld(event.clientX, event.clientY)
       const closest = closestPathSegment(context.commands, world)
       const threshold = Math.min(2, Math.max(0.75, 10 / Math.max(this.view.zoom, 0.01)))
-      this.lastPointerDown = null
       if (closest && closest.distance <= threshold) {
         const next = splitPathSegmentAt(context.commands, closest.commandIndex, closest.t)
         if (next) {
           this.setNodeSelection([closest.commandIndex])
           this.commitPathCommands(context.selected.path, next)
-          return true
         }
       }
-      return false
+      return
     }
     this.lastPointerDown = {
       time: now,
@@ -1418,13 +1497,59 @@ export class DrawApp {
       elementId,
       nodeIndex: null,
     }
-    return false
+    const world = this.clientToWorld(event.clientX, event.clientY)
+    this.selectNodeNearPoint(world, context)
   }
 
-  private startNodeMarquee(event: PointerEvent): void {
+  private selectNearestAnchorNear(world: Point): void {
+    const context = this.activePathContext()
+    if (!context)
+      return
+    const anchors = getPathAnchorNodes(context.commands)
+    if (anchors.length === 0)
+      return
+    const threshold = Math.min(2, Math.max(0.75, 10 / Math.max(this.view.zoom, 0.01)))
+    let best: { commandIndex: number, distance: number } | null = null
+    for (const anchor of anchors) {
+      const distance = Math.hypot(anchor.x - world.x, anchor.y - world.y)
+      if (!best || distance < best.distance)
+        best = { commandIndex: anchor.commandIndex, distance }
+    }
+    if (!best || best.distance > threshold)
+      return
+    this.setNodeSelection([best.commandIndex])
+    this.renderNodeOverlay()
+    this.renderPathEditor()
+  }
+
+  private selectNodeNearPoint(world: Point, context: PathContext): void {
+    const closest = closestPathSegment(context.commands, world)
+    const threshold = Math.min(2, Math.max(0.75, 10 / Math.max(this.view.zoom, 0.01)))
+    if (!closest || closest.distance > threshold) {
+      this.clearNodeSelection()
+      this.renderNodeOverlay()
+      this.renderPathEditor()
+      return
+    }
+    const anchors = getPathAnchorNodes(context.commands)
+    let best: { commandIndex: number, distance: number } | null = null
+    for (const anchor of anchors) {
+      const distance = Math.hypot(anchor.x - world.x, anchor.y - world.y)
+      if (!best || distance < best.distance)
+        best = { commandIndex: anchor.commandIndex, distance }
+    }
+    if (!best)
+      return
+    this.setNodeSelection([best.commandIndex])
+    this.renderNodeOverlay()
+    this.renderPathEditor()
+  }
+
+  private startMarquee(event: PointerEvent, target: MarqueeState['target']): void {
     const world = this.clientToWorld(event.clientX, event.clientY)
     this.marqueeState = {
       pointerId: event.pointerId,
+      target,
       start: world,
       current: world,
     }
@@ -1433,7 +1558,7 @@ export class DrawApp {
     this.renderNodeOverlay()
   }
 
-  private updateNodeMarquee(event: PointerEvent): void {
+  private updateMarquee(event: PointerEvent): void {
     const marquee = this.marqueeState
     if (!marquee)
       return
@@ -1441,7 +1566,7 @@ export class DrawApp {
     this.renderNodeOverlay()
   }
 
-  private finishNodeMarquee(event: PointerEvent): void {
+  private finishMarquee(event: PointerEvent): void {
     const marquee = this.marqueeState
     this.marqueeState = null
     if (this.stageEl.hasPointerCapture(event.pointerId))
@@ -1449,15 +1574,52 @@ export class DrawApp {
     this.suppressClickOnce()
     if (!marquee)
       return
+    const minX = Math.min(marquee.start.x, marquee.current.x)
+    const maxX = Math.max(marquee.start.x, marquee.current.x)
+    const minY = Math.min(marquee.start.y, marquee.current.y)
+    const maxY = Math.max(marquee.start.y, marquee.current.y)
+    const movedPx = Math.max((maxX - minX) * this.view.zoom, (maxY - minY) * this.view.zoom)
+    if (movedPx < 3) {
+      if (marquee.target === 'elements') {
+        this.selection = []
+        this.clearNodeSelection()
+        this.lastCoalesce = null
+        this.updateSelectionUi()
+      }
+      else {
+        this.clearNodeSelection()
+        this.renderNodeOverlay()
+        this.renderPathEditor()
+        this.updateModeHint()
+      }
+      return
+    }
+    if (marquee.target === 'elements') {
+      const ids: string[] = []
+      this.rootElement.children.forEach((child, index) => {
+        if (child.type !== 'element')
+          return
+        const id = elementPathId([index])
+        if (this.isElementHidden(id) || this.isElementLocked(id))
+          return
+        const bbox = getElementBBoxInRoot(this.rootElement, child, [index], this.state.document)
+        if (!bbox)
+          return
+        const intersects = bbox.x < maxX && bbox.x + bbox.width > minX && bbox.y < maxY && bbox.y + bbox.height > minY
+        if (intersects)
+          ids.push(id)
+      })
+      this.selection = ids
+      this.clearNodeSelection()
+      this.lastCoalesce = null
+      this.updateSelectionUi()
+      return
+    }
     const context = this.activePathContext()
     if (!context) {
       this.renderNodeOverlay()
       return
     }
-    const minX = Math.min(marquee.start.x, marquee.current.x)
-    const maxX = Math.max(marquee.start.x, marquee.current.x)
-    const minY = Math.min(marquee.start.y, marquee.current.y)
-    const maxY = Math.max(marquee.start.y, marquee.current.y)
     const inside = getPathAnchorNodes(context.commands)
       .filter(node => node.x >= minX && node.x <= maxX && node.y >= minY && node.y <= maxY)
       .map(node => node.commandIndex)
@@ -1504,37 +1666,35 @@ export class DrawApp {
       return
     }
     if (event.key === 'Tab' && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
-      if (this.cyclePathNode(event.shiftKey)) {
+      if (this.isNodeMode() && this.cyclePathNode(event.shiftKey)) {
         event.preventDefault()
         return
       }
     }
     if (!typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
-      const toolKey = event.key.toLowerCase()
-      const tool = toolKey === 'v'
-        ? 'select'
-        : toolKey === 'r'
-          ? 'rect'
-          : toolKey === 'e'
-            ? 'ellipse'
-            : toolKey === 'l'
-              ? 'line'
-              : toolKey === 'p'
-                ? 'pen'
-                : toolKey === 'y'
-                  ? 'polyline'
-                  : toolKey === 'b'
-                    ? 'freehand'
-                    : null
-      if (tool) {
+      const shortcutMode = resolveModeShortcut(event.key)
+      if (shortcutMode) {
         event.preventDefault()
-        this.setActiveTool(tool)
+        this.setEditMode(shortcutMode)
+        return
+      }
+      const creationTool = creationToolForShortcut(event.key)
+      if (creationTool) {
+        event.preventDefault()
+        this.setActiveTool(creationTool)
         return
       }
     }
-    if (event.key === 'Enter' && !typing && this.penDraft) {
-      event.preventDefault()
-      this.finishPenDraft(false)
+    if (event.key === 'Enter' && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      if (this.penDraft) {
+        event.preventDefault()
+        this.finishPenDraft(false)
+        return
+      }
+      if (this.isObjectSelectMode() && this.selection.length === 1) {
+        event.preventDefault()
+        this.enterNodeMode(this.selection[0])
+      }
       return
     }
     if ((event.key === 'Delete' || event.key === 'Backspace') && !typing) {
@@ -1543,12 +1703,14 @@ export class DrawApp {
         this.removeLastPenAnchor()
         return
       }
-      if (this.activePathContext() && this.selectedNodeIndices.length > 0) {
-        event.preventDefault()
-        this.handleDeletePathNode()
+      if (this.isNodeMode()) {
+        if (this.selectedNodeIndices.length > 0) {
+          event.preventDefault()
+          this.handleDeletePathNode()
+        }
         return
       }
-      if (this.selection.length > 0) {
+      if (this.selection.length > 0 && this.activeTool === 'select') {
         event.preventDefault()
         this.handleDeleteElements()
       }
@@ -1566,13 +1728,20 @@ export class DrawApp {
         this.setActiveTool('select')
         return
       }
-      if (this.selectedNodeIndices.length > 0) {
+      const action = resolveEscapeAction(this.editMode, this.selectedNodeIndices.length > 0, this.selection.length > 0)
+      if (action === 'clear-nodes') {
+        event.preventDefault()
         this.clearNodeSelection()
         this.renderNodeOverlay()
         this.renderPathEditor()
-        return
+        this.updateModeHint()
       }
-      if (this.selection.length > 0) {
+      else if (action === 'exit-node') {
+        event.preventDefault()
+        this.exitNodeMode()
+      }
+      else if (action === 'clear-elements') {
+        event.preventDefault()
         this.selection = []
         this.updateSelectionUi()
       }
@@ -1593,12 +1762,13 @@ export class DrawApp {
         const step = event.shiftKey
           ? 10
           : 1
-        if (this.activePathContext() && this.selectedNodeIndices.length > 0) {
+        if (this.isNodeMode()) {
           event.preventDefault()
-          this.nudgeActivePathNode(dx * step, dy * step)
+          if (this.selectedNodeIndices.length > 0)
+            this.nudgeActivePathNode(dx * step, dy * step)
           return
         }
-        if (this.selection.length > 0) {
+        if (this.selection.length > 0 && this.activeTool === 'select') {
           event.preventDefault()
           this.nudgeSelection(dx * step, dy * step)
           return
@@ -1610,30 +1780,39 @@ export class DrawApp {
 
     const key = event.key.toLowerCase()
     if (key === 'a' && !typing) {
-      if (this.activePathContext()) {
-        event.preventDefault()
+      event.preventDefault()
+      if (this.isNodeMode())
         this.handleSelectAllNodes()
-      }
+      else if (this.isObjectSelectMode())
+        this.handleSelectAllElements()
       return
     }
     if (key === 'c' && !typing) {
-      event.preventDefault()
-      this.copySelectedElements()
+      if (this.isObjectSelectMode()) {
+        event.preventDefault()
+        this.copySelectedElements()
+      }
       return
     }
     if (key === 'v' && !typing) {
-      event.preventDefault()
-      this.pasteElements()
+      if (this.isObjectSelectMode()) {
+        event.preventDefault()
+        this.pasteElements()
+      }
       return
     }
     if ((event.key === ']' || event.key === '}') && !typing) {
-      event.preventDefault()
-      this.handleReorderElements(event.shiftKey ? 'top' : 'up')
+      if (this.isObjectSelectMode()) {
+        event.preventDefault()
+        this.handleReorderElements(event.shiftKey ? 'top' : 'up')
+      }
       return
     }
     if ((event.key === '[' || event.key === '{') && !typing) {
-      event.preventDefault()
-      this.handleReorderElements(event.shiftKey ? 'bottom' : 'down')
+      if (this.isObjectSelectMode()) {
+        event.preventDefault()
+        this.handleReorderElements(event.shiftKey ? 'bottom' : 'down')
+      }
       return
     }
     if (key === 'z' && !typing) {
@@ -1673,8 +1852,10 @@ export class DrawApp {
       this.applyViewTransform()
     }
     else if (key === 'd' && !typing) {
-      event.preventDefault()
-      this.handleDuplicateElements()
+      if (this.isObjectSelectMode()) {
+        event.preventDefault()
+        this.handleDuplicateElements()
+      }
     }
   }
 
@@ -1738,26 +1919,181 @@ export class DrawApp {
     }
   }
 
+  private isObjectSelectMode(): boolean {
+    return this.activeTool === 'select' && this.editMode === 'object'
+  }
+
+  private isNodeMode(): boolean {
+    return this.activeTool === 'select' && this.editMode === 'node'
+  }
+
+  private getNodeModeTarget(id: string): NodeModeTarget | null {
+    const entry = this.elementByNodeId.get(id)
+    if (!entry)
+      return null
+    return {
+      id,
+      isPath: entry.element.name.toLowerCase() === 'path',
+      locked: this.isElementLocked(id),
+      hidden: this.isElementHidden(id),
+    }
+  }
+
+  private setEditMode(mode: EditMode): void {
+    if (mode === 'node') {
+      this.enterNodeMode()
+      return
+    }
+    this.exitNodeMode()
+  }
+
+  private enterNodeMode(preferredPathId?: string, options: { silent?: boolean } = {}): boolean {
+    if (this.activeTool !== 'select') {
+      this.cancelPenDraft()
+      this.cancelFreehandDrag()
+      this.activeTool = 'select'
+    }
+    if (preferredPathId !== undefined) {
+      if (!canActivateNodePath(preferredPathId, id => this.getNodeModeTarget(id))) {
+        if (!options.silent)
+          this.showBanner('该元素无法进入节点模式（需为未锁定的 path）', 'error')
+        return false
+      }
+      this.selection = [preferredPathId]
+      this.clearNodeSelection()
+    }
+    const wasNodeMode = this.isNodeMode()
+    const result = resolveNodeModeEntry(this.selection, id => this.getNodeModeTarget(id))
+    if (!result.allowed) {
+      if (!options.silent) {
+        const message = nodeModeEntryMessage(result.reason)
+        if (message)
+          this.showBanner(message, 'error')
+      }
+      return false
+    }
+    this.editMode = 'node'
+    if (result.activePathId === null) {
+      this.selection = []
+      this.clearNodeSelection()
+    }
+    else if (!wasNodeMode || this.selection[0] !== result.activePathId) {
+      this.selection = [result.activePathId]
+      this.clearNodeSelection()
+    }
+    this.lastPointerDown = null
+    this.updateToolUi()
+    this.renderSelectionOverlay()
+    this.renderSelectionPanel()
+    if (result.waiting && !wasNodeMode && !options.silent)
+      this.showBanner('点击一个路径开始节点编辑', 'info')
+    return true
+  }
+
+  private exitNodeMode(): void {
+    this.cancelPenDraft()
+    this.cancelFreehandDrag()
+    this.activeTool = 'select'
+    this.editMode = 'object'
+    this.clearNodeSelection()
+    this.lastPointerDown = null
+    this.updateToolUi()
+    this.renderSelectionOverlay()
+    this.renderSelectionPanel()
+  }
+
+  private activateNodePath(id: string): boolean {
+    if (!canActivateNodePath(id, targetId => this.getNodeModeTarget(targetId))) {
+      this.showBanner('该元素已锁定或不可节点编辑', 'error')
+      return false
+    }
+    if (this.selection[0] !== id)
+      this.clearNodeSelection()
+    this.selection = [id]
+    this.lastPointerDown = null
+    this.updateToolUi()
+    this.renderSelectionOverlay()
+    this.renderSelectionPanel()
+    return true
+  }
+
   private setActiveTool(tool: DrawTool): void {
     if (!SHAPE_TOOLS.includes(tool))
       return
+    if (tool === 'select') {
+      this.exitNodeMode()
+      return
+    }
     if (tool !== this.activeTool) {
       this.cancelPenDraft()
       this.cancelFreehandDrag()
     }
     this.activeTool = tool
+    this.editMode = 'object'
     this.clearNodeSelection()
+    this.lastPointerDown = null
     this.updateToolUi()
+    this.renderSelectionOverlay()
+    this.renderSelectionPanel()
   }
 
   private updateToolUi(): void {
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
+      const active = this.activeTool === 'select' && button.dataset.mode === this.editMode
+      button.classList.toggle('is-active', active)
+      button.setAttribute('aria-pressed', String(active))
+    }
     for (const button of this.root.querySelectorAll<HTMLButtonElement>('[data-tool]')) {
       const active = button.dataset.tool === this.activeTool
       button.classList.toggle('is-active', active)
       button.setAttribute('aria-pressed', String(active))
     }
-    this.stageEl.dataset.tool = this.activeTool
+    this.stageEl.dataset.tool = this.activeTool === 'select'
+      ? (this.editMode === 'node'
+          ? 'node'
+          : 'object')
+      : this.activeTool
+    this.stageEl.classList.toggle('is-node-mode', this.isNodeMode())
+    this.updateModeHint()
     this.renderNodeOverlay()
+    this.renderTransformOverlay(this.transformPreviewDocument ?? this.state.document)
+  }
+
+  private updateModeHint(): void {
+    let badge = '整体模式'
+    let hint = this.selection.length > 0
+      ? '整体模式 · 拖动移动 · 角手柄缩放 · 顶部手柄旋转 · A / Enter 编辑节点'
+      : '整体模式 · 点击选中元素 · 空白拖拽框选 · 双击元素进入节点模式'
+    if (this.activeTool !== 'select') {
+      const labels: Record<Exclude<DrawTool, 'select'>, string> = {
+        rect: '矩形',
+        ellipse: '椭圆',
+        line: '线段',
+        pen: '钢笔',
+        polyline: '折线',
+        freehand: '手绘',
+      }
+      const label = labels[this.activeTool]
+      badge = `绘制 · ${label}`
+      hint = this.activeTool === 'pen'
+        ? '钢笔 · 点击加点、拖拽拉曲线手柄、点击起点闭合 · Enter 完成 · Esc 取消'
+        : this.activeTool === 'polyline'
+          ? '折线 · 点击加点、点击起点闭合 · Enter 完成 · Esc 取消'
+          : this.activeTool === 'freehand'
+            ? '手绘 · 按住拖动自由绘制 · 松开后拟合平滑曲线'
+            : `${label} · 拖拽绘制 · Shift 约束 · Esc 取消`
+    }
+    else if (this.editMode === 'node') {
+      badge = '节点模式'
+      hint = this.activePathContext()
+        ? '节点模式 · 拖动锚点/控制柄 · 双击线段插入节点 · Esc 退出'
+        : '节点模式 · 点击一个路径开始节点编辑 · Esc 返回整体模式'
+    }
+    this.modeBadgeEl.textContent = badge
+    this.modeBadgeEl.dataset.editorMode = this.activeTool === 'select'
+      ? this.editMode
+      : 'draw'
+    this.canvasHelpEl.textContent = hint
   }
 
   private cancelActiveDrags(): void {
@@ -1774,6 +2110,16 @@ export class DrawApp {
       if (this.stageEl.hasPointerCapture(this.elementDrag.pointerId))
         this.stageEl.releasePointerCapture(this.elementDrag.pointerId)
       this.elementDrag = null
+    }
+    if (this.nodeDrag) {
+      if (this.stageEl.hasPointerCapture(this.nodeDrag.pointerId))
+        this.stageEl.releasePointerCapture(this.nodeDrag.pointerId)
+      this.nodeDrag = null
+    }
+    if (this.marqueeState) {
+      if (this.stageEl.hasPointerCapture(this.marqueeState.pointerId))
+        this.stageEl.releasePointerCapture(this.marqueeState.pointerId)
+      this.marqueeState = null
     }
   }
 
@@ -2186,6 +2532,7 @@ export class DrawApp {
   }
 
   private updateSelectionUi(): void {
+    this.updateModeHint()
     this.renderSelectionOverlay()
     this.renderNodeOverlay()
     this.renderSelectionPanel()
@@ -2196,6 +2543,10 @@ export class DrawApp {
     if (!layer)
       return
     layer.replaceChildren()
+    if (this.isNodeMode()) {
+      this.renderTransformOverlay(document)
+      return
+    }
     const root = getRootElement(document)
     for (const id of this.selection) {
       const selected = this.elementByNodeId.get(id)
@@ -2217,6 +2568,11 @@ export class DrawApp {
     const container = this.elementPropsEl
     container.replaceChildren()
     this.renderElementList()
+    if (this.isNodeMode()) {
+      this.renderNodeModePanel(container)
+      this.renderPathEditor()
+      return
+    }
     if (this.selection.length === 0) {
       const empty = document.createElement('div')
       empty.className = 'empty-state'
@@ -2224,7 +2580,7 @@ export class DrawApp {
       title.textContent = '未选中元素'
       const hint = document.createElement('p')
       hint.className = 'empty-hint'
-      hint.textContent = '点击画布中的元素选中；Shift/Ctrl/Cmd 点击可多选，Esc 取消选中。'
+      hint.textContent = '点击画布中的元素选中；Shift/Ctrl/Cmd 点击可多选，空白拖拽框选；双击元素进入节点模式，Esc 取消选中。'
       empty.append(title, hint)
       container.append(empty)
       this.renderPathEditor()
@@ -2270,12 +2626,56 @@ export class DrawApp {
     container.append(list)
 
     const selectedElements = this.getSelectedElements()
+    if (
+      selectedElements.length === 1
+      && selectedElements[0]!.element.name.toLowerCase() === 'path'
+      && !this.isElementLocked(this.selection[0]!)
+    ) {
+      const nodeRow = document.createElement('div')
+      nodeRow.className = 'selection-action-group'
+      const nodeButton = document.createElement('button')
+      nodeButton.type = 'button'
+      nodeButton.className = 'tool-button compact'
+      nodeButton.dataset.elementAction = 'edit-node'
+      nodeButton.textContent = '编辑节点（A）'
+      nodeButton.title = '进入节点模式编辑锚点、控制柄与子路径'
+      nodeButton.addEventListener('click', () => this.enterNodeMode(this.selection[0]))
+      nodeRow.append(nodeButton)
+      container.append(nodeRow)
+    }
     container.append(this.createSelectionActions(selectedElements.length))
     if (selectedElements.length > 0) {
       this.renderSelectionTransformForm(container, selectedElements)
       this.renderPropertyForm(container, selectedElements)
     }
     this.renderPathEditor()
+  }
+
+  private renderNodeModePanel(container: HTMLElement): void {
+    const context = this.activePathContext()
+    const wrapper = document.createElement('div')
+    wrapper.className = 'node-mode-panel'
+    const summary = document.createElement('div')
+    summary.className = 'selection-summary'
+    summary.textContent = context
+      ? '节点模式 · 已激活 1 条路径'
+      : '节点模式 · 等待选择路径'
+    wrapper.append(summary)
+    const hint = document.createElement('p')
+    hint.className = 'empty-hint'
+    hint.textContent = context
+      ? '在画布上拖动锚点或控制柄；Shift/Ctrl/Cmd 点击多选锚点；双击锚点切换平滑/角点；双击线段插入节点。'
+      : '点击画布中的任意未锁定路径开始编辑节点；按 V 或 Esc 返回整体模式。'
+    wrapper.append(hint)
+    const back = document.createElement('button')
+    back.type = 'button'
+    back.className = 'tool-button compact'
+    back.dataset.elementAction = 'exit-node-mode'
+    back.textContent = '返回整体模式（V）'
+    back.title = '退出节点模式回到整体操作模式'
+    back.addEventListener('click', () => this.exitNodeMode())
+    wrapper.append(back)
+    container.append(wrapper)
   }
 
   private createSelectionActions(selectedCount: number): HTMLElement {
@@ -2689,6 +3089,8 @@ export class DrawApp {
     nextDocument: SvgDocument,
     options: { rebuildPanel: boolean, coalesceKey?: string } = { rebuildPanel: true },
   ): void {
+    const wasNodeMode = this.isNodeMode()
+    const hadActiveSelection = this.selection.length > 0
     const now = Date.now()
     if (options.coalesceKey && this.lastCoalesce && this.lastCoalesce.key === options.coalesceKey && now - this.lastCoalesce.at < 1000) {
       this.history = replaceHistoryPresent(this.history, nextDocument)
@@ -2708,12 +3110,17 @@ export class DrawApp {
     this.renderChrome()
     this.renderCanvas()
     this.selection = pruneSelection(this.selection, new Set(this.elementByNodeId.keys()))
+    if (wasNodeMode && ((hadActiveSelection && this.selection.length === 0) || (this.selection.length > 0 && !this.activePathContext()))) {
+      this.editMode = 'object'
+      this.clearNodeSelection()
+    }
     this.renderSelectionOverlay()
     this.renderNodeOverlay()
     this.applyViewTransform()
     if (options.rebuildPanel)
       this.renderSelectionPanel()
     this.updateHistoryControls()
+    this.updateToolUi()
   }
 
   private activePathContext(): PathContext | null {
@@ -2816,12 +3223,17 @@ export class DrawApp {
     }
     if (target?.closest('input'))
       return
+    if (this.isNodeMode()) {
+      this.activateNodePath(id)
+      return
+    }
     const additive = event.shiftKey || event.ctrlKey || event.metaKey
     if (additive)
       this.selection = toggleElementSelection(this.selection, id, true)
     else
       this.selection = [id]
     this.clearNodeSelection()
+    this.lastPointerDown = null
     this.updateSelectionUi()
   }
 
@@ -2912,25 +3324,34 @@ export class DrawApp {
   private toggleElementHidden(id: string): void {
     const meta = getElementMeta(this.elementMeta, id)
     const hidden = meta.hidden !== true
+    const wasActiveNodePath = this.isNodeMode() && this.selection[0] === id
     this.elementMeta = setElementMeta(this.elementMeta, id, { hidden })
-    if (hidden)
+    if (hidden) {
       this.selection = this.selection.filter(item => item !== id)
-    this.clearNodeSelection()
+      if (wasActiveNodePath) {
+        this.editMode = 'object'
+        this.clearNodeSelection()
+      }
+    }
     this.renderCanvas()
     this.selection = pruneSelection(this.selection, new Set(this.elementByNodeId.keys()))
     this.applyViewTransform()
     this.updateSelectionUi()
+    this.updateToolUi()
   }
 
   private toggleElementLocked(id: string): void {
     const meta = getElementMeta(this.elementMeta, id)
     const locked = meta.locked !== true
+    const wasActiveNodePath = this.isNodeMode() && this.selection[0] === id
     this.elementMeta = setElementMeta(this.elementMeta, id, { locked })
-    if (locked)
+    if (locked && wasActiveNodePath) {
+      this.editMode = 'object'
       this.clearNodeSelection()
+    }
     this.renderSelectionOverlay()
-    this.renderPathEditor()
-    this.renderElementList()
+    this.renderSelectionPanel()
+    this.updateToolUi()
   }
 
   private renderElementSnapGuides(guides: readonly SnapGuide[]): void {
@@ -2968,6 +3389,8 @@ export class DrawApp {
     if (!overlay)
       return
     overlay.replaceChildren()
+    if (!this.isObjectSelectMode())
+      return
     if (this.selection.length === 0)
       return
     const selected = this.getSelectedElements()
@@ -3012,6 +3435,8 @@ export class DrawApp {
   }
 
   private startTransformHandleDrag(event: PointerEvent, handleEl: SVGElement): void {
+    if (!this.isObjectSelectMode())
+      return
     const handle = handleEl.getAttribute('data-handle') ?? ''
     if (handle === '')
       return
@@ -3830,10 +4255,19 @@ export class DrawApp {
       this.appendMarqueeOverlay(overlay, this.marqueeState)
     }
     this.appendPenDraftOverlay(overlay)
+    if (!this.isNodeMode())
+      return
     const context = this.activePathContext()
     if (!context)
       return
     const commands = this.nodeDrag?.previewCommands ?? context.commands
+    const highlightGroup = createSvgElement('g')
+    highlightGroup.setAttribute('transform', viewBoxTransform(this.view, this.currentViewBox))
+    const highlightPath = createSvgElement('path')
+    highlightPath.setAttribute('class', 'node-active-path')
+    highlightPath.setAttribute('d', serializePathData(commands))
+    highlightGroup.append(highlightPath)
+    overlay.append(highlightGroup)
     const controls = getPathControlHandles(commands)
     const anchors = getPathAnchorNodes(commands)
 
@@ -3900,7 +4334,9 @@ export class DrawApp {
     const start = this.worldToScreen(marquee.start.x, marquee.start.y)
     const end = this.worldToScreen(marquee.current.x, marquee.current.y)
     const rect = createSvgElement('rect')
-    rect.setAttribute('class', 'node-marquee')
+    rect.setAttribute('class', marquee.target === 'elements'
+      ? 'selection-marquee'
+      : 'node-marquee')
     rect.setAttribute('x', String(Math.min(start.x, end.x)))
     rect.setAttribute('y', String(Math.min(start.y, end.y)))
     rect.setAttribute('width', String(Math.abs(end.x - start.x)))
@@ -3909,6 +4345,8 @@ export class DrawApp {
   }
 
   private startNodeDrag(event: PointerEvent, handleEl: SVGElement): void {
+    if (!this.isNodeMode())
+      return
     const context = this.activePathContext()
     if (!context)
       return
@@ -4075,7 +4513,9 @@ export class DrawApp {
   }
 
   private renderPathEditor(): void {
-    const context = this.activePathContext()
+    const context = this.isNodeMode()
+      ? this.activePathContext()
+      : null
     if (!context) {
       this.pathSectionEl.hidden = true
       this.pathEditorEl.replaceChildren()
@@ -4165,6 +4605,22 @@ export class DrawApp {
     }
     this.clearNodeSelection()
     this.commitPathCommands(context.selected.path, next)
+  }
+
+  private handleSelectAllElements(): void {
+    const ids: string[] = []
+    this.rootElement.children.forEach((child, index) => {
+      if (child.type !== 'element')
+        return
+      const id = elementPathId([index])
+      if (this.isElementHidden(id) || this.isElementLocked(id))
+        return
+      ids.push(id)
+    })
+    this.selection = ids
+    this.clearNodeSelection()
+    this.lastPointerDown = null
+    this.updateSelectionUi()
   }
 
   private handleSelectAllNodes(): void {
@@ -4511,6 +4967,25 @@ export class DrawApp {
     if (!element)
       throw new Error(`Missing UI element: ${selector}`)
     return element
+  }
+}
+
+function creationToolForShortcut(key: string): DrawTool | null {
+  switch (key.toLowerCase()) {
+    case 'r':
+      return 'rect'
+    case 'e':
+      return 'ellipse'
+    case 'l':
+      return 'line'
+    case 'p':
+      return 'pen'
+    case 'y':
+      return 'polyline'
+    case 'b':
+      return 'freehand'
+    default:
+      return null
   }
 }
 

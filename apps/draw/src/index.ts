@@ -11,6 +11,15 @@ export {
 export type { DocumentDimensionUpdate } from './document-ops.ts'
 
 export {
+  canActivateNodePath,
+  nodeModeEntryMessage,
+  resolveEscapeAction,
+  resolveModeShortcut,
+  resolveNodeModeEntry,
+} from './edit-mode.ts'
+export type { EditMode, EscapeAction, NodeModeEntry, NodeModeEntryReason, NodeModeTarget } from './edit-mode.ts'
+
+export {
   captureMetaByElement,
   cloneSvgElement,
   getElementMeta,
