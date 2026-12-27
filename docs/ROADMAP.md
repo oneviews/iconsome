@@ -340,10 +340,28 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-- 当前没有进行中的方向；Path-first 与造字组合语言（Epic #172）M22–M27 已全部完成（#173–#178）。新方向请先建 Epic issue 并加入 Project #2 `Todo`。
+1. **draw path-first 编辑器打磨**（Epic [#197](https://github.com/oneviews/iconsome/issues/197)，计划 [DRAW_PATH_POLISH_PLAN.md](DRAW_PATH_POLISH_PLAN.md)）
+   - 落盘计划与看板编排（#203）
+   - M28 draw 编辑内核与 path 真相（#198）
+   - M29 draw 节点与子路径编辑补齐（#199）
+   - M30 draw 钢笔与路径创建（#200）
+   - M31 draw 元素管理、变换与尺寸精修（#201）
+   - M32 draw 导出度量与命名空间/派生字闭环（#202）
+
+> 已完成的 Path-first 与造字组合语言（Epic #172）M22–M27 见 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 
 ## 暂缓方向（非 Todo）
 
 - **split-set（Epic #106，已关闭）**：当前不拆分 `iconsome-set` 独立仓库，保留 monorepo 内 `sets/` 与 M13 贡献 CLI/校验工具链。触发条件：外部贡献者需要独立权限或治理、图标集需要独立发布节奏、代码与素材许可证需分离、或 `sets/` 规模导致主仓 clone/CI 明显变差；满足条件时重新创建 issue 纳入 Todo 并经用户确认后执行。
+
+## 进行中的方向：draw path-first 编辑器打磨（Epic #197，M28–M32）
+
+方向：把 draw 打磨为真正的 path-first 单图标编辑器——path 是唯一几何真相（编辑期同样把 transform 烘焙进 `d`），节点/子路径/曲线是核心编辑对象，并补齐钢笔创建、元素管理、优化导出与命名空间/派生字闭环。计划与决策见 [docs/DRAW_PATH_POLISH_PLAN.md](DRAW_PATH_POLISH_PLAN.md)。
+
+- M28 编辑内核与 path 真相（#198）
+- M29 节点与子路径编辑补齐（#199）
+- M30 钢笔与路径创建（#200）
+- M31 元素管理、变换与尺寸精修（#201）
+- M32 导出度量与命名空间/派生字闭环（#202）
