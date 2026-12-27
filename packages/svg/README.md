@@ -168,7 +168,9 @@ import { computeGuideSnap, computeGuideSnapInBox } from '@iconsome/svg'
 
 const snap = computeGuideSnapInBox(
   { x: 4, y: 4, width: 6, height: 6 },
-  [{ x: 20, y: 4, width: 6, height: 6 }],
+  [
+    { x: 20, y: 4, width: 6, height: 6 },
+  ],
   { dx: 9.8, dy: 0 },
   { x: 0, y: 0, width: 24, height: 24 },
   0.6,
