@@ -18,9 +18,9 @@
 | `packages/lexicon` | `@iconsome/lexicon` | 语义词典侧车：多义项、多语言标签、角色、锚点与关系；schema/校验/查询/加载 | 无（不依赖其它 workspace 包；`./node` 使用 Node 内置模块） |
 | `packages/expression` | `@iconsome/expression` | 造字表达式语言：AST、parser/serializer、n 元组合求值器、限制与引用快照；派生字注册表/清单与派生导出辅助 | `svg`、`iconify`、`weave`、`lexicon` |
 | `packages/ui` | `@iconsome/ui` | 共享界面外壳：主题偏好、应用切换导航与共享样式；无业务包依赖 | 无（不依赖其它 workspace 包） |
-| `apps/draw` | `@iconsome/draw` | ① 单图标编辑器的 UI | `svg`、`ui` |
+| `apps/draw` | `@iconsome/draw` | ① 单图标编辑器的 UI（path-first 编辑、优化导出与只读静态图标浏览） | `svg`、`ui` |
 | `apps/compose` | `@iconsome/compose` | ③ 组合编辑器的 UI | `svg`、`iconify`、`weave`、`ui` |
-| `apps/site` | `@iconsome/site` | 命名空间静态预览、统一门户与文档站点（构建期读取 `sets/` 与 `derived/registry.json` 预览数据） | `iconify`、`lexicon`、`expression`、`ui` |
+| `apps/site` | `@iconsome/site` | 命名空间静态预览、统一门户与文档站点（构建期读取 `sets/` 与 `derived/registry.json` 预览数据，输出 `/icons/` 静态资源与 `metrics.json`） | `iconify`、`lexicon`、`expression`、`ui` |
 
 依赖方向（只允许自上而下）：
 
@@ -43,6 +43,7 @@ site ──▶ iconify, lexicon, expression, ui
 6. `packages/lexicon` 只定义语义元数据与校验/查询，不依赖 UI；`sets/<prefix>/lexicon.json` 为可选侧车，`iconify.json` 保持标准 Iconify 结构。
 7. `packages/expression` 只处理声明式造字表达式与 path-only 几何求值，依赖 `svg/iconify/weave/lexicon`，不依赖 UI；描边/空心路径的布尔运算明确拒绝；派生字清单 `derived/registry.json` 与加载器 `./derived-node` 不污染 `sets/`。
 8. `apps/site`/`apps/compose` 可读取 `derived/registry.json` 并通过标准 Iconify 命名空间消费派生字；Compose 本地保存的派生字写入同源 localStorage（prefix `local`），站点同源读取并合并预览/语义。
+9. `apps/draw` 的优化导出（精度/容差/合并/指标）仅基于 `@iconsome/svg` 纯函数实现，不引入 `@iconsome/iconify`；只读命名空间图标浏览器通过站点同源静态 `/icons/` 资源（`metrics.json` + `<prefix>/<name>.svg`）加载，不直接读取 `sets/` 或写回文件。
 
 ## 图标命名空间（`sets/`）
 

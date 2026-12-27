@@ -16,7 +16,7 @@ M4 **命名空间静态预览与文档站点**：将 `sets/` 中各命名空间�
 - **图标深链**：`#/<prefix>/<icon-name>` 直接打开对应图标详情弹窗（命名空间页作为背景）；关闭弹窗（按钮/遮罩/`Esc`）同步回到 `#/<prefix>`；非法或不存在的图标段回退到命名空间视图。
 - **跨应用深链**：图标详情弹窗提供「在 Draw 中编辑」(`draw/?icon=prefix:name`) 与「在 Compose 中使用」(`compose/?namespace=prefix&add=prefix:name`)；命名空间页提供「在 Compose 中打开」(`compose/?namespace=prefix`)，链接按站点地址与 hash 路由安全解析。
 - **语义展示**：若存在 `sets/<prefix>/lexicon.json` 或派生字清单中的语义记录，图标详情弹窗展示语义义项（多语言标签）、角色、锚点与相关项；别名继承规范字形语义。
-- **派生字与表达式**：构建期加载 `derived/registry.json` 生成 `derived` 命名空间、预览、语义与表达式元数据；详情弹窗展示派生表达式（过期时提示 stale），提供「复制表达式」「复制表达式链接」（`compose/?expr=...`）与造字工作台入口；同源读取 Compose 保存在 `localStorage` 的本地派生字（`local` 命名空间）并合并预览/语义/表达式元数据。
+- **派生字与表达式**：构建期加载 `derived/registry.json` 生成 `derived` 命名空间、预览、语义与表达式元数据；详情弹窗展示派生表达式（过期时提示 stale），提供「复制表达式」「复制表达式链接」（`compose/?expr=...`）、造字工作台入口与 built derived 的「在 Draw 中编辑」入口（`draw/?icon=derived:name`）；同源读取 Compose 保存在 `localStorage` 的本地派生字（`local` 命名空间）并合并预览/语义/表达式元数据，本地派生字仅提供 Compose 入口。
 - **图标详情弹窗**：SVG 预览支持预览尺寸切换（16 / 24 / 32 / 48 / 64 px，写入 `localStorage` 的 `iconsome-site-preview-size`，背景随明暗主题变量适配）、`prefix:name` 引用、尺寸 / 隐藏 / 别名说明、SVG 源码预览；可一键复制引用、图标深链、Iconify 用法（`<span class="iconify" data-icon="prefix:name"></span>`）、SVG 资源链接、HTML 片段（含 `data-width` / `data-height` / `aria-hidden`）、JSON 描述（reference/name/body/width/height 及别名/隐藏信息）、SVG 源码或 body，并可下载 SVG 与命名空间 JSON，带复制结果提示。
 - **静态资源直链**：站点构建时为每个图标/别名输出 `icons/<prefix>/<name>.svg` 独立 SVG，为每个命名空间（含 `derived`）输出 `icons/<prefix>/iconify.json` 完整清单，并输出 `icons/metrics.json` 压缩预算报告；开发服务器提供相同路径（不存在返回 404），可直接用于 `<img>`、下载或外部引用。
 - **键盘快捷键**：`/` 聚焦当前视图搜索框并全选（在输入控件内不触发）；`Esc` 关闭图标弹窗。
