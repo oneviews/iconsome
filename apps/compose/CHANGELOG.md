@@ -1,5 +1,12 @@
 # @iconsome/compose
 
+## 0.9.1
+
+### Patch Changes
+
+- Updated dependencies [b449f4f]
+  - @iconsome/expression@0.5.1
+
 ## 0.9.0
 
 ### Minor Changes
