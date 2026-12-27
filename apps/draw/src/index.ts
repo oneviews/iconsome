@@ -4,6 +4,22 @@ export const DRAW_APP_NAME = '@iconsome/draw' as const
 export const DRAW_DEPENDS_ON = [SVG_PACKAGE_NAME] as const
 
 export {
+  centerContentInDocument,
+  cropDocumentToContent,
+  updateDocumentDimensions,
+} from './document-ops.ts'
+export type { DocumentDimensionUpdate } from './document-ops.ts'
+
+export {
+  captureMetaByElement,
+  cloneSvgElement,
+  getElementMeta,
+  pruneElementMeta,
+  rebuildMetaFromElementMap,
+  setElementMeta,
+} from './element-meta.ts'
+export type { ElementMeta, ElementMetaMap } from './element-meta.ts'
+export {
   appendElement,
   constrainShapeDrag,
   createPathElementFromData,
@@ -13,6 +29,7 @@ export {
   DRAW_STYLE_PRESETS,
   duplicateElements,
   getDrawStyleAttributes,
+  moveElementToIndex,
   reorderElements,
   reorderElementsWithPaths,
   SHAPE_TOOLS,
@@ -44,12 +61,11 @@ export {
   splitPathSegmentAt,
 } from './path-edit.ts'
 export type { PathAnchorKind, PathAnchorNode, PathControlHandle, PathControlKind } from './path-edit.ts'
+
 export { EDITABLE_PROPERTIES, getCommonPropertyValue, isValidColorValue, validatePropertyValue } from './properties.ts'
 export type { CommonPropertyValue, PropertyDefinition, PropertyValidation, SelectOption } from './properties.ts'
-
-export { alignSelection, getSelectionBBox, transformSelection } from './transform.ts'
+export { alignSelection, distributeSelection, getSelectionBBox, setSelectionBBox, transformSelection, transformSelectionMatrix } from './transform.ts'
 export type { DrawAlignMode, DrawTransformOperation } from './transform.ts'
-
 export {
   elementPathId,
   findElementByPath,

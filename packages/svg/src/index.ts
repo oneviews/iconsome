@@ -25,6 +25,8 @@ export type {
   SvgCanonicalizeErrorCode,
 } from './canonical.ts'
 export { SvgParseError } from './errors.ts'
+export { computeGuideSnap, computeGuideSnapInBox } from './guides.ts'
+export type { GuideBox, GuideSnapResult, SnapGuide } from './guides.ts'
 export {
   applyMatrix,
   identityMatrix,

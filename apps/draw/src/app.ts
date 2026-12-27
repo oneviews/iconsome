@@ -1,6 +1,7 @@
-import type { ArcParametersUpdate, NodeAlignMode, PathCommand, PenAnchor, Point, SvgDocument, SvgElement, SvgNode } from '@iconsome/svg'
+import type { ArcParametersUpdate, BBox, GuideBox, NodeAlignMode, PathCommand, PenAnchor, Point, SnapGuide, SvgDocument, SvgElement, SvgNode } from '@iconsome/svg'
 import type { SiteThemePreference, ThemeStorageLike } from '@iconsome/ui'
 import type { FileHandleLike } from './browser-files.ts'
+import type { ElementMetaMap } from './element-meta.ts'
 import type { DrawStylePreset, DrawTool, ElementReorderDirection, ShapeDragTool } from './elements.ts'
 import type { ExportSizePreset, SvgExportOptions } from './export.ts'
 import type { HistoryState } from './history.ts'
@@ -17,6 +18,7 @@ import {
   buildPathSnapTargets,
   closestPathSegment,
   closeSubpath,
+  computeGuideSnapInBox,
   convertArcToCubics,
   convertSegmentToCubic,
   convertSegmentToLine,
@@ -32,6 +34,7 @@ import {
   measurePathDeviation,
   moveControlHandle,
   movePathNodes,
+  multiplyMatrices,
   normalizePathData,
   openSubpath,
   parsePathData,
@@ -39,6 +42,8 @@ import {
   penPathCommands,
   polylinePathCommands,
   reverseSubpath,
+  rotateMatrix,
+  scaleMatrix,
   serializePathData,
   setNodeCorner,
   setNodeSmooth,
@@ -46,6 +51,7 @@ import {
   snapPointToTargets,
   splitSubpathAtNode,
   tidyPathCommands,
+  translateMatrix,
   updateArcParameters,
 } from '@iconsome/svg'
 
@@ -62,6 +68,19 @@ import { copyTextToClipboard, openSvgFile, saveSvgFile } from './browser-files.t
 import { clientPointToWorld, snapWorldPointToGrid } from './canvas-coords.ts'
 import { parseDrawLaunch } from './deeplink.ts'
 import {
+  centerContentInDocument,
+  cropDocumentToContent,
+  updateDocumentDimensions,
+} from './document-ops.ts'
+import {
+  captureMetaByElement,
+  cloneSvgElement,
+  getElementMeta,
+  pruneElementMeta,
+  rebuildMetaFromElementMap,
+  setElementMeta,
+} from './element-meta.ts'
+import {
   appendElement,
   constrainShapeDrag,
   createPathElementFromData,
@@ -70,6 +89,7 @@ import {
   deleteElements,
   duplicateElements,
   getDrawStyleAttributes,
+  moveElementToIndex,
   reorderElementsWithPaths,
   SHAPE_TOOLS,
 } from './elements.ts'
@@ -92,7 +112,14 @@ import {
 } from './path-edit.ts'
 import { setPathEditorError as applyPathEditorError, renderPathEditorPanel } from './path-panel.ts'
 import { EDITABLE_PROPERTIES, getCommonPropertyValue, validatePropertyValue } from './properties.ts'
-import { alignSelection, transformSelection } from './transform.ts'
+import {
+  alignSelection,
+  distributeSelection,
+  getSelectionBBox,
+  setSelectionBBox,
+  transformSelection,
+  transformSelectionMatrix,
+} from './transform.ts'
 import { elementPathId, findElementByPath, getElementBBoxInRoot, pruneSelection, toggleElementSelection, updateElementsAttributes } from './tree.ts'
 import {
   createViewState,
@@ -163,6 +190,24 @@ interface ElementDragState {
   baseDocument: SvgDocument
   previewDocument: SvgDocument | null
   moved: boolean
+  movingBox: BBox | null
+  others: GuideBox[]
+  guides: SnapGuide[]
+  altDuplicate: boolean
+  lastDx: number
+  lastDy: number
+}
+
+interface TransformHandleDrag {
+  pointerId: number
+  handle: string
+  mode: 'scale' | 'rotate'
+  baseDocument: SvgDocument
+  paths: ElementPath[]
+  bbox: BBox
+  startPoint: Point
+  previewDocument: SvgDocument | null
+  moved: boolean
 }
 
 interface NodeDragState {
@@ -190,6 +235,7 @@ interface MarqueeState {
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const PATH_PRECISION = 4
 const PREVIEW_SIZES = [16, 24, 32, 48, 64] as const
+const DOCUMENT_SIZE_PRESETS = [16, 24, 32, 48, 64] as const
 
 const SHELL_HTML = `
 <div class="draw-app">
@@ -287,6 +333,25 @@ const SHELL_HTML = `
         </div>
       </section>
       <section class="panel-section">
+        <h2 class="panel-title">画布尺寸</h2>
+        <div class="doc-size-form">
+          <label class="doc-size-field"><span>宽</span><input class="prop-input" type="text" inputmode="decimal" data-role="doc-width" aria-label="画布宽度" /></label>
+          <label class="doc-size-field"><span>高</span><input class="prop-input" type="text" inputmode="decimal" data-role="doc-height" aria-label="画布高度" /></label>
+          <label class="doc-size-field doc-viewbox-field"><span>viewBox</span><input class="prop-input" type="text" data-role="doc-viewbox" aria-label="viewBox" /></label>
+          <div class="size-preset-row" role="group" aria-label="尺寸预设">
+            ${DOCUMENT_SIZE_PRESETS.map(size => `<button type="button" class="tool-button compact" data-doc-preset="${size}">${size}</button>`).join('')}
+          </div>
+          <div class="doc-size-actions">
+            <button type="button" class="tool-button compact" data-doc-action="center-content">居中内容</button>
+            <button type="button" class="tool-button compact" data-doc-action="crop-content">裁切到内容</button>
+          </div>
+        </div>
+      </section>
+      <section class="panel-section">
+        <h2 class="panel-title">元素</h2>
+        <div class="element-list" data-role="element-list"></div>
+      </section>
+      <section class="panel-section">
         <h2 class="panel-title">元素属性</h2>
         <div data-role="element-props"></div>
       </section>
@@ -330,6 +395,10 @@ export class DrawApp {
   private readonly drawStyleEl: HTMLSelectElement
   private readonly previewStripEl: HTMLElement
   private readonly previewDarkEl: HTMLInputElement
+  private readonly elementListEl: HTMLElement
+  private readonly docWidthEl: HTMLInputElement
+  private readonly docHeightEl: HTMLInputElement
+  private readonly docViewboxEl: HTMLInputElement
   private readonly pathSectionEl: HTMLElement
   private readonly pathEditorEl: HTMLElement
   private readonly undoButtonEl: HTMLButtonElement
@@ -351,11 +420,18 @@ export class DrawApp {
   private selectionLayerEl: SVGGElement | null = null
   private nodeOverlayEl: SVGGElement | null = null
   private guidesLayerEl: SVGGElement | null = null
+  private snapGuidesLayerEl: SVGGElement | null = null
+  private transformOverlayEl: SVGGElement | null = null
   private activeNodeIndex: number | null = null
   private selectedNodeIndices: number[] = []
   private marqueeState: MarqueeState | null = null
   private lastPointerDown: { time: number, x: number, y: number, elementId?: string, nodeIndex: number | null } | null = null
   private simplifyMode: PathSimplifyMode = 'polyline'
+  private elementMeta: ElementMetaMap = {}
+  private clipboardElements: SvgElement[] = []
+  private transformHandleDrag: TransformHandleDrag | null = null
+  private transformPreviewDocument: SvgDocument | null = null
+  private draggingElementId: string | null = null
   private pathTolerance = 0.5
   private activeTool: DrawTool = 'select'
   private drawStyle: DrawStylePreset = DEFAULT_DRAW_STYLE_PRESET
@@ -395,6 +471,10 @@ export class DrawApp {
     this.drawStyleEl = this.query<HTMLSelectElement>('[data-role="draw-style"]')
     this.previewStripEl = this.query<HTMLElement>('[data-role="preview-strip"]')
     this.previewDarkEl = this.query<HTMLInputElement>('[data-role="preview-dark"]')
+    this.elementListEl = this.query<HTMLElement>('[data-role="element-list"]')
+    this.docWidthEl = this.query<HTMLInputElement>('[data-role="doc-width"]')
+    this.docHeightEl = this.query<HTMLInputElement>('[data-role="doc-height"]')
+    this.docViewboxEl = this.query<HTMLInputElement>('[data-role="doc-viewbox"]')
     this.pathSectionEl = this.query('[data-role="path-section"]')
     this.pathEditorEl = this.query('[data-role="path-editor"]')
     this.undoButtonEl = this.query<HTMLButtonElement>('[data-action="undo"]')
@@ -430,6 +510,19 @@ export class DrawApp {
     this.previewDarkEl.addEventListener('change', () => {
       this.renderPreviewStrip()
     })
+    this.docWidthEl.addEventListener('change', () => this.handleDocumentSizeField('width'))
+    this.docHeightEl.addEventListener('change', () => this.handleDocumentSizeField('height'))
+    this.docViewboxEl.addEventListener('change', () => this.handleDocumentSizeField('viewBox'))
+    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-doc-preset]'))
+      button.addEventListener('click', () => this.applyDocumentSizePreset(Number(button.dataset.docPreset)))
+    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-doc-action]'))
+      button.addEventListener('click', () => this.handleDocumentAction(button.dataset.docAction ?? ''))
+    this.elementListEl.addEventListener('click', event => this.handleElementListClick(event))
+    this.elementListEl.addEventListener('change', event => this.handleElementListChange(event))
+    this.elementListEl.addEventListener('dragstart', event => this.handleElementListDragStart(event))
+    this.elementListEl.addEventListener('dragover', event => this.handleElementListDragOver(event))
+    this.elementListEl.addEventListener('dragleave', event => this.handleElementListDragLeave(event))
+    this.elementListEl.addEventListener('drop', event => this.handleElementListDrop(event))
     this.themeToggleEl.addEventListener('click', () => {
       this.themePreference = nextSiteThemePreference(this.themePreference)
       saveSiteThemePreference(this.themePreference, DrawApp.readThemeStorage())
@@ -736,6 +829,12 @@ export class DrawApp {
         this.startShapeDrag(event)
       return
     }
+    const transformHandle = target?.closest<SVGElement>('.transform-handle')
+    if (transformHandle && event.button === 0) {
+      this.elementPointerHandled = true
+      this.startTransformHandleDrag(event, transformHandle)
+      return
+    }
     const nodeHandle = target?.closest<SVGElement>('.node-handle')
     if (nodeHandle && event.button === 0) {
       this.startNodeDrag(event, nodeHandle)
@@ -744,7 +843,7 @@ export class DrawApp {
     if (event.button === 0 && !this.spacePressed) {
       const elementTarget = target?.closest('[data-node-id]')
       const elementId = elementTarget?.getAttribute('data-node-id')
-      if (elementId) {
+      if (elementId && !this.isElementLocked(elementId)) {
         this.elementPointerHandled = true
         const additive = event.shiftKey || event.ctrlKey || event.metaKey
         if (additive) {
@@ -785,6 +884,10 @@ export class DrawApp {
   }
 
   private readonly handlePointerMove = (event: PointerEvent): void => {
+    if (this.transformHandleDrag && this.transformHandleDrag.pointerId === event.pointerId) {
+      this.updateTransformHandleDrag(event)
+      return
+    }
     if (this.freehandDrag && this.freehandDrag.pointerId === event.pointerId) {
       this.updateFreehandDrag(event)
       return
@@ -831,6 +934,10 @@ export class DrawApp {
   }
 
   private readonly handlePointerUp = (event: PointerEvent): void => {
+    if (this.transformHandleDrag && this.transformHandleDrag.pointerId === event.pointerId) {
+      this.finishTransformHandleDrag(event)
+      return
+    }
     if (this.freehandDrag && this.freehandDrag.pointerId === event.pointerId) {
       this.finishFreehandDrag(event)
       return
@@ -1131,6 +1238,26 @@ export class DrawApp {
       }
       return
     }
+    if (key === 'c' && !typing) {
+      event.preventDefault()
+      this.copySelectedElements()
+      return
+    }
+    if (key === 'v' && !typing) {
+      event.preventDefault()
+      this.pasteElements()
+      return
+    }
+    if ((event.key === ']' || event.key === '}') && !typing) {
+      event.preventDefault()
+      this.handleReorderElements(event.shiftKey ? 'top' : 'up')
+      return
+    }
+    if ((event.key === '[' || event.key === '{') && !typing) {
+      event.preventDefault()
+      this.handleReorderElements(event.shiftKey ? 'bottom' : 'down')
+      return
+    }
     if (key === 'z' && !typing) {
       event.preventDefault()
       if (!event.shiftKey && this.penDraft) {
@@ -1258,6 +1385,7 @@ export class DrawApp {
   private cancelActiveDrags(): void {
     this.cancelPenDraft()
     this.cancelFreehandDrag()
+    this.cancelTransformHandleDrag()
     if (this.shapeDrag) {
       this.shapeDrag.preview.remove()
       if (this.stageEl.hasPointerCapture(this.shapeDrag.pointerId))
@@ -1366,15 +1494,38 @@ export class DrawApp {
     const selected = this.getSelectedElements()
     if (selected.length === 0)
       return
+    if (selected.some(item => this.isElementLocked(elementPathId(item.path))))
+      return
+    const paths = selected.map(item => item.path)
     const startWorld = this.clientToWorld(event.clientX, event.clientY)
+    const movingBox = getSelectionBBox(this.state.document, paths)
+    const selectedIds = new Set(this.selection)
+    const root = getRootElement(this.state.document)
+    const others: GuideBox[] = []
+    root.children.forEach((child, index) => {
+      if (child.type !== 'element')
+        return
+      const id = elementPathId([index])
+      if (selectedIds.has(id) || this.isElementHidden(id))
+        return
+      const box = getElementBBoxInRoot(root, child, [index], this.state.document)
+      if (box)
+        others.push(box)
+    })
     this.elementDrag = {
       pointerId: event.pointerId,
       clickedId,
-      paths: selected.map(item => item.path),
+      paths,
       startWorld,
       baseDocument: this.state.document,
       previewDocument: null,
       moved: false,
+      movingBox,
+      others,
+      guides: [],
+      altDuplicate: event.altKey,
+      lastDx: 0,
+      lastDy: 0,
     }
     this.clearNodeSelection()
     event.preventDefault()
@@ -1397,6 +1548,19 @@ export class DrawApp {
       dx = round2(dx)
       dy = round2(dy)
     }
+    const threshold = Math.min(1, 6 / Math.max(this.view.zoom, 0.01))
+    const snap = computeGuideSnapInBox(drag.movingBox, drag.others, { dx, dy }, {
+      x: this.currentViewBox.minX,
+      y: this.currentViewBox.minY,
+      width: this.currentViewBox.width,
+      height: this.currentViewBox.height,
+    }, threshold)
+    dx = round2(dx + snap.adjustmentX)
+    dy = round2(dy + snap.adjustmentY)
+    drag.guides = snap.guides
+    drag.lastDx = dx
+    drag.lastDy = dy
+    this.renderElementSnapGuides(drag.guides)
     if (dx === 0 && dy === 0)
       return
     const preview = transformSelection(drag.baseDocument, drag.paths, { type: 'move', dx, dy })
@@ -1404,6 +1568,11 @@ export class DrawApp {
       return
     drag.moved = true
     drag.previewDocument = preview
+    this.applyPreviewDocumentToDom(preview)
+    this.renderSelectionOverlay(preview)
+  }
+
+  private applyPreviewDocumentToDom(preview: SvgDocument): void {
     const previewRoot = getRootElement(preview)
     for (const id of this.selection) {
       const entry = this.elementByNodeId.get(id)
@@ -1422,7 +1591,6 @@ export class DrawApp {
       else
         domElement.removeAttribute('transform')
     }
-    this.renderSelectionOverlay(preview)
   }
 
   private finishElementDrag(event: PointerEvent): void {
@@ -1433,7 +1601,21 @@ export class DrawApp {
       this.stageEl.releasePointerCapture(event.pointerId)
     this.stageEl.classList.remove('is-moving')
     this.elementDrag = null
+    this.renderElementSnapGuides([])
     if (drag.moved && drag.previewDocument) {
+      if (drag.altDuplicate) {
+        const captured = captureMetaByElement(getRootElement(drag.baseDocument).children, this.elementMeta)
+        const duplicated = duplicateElements(drag.baseDocument, drag.paths)
+        const moved = duplicated
+          ? transformSelection(duplicated.document, duplicated.paths, { type: 'move', dx: drag.lastDx, dy: drag.lastDy })
+          : null
+        if (duplicated && moved) {
+          this.elementMeta = rebuildMetaFromElementMap(getRootElement(moved).children, captured)
+          this.selection = duplicated.paths.map(path => elementPathId(path))
+          this.applyDocumentEdit(moved, { rebuildPanel: true })
+          return
+        }
+      }
       this.applyDocumentEdit(drag.previewDocument, { rebuildPanel: true })
     }
     else {
@@ -1487,6 +1669,18 @@ export class DrawApp {
       dd.textContent = value
       return [dt, dd]
     }))
+    if (document.activeElement !== this.docWidthEl) {
+      this.docWidthEl.value = summary.width !== null
+        ? formatFieldNumber(summary.width)
+        : ''
+    }
+    if (document.activeElement !== this.docHeightEl) {
+      this.docHeightEl.value = summary.height !== null
+        ? formatFieldNumber(summary.height)
+        : ''
+    }
+    if (document.activeElement !== this.docViewboxEl)
+      this.docViewboxEl.value = summary.viewBox ?? ''
     this.renderPreviewStrip()
   }
 
@@ -1531,7 +1725,11 @@ export class DrawApp {
     const rootTransform = getAttribute(this.rootElement, 'transform')
     if (rootTransform)
       content.setAttribute('transform', rootTransform)
-    this.rootElement.children.forEach((child, index) => this.appendNode(content, child, [index]))
+    this.rootElement.children.forEach((child, index) => {
+      if (this.isElementHidden(elementPathId([index])))
+        return
+      this.appendNode(content, child, [index])
+    })
     world.append(content)
 
     const selectionLayer = createSvgElement('g')
@@ -1546,11 +1744,21 @@ export class DrawApp {
     this.guidesLayerEl = guidesLayer
     svg.append(guidesLayer)
 
+    const snapGuidesLayer = createSvgElement('g')
+    snapGuidesLayer.setAttribute('class', 'snap-guides-layer')
+    this.snapGuidesLayerEl = snapGuidesLayer
+    svg.append(snapGuidesLayer)
+
     const nodeOverlay = createSvgElement('g')
     nodeOverlay.setAttribute('class', 'node-overlay')
     nodeOverlay.setAttribute('data-role', 'node-overlay')
     this.nodeOverlayEl = nodeOverlay
     svg.append(nodeOverlay)
+
+    const transformOverlay = createSvgElement('g')
+    transformOverlay.setAttribute('class', 'transform-overlay')
+    this.transformOverlayEl = transformOverlay
+    svg.append(transformOverlay)
   }
 
   private appendNode(parent: Element, node: SvgNode, path: ElementPath): void {
@@ -1623,11 +1831,13 @@ export class DrawApp {
       setRectGeometry(rect, bbox.x, bbox.y, bbox.width, bbox.height)
       layer.append(rect)
     }
+    this.renderTransformOverlay(document)
   }
 
   private renderSelectionPanel(): void {
     const container = this.elementPropsEl
     container.replaceChildren()
+    this.renderElementList()
     if (this.selection.length === 0) {
       const empty = document.createElement('div')
       empty.className = 'empty-state'
@@ -1682,8 +1892,10 @@ export class DrawApp {
 
     const selectedElements = this.getSelectedElements()
     container.append(this.createSelectionActions(selectedElements.length))
-    if (selectedElements.length > 0)
+    if (selectedElements.length > 0) {
+      this.renderSelectionTransformForm(container, selectedElements)
       this.renderPropertyForm(container, selectedElements)
+    }
     this.renderPathEditor()
   }
 
@@ -1749,6 +1961,31 @@ export class DrawApp {
       actions.append(alignGroup)
     }
 
+    if (selectedCount >= 3) {
+      const distributeGroup = document.createElement('div')
+      distributeGroup.className = 'selection-action-group'
+      distributeGroup.setAttribute('role', 'group')
+      distributeGroup.setAttribute('aria-label', '分布')
+      const distributeLabel = document.createElement('span')
+      distributeLabel.className = 'action-label'
+      distributeLabel.textContent = '分布'
+      distributeGroup.append(distributeLabel)
+      for (const [axis, label, title] of [
+        ['horizontal', '水平等距', '水平方向等距分布'],
+        ['vertical', '垂直等距', '垂直方向等距分布'],
+      ] as const) {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'tool-button compact'
+        button.dataset.distribute = axis
+        button.textContent = label
+        button.title = title
+        button.addEventListener('click', () => this.handleDistributeSelection(axis))
+        distributeGroup.append(button)
+      }
+      actions.append(distributeGroup)
+    }
+
     const elementGroup = document.createElement('div')
     elementGroup.className = 'selection-action-group'
     elementGroup.setAttribute('role', 'group')
@@ -1809,6 +2046,8 @@ export class DrawApp {
   }
 
   private handleTransformAction(action: string): void {
+    if (!this.assertSelectionUnlocked())
+      return
     const selected = this.getSelectedElements()
     if (selected.length === 0)
       return
@@ -1846,6 +2085,8 @@ export class DrawApp {
   }
 
   private handleAlignSelection(mode: DrawAlignMode): void {
+    if (!this.assertSelectionUnlocked())
+      return
     const selected = this.getSelectedElements()
     if (selected.length < 2)
       return
@@ -1860,44 +2101,58 @@ export class DrawApp {
   }
 
   private handleDuplicateElements(): void {
+    if (!this.assertSelectionUnlocked())
+      return
     const selected = this.getSelectedElements()
     if (selected.length === 0)
       return
+    const captured = captureMetaByElement(this.rootElement.children, this.elementMeta)
     const result = duplicateElements(this.state.document, selected.map(item => item.path))
     if (!result)
       return
+    this.elementMeta = rebuildMetaFromElementMap(getRootElement(result.document).children, captured)
     this.selection = result.paths.map(path => elementPathId(path))
     this.clearNodeSelection()
     this.applyDocumentEdit(result.document, { rebuildPanel: true })
   }
 
   private handleDeleteElements(): void {
+    if (!this.assertSelectionUnlocked())
+      return
     const selected = this.getSelectedElements()
     if (selected.length === 0)
       return
+    const captured = captureMetaByElement(this.rootElement.children, this.elementMeta)
     const next = deleteElements(this.state.document, selected.map(item => item.path))
     if (!next)
       return
+    this.elementMeta = rebuildMetaFromElementMap(getRootElement(next).children, captured)
     this.selection = []
     this.clearNodeSelection()
     this.applyDocumentEdit(next, { rebuildPanel: true })
   }
 
   private handleReorderElements(direction: ElementReorderDirection): void {
+    if (!this.assertSelectionUnlocked())
+      return
     const selected = this.getSelectedElements()
     if (selected.length === 0)
       return
+    const captured = captureMetaByElement(this.rootElement.children, this.elementMeta)
     const result = reorderElementsWithPaths(this.state.document, selected.map(item => item.path), direction)
     if (!result) {
       this.showBanner('无法调整层级：请选择根层级的元素', 'error')
       return
     }
+    this.elementMeta = rebuildMetaFromElementMap(getRootElement(result.document).children, captured)
     this.selection = result.paths.map(path => elementPathId(path))
     this.clearNodeSelection()
     this.applyDocumentEdit(result.document, { rebuildPanel: true })
   }
 
   private nudgeSelection(dx: number, dy: number): void {
+    if (!this.assertSelectionUnlocked())
+      return
     const selected = this.getSelectedElements()
     if (selected.length === 0)
       return
@@ -2069,6 +2324,8 @@ export class DrawApp {
     this.state = updateWorkspaceDocument(this.state, nextDocument)
     this.rootElement = getRootElement(nextDocument)
     this.currentViewBox = resolveDocumentViewBox(nextDocument)
+    const validIds = new Set(this.rootElement.children.map((_, index) => elementPathId([index])))
+    this.elementMeta = pruneElementMeta(this.elementMeta, validIds)
     this.renderChrome()
     this.renderCanvas()
     this.selection = pruneSelection(this.selection, new Set(this.elementByNodeId.keys()))
@@ -2084,6 +2341,8 @@ export class DrawApp {
     if (this.selection.length !== 1)
       return null
     const id = this.selection[0]!
+    if (this.isElementLocked(id))
+      return null
     const selected = this.elementByNodeId.get(id)
     if (!selected || selected.element.name !== 'path')
       return null
@@ -2100,6 +2359,653 @@ export class DrawApp {
     catch {
       return null
     }
+  }
+
+  private isElementHidden(id: string): boolean {
+    return getElementMeta(this.elementMeta, id).hidden === true
+  }
+
+  private isElementLocked(id: string): boolean {
+    return getElementMeta(this.elementMeta, id).locked === true
+  }
+
+  private assertSelectionUnlocked(): boolean {
+    if (this.getSelectedElements().some(item => this.isElementLocked(elementPathId(item.path)))) {
+      this.showBanner('选中元素已锁定，请先解锁', 'error')
+      return false
+    }
+    return true
+  }
+
+  private renderElementList(): void {
+    const list = this.elementListEl
+    if (!list)
+      return
+    const root = this.rootElement
+    const rows: Array<{ index: number, id: string, meta: ReturnType<typeof getElementMeta>, bbox: BBox | null }> = []
+    root.children.forEach((child, index) => {
+      if (child.type !== 'element')
+        return
+      const id = elementPathId([index])
+      rows.push({
+        index,
+        id,
+        meta: getElementMeta(this.elementMeta, id),
+        bbox: getElementBBoxInRoot(root, child, [index], this.state.document),
+      })
+    })
+    if (rows.length === 0) {
+      list.innerHTML = '<p class="empty-hint">暂无元素</p>'
+      return
+    }
+    list.innerHTML = [...rows].reverse().map((row) => {
+      const selected = this.selection.includes(row.id)
+      const hidden = row.meta.hidden === true
+      const locked = row.meta.locked === true
+      const name = row.meta.name ?? ''
+      const bboxText = row.bbox
+        ? `${formatFieldNumber(row.bbox.width)}×${formatFieldNumber(row.bbox.height)}`
+        : '无几何'
+      return `<div class="element-row${selected ? ' is-selected' : ''}${hidden ? ' is-hidden' : ''}" draggable="true" data-element-id="${row.id}" data-element-index="${row.index}">
+        <span class="element-drag-handle" aria-hidden="true">⋮⋮</span>
+        <input class="element-name-input" type="text" value="${escapeHtmlAttribute(name)}" placeholder="path ${row.index + 1}" data-element-name aria-label="元素名称" maxlength="60" />
+        <span class="element-bbox">${escapeHtmlAttribute(bboxText)}</span>
+        <button type="button" class="tool-button compact element-meta-button" data-element-action="toggle-hidden" title="${hidden ? '显示元素' : '隐藏元素（仅编辑器）'}" aria-pressed="${hidden}">${hidden ? '显' : '隐'}</button>
+        <button type="button" class="tool-button compact element-meta-button" data-element-action="toggle-lock" title="${locked ? '解锁元素' : '锁定元素'}" aria-pressed="${locked}">${locked ? '解锁' : '锁'}</button>
+      </div>`
+    }).join('')
+  }
+
+  private handleElementListClick(event: MouseEvent): void {
+    const target = event.target instanceof Element
+      ? event.target
+      : null
+    const row = target?.closest<HTMLElement>('.element-row')
+    if (!row)
+      return
+    const id = row.dataset.elementId
+    if (!id)
+      return
+    const action = target?.closest<HTMLElement>('[data-element-action]')?.getAttribute('data-element-action')
+    if (action === 'toggle-hidden') {
+      this.toggleElementHidden(id)
+      return
+    }
+    if (action === 'toggle-lock') {
+      this.toggleElementLocked(id)
+      return
+    }
+    if (target?.closest('input'))
+      return
+    const additive = event.shiftKey || event.ctrlKey || event.metaKey
+    if (additive)
+      this.selection = toggleElementSelection(this.selection, id, true)
+    else
+      this.selection = [id]
+    this.clearNodeSelection()
+    this.updateSelectionUi()
+  }
+
+  private handleElementListChange(event: Event): void {
+    const input = event.target instanceof Element
+      ? event.target.closest<HTMLInputElement>('[data-element-name]')
+      : null
+    const row = input?.closest<HTMLElement>('.element-row')
+    const id = row?.dataset.elementId
+    if (!input || !id)
+      return
+    this.elementMeta = setElementMeta(this.elementMeta, id, { name: input.value })
+    const meta = getElementMeta(this.elementMeta, id)
+    input.value = meta.name ?? ''
+  }
+
+  private handleElementListDragStart(event: DragEvent): void {
+    const row = event.target instanceof Element
+      ? event.target.closest<HTMLElement>('.element-row')
+      : null
+    const id = row?.dataset.elementId
+    if (!id)
+      return
+    this.draggingElementId = id
+    event.dataTransfer?.setData('text/plain', id)
+    if (event.dataTransfer)
+      event.dataTransfer.effectAllowed = 'move'
+  }
+
+  private handleElementListDragOver(event: DragEvent): void {
+    if (this.draggingElementId === null)
+      return
+    const row = event.target instanceof Element
+      ? event.target.closest<HTMLElement>('.element-row')
+      : null
+    if (!row)
+      return
+    event.preventDefault()
+    if (event.dataTransfer)
+      event.dataTransfer.dropEffect = 'move'
+    for (const item of this.elementListEl.querySelectorAll('.element-row.is-drop-target'))
+      item.classList.remove('is-drop-target')
+    if (row.dataset.elementId !== this.draggingElementId)
+      row.classList.add('is-drop-target')
+  }
+
+  private handleElementListDragLeave(event: DragEvent): void {
+    const row = event.target instanceof Element
+      ? event.target.closest<HTMLElement>('.element-row')
+      : null
+    row?.classList.remove('is-drop-target')
+  }
+
+  private handleElementListDrop(event: DragEvent): void {
+    event.preventDefault()
+    const row = event.target instanceof Element
+      ? event.target.closest<HTMLElement>('.element-row')
+      : null
+    const targetId = row?.dataset.elementId
+    const sourceId = this.draggingElementId ?? event.dataTransfer?.getData('text/plain') ?? null
+    this.draggingElementId = null
+    for (const item of this.elementListEl.querySelectorAll('.element-row.is-drop-target'))
+      item.classList.remove('is-drop-target')
+    if (!row || !targetId || !sourceId || sourceId === targetId)
+      return
+    const targetIndex = Number(row.dataset.elementIndex)
+    const sourceRow = this.elementListEl.querySelector<HTMLElement>(`.element-row[data-element-id="${sourceId}"]`)
+    const sourceIndex = Number(sourceRow?.dataset.elementIndex)
+    if (!Number.isInteger(sourceIndex) || !Number.isInteger(targetIndex))
+      return
+    const captured = captureMetaByElement(this.rootElement.children, this.elementMeta)
+    const result = moveElementToIndex(this.state.document, sourceIndex, targetIndex)
+    if (!result)
+      return
+    this.elementMeta = rebuildMetaFromElementMap(getRootElement(result.document).children, captured)
+    this.selection = this.selection.map((id) => {
+      const index = Number.parseInt(id, 10)
+      const mapped = result.indexMap.get(index)
+      return mapped === undefined
+        ? id
+        : elementPathId([mapped])
+    })
+    this.clearNodeSelection()
+    this.applyDocumentEdit(result.document, { rebuildPanel: true })
+    this.showBanner('已调整元素顺序', 'info')
+  }
+
+  private toggleElementHidden(id: string): void {
+    const meta = getElementMeta(this.elementMeta, id)
+    const hidden = meta.hidden !== true
+    this.elementMeta = setElementMeta(this.elementMeta, id, { hidden })
+    if (hidden)
+      this.selection = this.selection.filter(item => item !== id)
+    this.clearNodeSelection()
+    this.renderCanvas()
+    this.selection = pruneSelection(this.selection, new Set(this.elementByNodeId.keys()))
+    this.applyViewTransform()
+    this.updateSelectionUi()
+  }
+
+  private toggleElementLocked(id: string): void {
+    const meta = getElementMeta(this.elementMeta, id)
+    const locked = meta.locked !== true
+    this.elementMeta = setElementMeta(this.elementMeta, id, { locked })
+    if (locked)
+      this.clearNodeSelection()
+    this.renderSelectionOverlay()
+    this.renderPathEditor()
+    this.renderElementList()
+  }
+
+  private renderElementSnapGuides(guides: readonly SnapGuide[]): void {
+    const layer = this.snapGuidesLayerEl
+    if (!layer)
+      return
+    layer.replaceChildren()
+    if (guides.length === 0)
+      return
+    const topLeft = this.worldToScreen(this.currentViewBox.minX, this.currentViewBox.minY)
+    const bottomRight = this.worldToScreen(this.currentViewBox.minX + this.currentViewBox.width, this.currentViewBox.minY + this.currentViewBox.height)
+    for (const guide of guides) {
+      const line = createSvgElement('line')
+      line.setAttribute('class', 'element-snap-guide')
+      if (guide.axis === 'x') {
+        const x = this.worldToScreen(guide.position, 0).x
+        line.setAttribute('x1', String(x))
+        line.setAttribute('x2', String(x))
+        line.setAttribute('y1', String(topLeft.y))
+        line.setAttribute('y2', String(bottomRight.y))
+      }
+      else {
+        const y = this.worldToScreen(0, guide.position).y
+        line.setAttribute('x1', String(topLeft.x))
+        line.setAttribute('x2', String(bottomRight.x))
+        line.setAttribute('y1', String(y))
+        line.setAttribute('y2', String(y))
+      }
+      layer.append(line)
+    }
+  }
+
+  private renderTransformOverlay(document: SvgDocument): void {
+    const overlay = this.transformOverlayEl
+    if (!overlay)
+      return
+    overlay.replaceChildren()
+    if (this.selection.length === 0)
+      return
+    const selected = this.getSelectedElements()
+    if (selected.length === 0 || selected.some(item => this.isElementLocked(elementPathId(item.path))))
+      return
+    const bbox = getSelectionBBox(document, selected.map(item => item.path))
+    if (!bbox || bbox.width <= 0 || bbox.height <= 0)
+      return
+    const corners: Array<[string, number, number]> = [
+      ['nw', bbox.x, bbox.y],
+      ['ne', bbox.x + bbox.width, bbox.y],
+      ['se', bbox.x + bbox.width, bbox.y + bbox.height],
+      ['sw', bbox.x, bbox.y + bbox.height],
+    ]
+    for (const [handle, x, y] of corners) {
+      const point = this.worldToScreen(x, y)
+      const rect = createSvgElement('rect')
+      rect.setAttribute('class', 'transform-handle')
+      rect.setAttribute('data-handle', handle)
+      rect.setAttribute('x', String(point.x - 4))
+      rect.setAttribute('y', String(point.y - 4))
+      rect.setAttribute('width', '8')
+      rect.setAttribute('height', '8')
+      overlay.append(rect)
+    }
+    const topCenter = this.worldToScreen(bbox.x + bbox.width / 2, bbox.y)
+    const rotatePoint = { x: topCenter.x, y: topCenter.y - 24 }
+    const line = createSvgElement('line')
+    line.setAttribute('class', 'transform-rotate-line')
+    line.setAttribute('x1', String(topCenter.x))
+    line.setAttribute('y1', String(topCenter.y))
+    line.setAttribute('x2', String(rotatePoint.x))
+    line.setAttribute('y2', String(rotatePoint.y))
+    overlay.append(line)
+    const circle = createSvgElement('circle')
+    circle.setAttribute('class', 'transform-handle transform-rotate-handle')
+    circle.setAttribute('data-handle', 'rotate')
+    circle.setAttribute('cx', String(rotatePoint.x))
+    circle.setAttribute('cy', String(rotatePoint.y))
+    circle.setAttribute('r', '5')
+    overlay.append(circle)
+  }
+
+  private startTransformHandleDrag(event: PointerEvent, handleEl: SVGElement): void {
+    const handle = handleEl.getAttribute('data-handle') ?? ''
+    if (handle === '')
+      return
+    const selected = this.getSelectedElements()
+    if (selected.length === 0 || !this.assertSelectionUnlocked())
+      return
+    const paths = selected.map(item => item.path)
+    const bbox = getSelectionBBox(this.state.document, paths)
+    if (!bbox)
+      return
+    event.preventDefault()
+    this.transformHandleDrag = {
+      pointerId: event.pointerId,
+      handle,
+      mode: handle === 'rotate'
+        ? 'rotate'
+        : 'scale',
+      baseDocument: this.state.document,
+      paths,
+      bbox,
+      startPoint: this.clientToWorld(event.clientX, event.clientY),
+      previewDocument: null,
+      moved: false,
+    }
+    this.stageEl.setPointerCapture(event.pointerId)
+  }
+
+  private updateTransformHandleDrag(event: PointerEvent): void {
+    const drag = this.transformHandleDrag
+    if (!drag)
+      return
+    const world = this.clientToWorld(event.clientX, event.clientY)
+    const bbox = drag.bbox
+    let matrix: ReturnType<typeof rotateMatrix> | null = null
+    if (drag.mode === 'rotate') {
+      const center = {
+        x: bbox.x + bbox.width / 2,
+        y: bbox.y + bbox.height / 2,
+      }
+      const startAngle = Math.atan2(drag.startPoint.y - center.y, drag.startPoint.x - center.x)
+      const currentAngle = Math.atan2(world.y - center.y, world.x - center.x)
+      let delta = ((currentAngle - startAngle) * 180) / Math.PI
+      if (event.shiftKey)
+        delta = Math.round(delta / 15) * 15
+      matrix = rotateMatrix(delta, center.x, center.y)
+    }
+    else {
+      const anchors: Record<string, { anchorX: number, anchorY: number, handleX: number, handleY: number }> = {
+        nw: {
+          anchorX: bbox.x + bbox.width,
+          anchorY: bbox.y + bbox.height,
+          handleX: bbox.x,
+          handleY: bbox.y,
+        },
+        ne: {
+          anchorX: bbox.x,
+          anchorY: bbox.y + bbox.height,
+          handleX: bbox.x + bbox.width,
+          handleY: bbox.y,
+        },
+        se: {
+          anchorX: bbox.x,
+          anchorY: bbox.y,
+          handleX: bbox.x + bbox.width,
+          handleY: bbox.y + bbox.height,
+        },
+        sw: {
+          anchorX: bbox.x + bbox.width,
+          anchorY: bbox.y,
+          handleX: bbox.x,
+          handleY: bbox.y + bbox.height,
+        },
+      }
+      const config = anchors[drag.handle]
+      if (!config)
+        return
+      const originalX = config.handleX - config.anchorX
+      const originalY = config.handleY - config.anchorY
+      let scaleX = originalX !== 0
+        ? (world.x - config.anchorX) / originalX
+        : 1
+      let scaleY = originalY !== 0
+        ? (world.y - config.anchorY) / originalY
+        : 1
+      if (!Number.isFinite(scaleX) || !Number.isFinite(scaleY))
+        return
+      scaleX = Math.max(0.05, scaleX)
+      scaleY = Math.max(0.05, scaleY)
+      if (event.shiftKey) {
+        const factor = Math.abs(scaleX) > Math.abs(scaleY)
+          ? scaleX
+          : scaleY
+        scaleX = factor
+        scaleY = factor
+      }
+      matrix = multiplyMatrices(
+        translateMatrix(config.anchorX, config.anchorY),
+        multiplyMatrices(scaleMatrix(scaleX, scaleY), translateMatrix(-config.anchorX, -config.anchorY)),
+      )
+    }
+    const preview = transformSelectionMatrix(drag.baseDocument, drag.paths, matrix)
+    if (!preview)
+      return
+    drag.previewDocument = preview
+    drag.moved = true
+    this.transformPreviewDocument = preview
+    this.applyPreviewDocumentToDom(preview)
+    this.renderSelectionOverlay(preview)
+  }
+
+  private finishTransformHandleDrag(event: PointerEvent): void {
+    const drag = this.transformHandleDrag
+    if (!drag)
+      return
+    if (this.stageEl.hasPointerCapture(event.pointerId))
+      this.stageEl.releasePointerCapture(event.pointerId)
+    this.transformHandleDrag = null
+    this.transformPreviewDocument = null
+    if (drag.moved && drag.previewDocument) {
+      this.applyDocumentEdit(drag.previewDocument, { rebuildPanel: true })
+    }
+    else {
+      this.renderSelectionOverlay()
+    }
+  }
+
+  private cancelTransformHandleDrag(): void {
+    const drag = this.transformHandleDrag
+    if (!drag)
+      return
+    if (this.stageEl.hasPointerCapture(drag.pointerId))
+      this.stageEl.releasePointerCapture(drag.pointerId)
+    this.transformHandleDrag = null
+    this.transformPreviewDocument = null
+    this.renderSelectionOverlay()
+  }
+
+  private renderSelectionTransformForm(container: HTMLElement, selectedElements: SelectedElement[]): void {
+    const bbox = getSelectionBBox(this.state.document, selectedElements.map(item => item.path))
+    if (!bbox)
+      return
+    const form = document.createElement('div')
+    form.className = 'selection-transform-form'
+
+    const errorEl = document.createElement('span')
+    errorEl.className = 'prop-error'
+    errorEl.dataset.role = 'transform-error'
+    errorEl.hidden = true
+
+    const fields: Array<[string, string, number]> = [
+      ['x', 'X', bbox.x],
+      ['y', 'Y', bbox.y],
+      ['width', '宽', bbox.width],
+      ['height', '高', bbox.height],
+    ]
+    const grid = document.createElement('div')
+    grid.className = 'transform-field-grid'
+    for (const [field, labelText, value] of fields) {
+      const label = document.createElement('label')
+      label.className = 'transform-field'
+      const text = document.createElement('span')
+      text.textContent = labelText
+      const input = document.createElement('input')
+      input.className = 'prop-input'
+      input.type = 'text'
+      input.inputMode = 'decimal'
+      input.dataset.transformField = field
+      input.value = formatFieldNumber(value)
+      input.addEventListener('change', () => this.handleSelectionFieldChange(field as 'x' | 'y' | 'width' | 'height', input, errorEl))
+      label.append(text, input)
+      grid.append(label)
+    }
+    form.append(grid)
+
+    const actions = document.createElement('div')
+    actions.className = 'transform-action-row'
+    const rotateInput = document.createElement('input')
+    rotateInput.className = 'prop-input'
+    rotateInput.type = 'text'
+    rotateInput.inputMode = 'decimal'
+    rotateInput.placeholder = '角度°'
+    rotateInput.setAttribute('aria-label', '旋转角度')
+    rotateInput.dataset.transformActionInput = 'rotate'
+    const rotateButton = document.createElement('button')
+    rotateButton.type = 'button'
+    rotateButton.className = 'tool-button compact'
+    rotateButton.textContent = '旋转'
+    rotateButton.addEventListener('click', () => this.handleSelectionRotate(rotateInput, errorEl))
+    actions.append(rotateInput, rotateButton)
+
+    const scaleInput = document.createElement('input')
+    scaleInput.className = 'prop-input'
+    scaleInput.type = 'text'
+    scaleInput.inputMode = 'decimal'
+    scaleInput.placeholder = '缩放 %'
+    scaleInput.setAttribute('aria-label', '缩放百分比')
+    scaleInput.dataset.transformActionInput = 'scale'
+    const scaleButton = document.createElement('button')
+    scaleButton.type = 'button'
+    scaleButton.className = 'tool-button compact'
+    scaleButton.textContent = '缩放'
+    scaleButton.addEventListener('click', () => this.handleSelectionScale(scaleInput, errorEl))
+    actions.append(scaleInput, scaleButton)
+    form.append(actions, errorEl)
+    container.append(form)
+  }
+
+  private handleSelectionFieldChange(field: 'x' | 'y' | 'width' | 'height', input: HTMLInputElement, errorEl: HTMLElement): void {
+    const value = Number(input.value.trim())
+    if (!Number.isFinite(value) || ((field === 'width' || field === 'height') && value <= 0)) {
+      input.setAttribute('aria-invalid', 'true')
+      errorEl.hidden = false
+      errorEl.textContent = field === 'width' || field === 'height'
+        ? '宽高必须是大于 0 的数字'
+        : '请输入有效数字'
+      return
+    }
+    const selected = this.getSelectedElements()
+    if (selected.length === 0 || !this.assertSelectionUnlocked())
+      return
+    const next = setSelectionBBox(this.state.document, selected.map(item => item.path), {
+      [field]: value,
+    })
+    if (!next) {
+      input.setAttribute('aria-invalid', 'true')
+      errorEl.hidden = false
+      errorEl.textContent = '无法应用该变换'
+      return
+    }
+    this.applyDocumentEdit(next, { rebuildPanel: true })
+  }
+
+  private handleSelectionRotate(input: HTMLInputElement, errorEl: HTMLElement): void {
+    const angle = Number(input.value.trim())
+    if (!Number.isFinite(angle) || angle === 0) {
+      input.setAttribute('aria-invalid', 'true')
+      errorEl.hidden = false
+      errorEl.textContent = '请输入非零旋转角度'
+      return
+    }
+    if (!this.assertSelectionUnlocked())
+      return
+    const selected = this.getSelectedElements()
+    const next = transformSelection(this.state.document, selected.map(item => item.path), {
+      type: 'rotate',
+      angle,
+    })
+    if (!next)
+      return
+    this.applyDocumentEdit(next, { rebuildPanel: true })
+  }
+
+  private handleSelectionScale(input: HTMLInputElement, errorEl: HTMLElement): void {
+    const percent = Number(input.value.trim())
+    if (!Number.isFinite(percent) || percent <= 0 || percent === 100) {
+      input.setAttribute('aria-invalid', 'true')
+      errorEl.hidden = false
+      errorEl.textContent = '请输入大于 0 且不等于 100 的百分比'
+      return
+    }
+    if (!this.assertSelectionUnlocked())
+      return
+    const selected = this.getSelectedElements()
+    const next = transformSelection(this.state.document, selected.map(item => item.path), {
+      type: 'scale',
+      factor: percent / 100,
+    })
+    if (!next)
+      return
+    this.applyDocumentEdit(next, { rebuildPanel: true })
+  }
+
+  private handleDistributeSelection(axis: 'horizontal' | 'vertical'): void {
+    if (!this.assertSelectionUnlocked())
+      return
+    const selected = this.getSelectedElements()
+    if (selected.length < 3)
+      return
+    const next = distributeSelection(this.state.document, selected.map(item => item.path), axis)
+    if (!next) {
+      this.showBanner('无法分布选中的元素：至少需要 3 个有几何的元素', 'error')
+      return
+    }
+    this.applyDocumentEdit(next, { rebuildPanel: true })
+  }
+
+  private applyDocumentDimensions(next: SvgDocument | null, refit: boolean): void {
+    if (!next) {
+      this.showBanner('无效的尺寸或 viewBox', 'error')
+      this.renderChrome()
+      return
+    }
+    this.applyDocumentEdit(next, { rebuildPanel: true })
+    if (refit) {
+      this.resetViewToFit()
+      this.applyViewTransform()
+    }
+  }
+
+  private handleDocumentSizeField(field: 'width' | 'height' | 'viewBox'): void {
+    if (field === 'viewBox') {
+      this.applyDocumentDimensions(updateDocumentDimensions(this.state.document, { viewBox: this.docViewboxEl.value }), true)
+      return
+    }
+    const raw = field === 'width'
+      ? this.docWidthEl.value
+      : this.docHeightEl.value
+    const value = Number(raw)
+    if (!Number.isFinite(value) || value <= 0) {
+      this.showBanner('画布宽高必须是大于 0 的数字', 'error')
+      this.renderChrome()
+      return
+    }
+    this.applyDocumentDimensions(updateDocumentDimensions(this.state.document, { [field]: value }), false)
+  }
+
+  private applyDocumentSizePreset(size: number): void {
+    if (!Number.isFinite(size) || size <= 0)
+      return
+    this.applyDocumentDimensions(updateDocumentDimensions(this.state.document, {
+      width: size,
+      height: size,
+      viewBox: `0 0 ${size} ${size}`,
+    }), true)
+  }
+
+  private handleDocumentAction(action: string): void {
+    if (action === 'center-content') {
+      const next = centerContentInDocument(this.state.document)
+      if (!next) {
+        this.showBanner('内容已居中或没有可居中的内容', 'info')
+        return
+      }
+      this.applyDocumentEdit(next, { rebuildPanel: true })
+      this.showBanner('已居中内容', 'info')
+      return
+    }
+    if (action === 'crop-content') {
+      const next = cropDocumentToContent(this.state.document)
+      if (!next) {
+        this.showBanner('没有可裁剪的内容', 'error')
+        return
+      }
+      this.applyDocumentEdit(next, { rebuildPanel: true })
+      this.resetViewToFit()
+      this.applyViewTransform()
+      this.showBanner('已裁切 viewBox 到内容', 'info')
+    }
+  }
+
+  private copySelectedElements(): void {
+    const selected = this.getSelectedElements()
+    if (selected.length === 0)
+      return
+    this.clipboardElements = selected.map(item => cloneSvgElement(item.element))
+    this.showBanner(`已复制 ${selected.length} 个元素`, 'info')
+  }
+
+  private pasteElements(): void {
+    if (this.clipboardElements.length === 0)
+      return
+    let next = this.state.document
+    const ids: string[] = []
+    for (const element of this.clipboardElements) {
+      const root = getRootElement(next)
+      const index = root.children.length
+      next = appendElement(next, cloneSvgElement(element))
+      ids.push(elementPathId([index]))
+    }
+    this.selection = ids
+    this.clearNodeSelection()
+    this.applyDocumentEdit(next, { rebuildPanel: true })
+    this.showBanner(`已粘贴 ${ids.length} 个元素`, 'info')
   }
 
   private renderPreviewStrip(): void {
@@ -3166,6 +4072,7 @@ export class DrawApp {
       line.setAttribute('stroke-width', String(gridStrokeWidth))
     this.renderGuides()
     this.renderNodeOverlay()
+    this.renderTransformOverlay(this.transformPreviewDocument ?? this.state.document)
   }
 
   private suppressClickOnce(): void {
@@ -3239,6 +4146,21 @@ function applyDrawStyleAttributes(element: SVGElement, style: DrawStylePreset): 
     element.removeAttribute(name)
   for (const [name, value] of getDrawStyleAttributes(style))
     element.setAttribute(name, value)
+}
+
+function formatFieldNumber(value: number): string {
+  const rounded = Math.round(value * 1e4) / 1e4
+  return String(Object.is(rounded, -0)
+    ? 0
+    : rounded)
+}
+
+function escapeHtmlAttribute(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
 }
 
 function createSvgElement<K extends keyof SVGElementTagNameMap>(name: K): SVGElementTagNameMap[K] {

@@ -345,7 +345,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
    - M28 draw 编辑内核与 path 真相（#198）· ✅ 已完成
    - M29 draw 节点与子路径编辑补齐（#199）· ✅ 已完成
    - M30 draw 钢笔与路径创建（#200）· ✅ 已完成
-   - M31 draw 元素管理、变换与尺寸精修（#201）
+   - M31 draw 元素管理、变换与尺寸精修（#201）· ✅ 已完成
    - M32 draw 导出度量与命名空间/派生字闭环（#202）
 
 > 已完成的 Path-first 与造字组合语言（Epic #172）M22–M27 见 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
@@ -362,8 +362,8 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 - M28 编辑内核与 path 真相（#198）· ✅ 已完成
 - M29 节点与子路径编辑补齐（#199）· ✅ 已完成
-- M30 钢笔与路径创建（#200）
-- M31 元素管理、变换与尺寸精修（#201）
+- M30 钢笔与路径创建（#200）· ✅ 已完成
+- M31 元素管理、变换与尺寸精修（#201）· ✅ 已完成
 - M32 导出度量与命名空间/派生字闭环（#202）
 
 ## M28 draw 编辑内核与 path 真相（Epic #197 / Task #198）· ✅ 已完成
@@ -401,3 +401,17 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 - 文档、changeset、发布部署更新
 
 验收：仅用钢笔可画出带曲线的 line icon 并导出规范 path；绘制过程可撤销/取消且不破坏文档；样式预设与 sets 约定一致；多尺寸预览与安全区可切换；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
+
+## M31 draw 元素管理、变换与尺寸精修（Epic #197 / Task #201）· ✅ 已完成
+
+目标：补齐元素管理、任意变换、参考线吸附与文档尺寸编辑，同时保证编辑器内部状态不污染 canonical SVG。
+
+- `@iconsome/svg` 新增 `guides`：共享参考线吸附 `computeGuideSnap` / `computeGuideSnapInBox`（支持非零原点画布）；`apps/compose` 改为从 `@iconsome/svg` 复用同一实现（#201）
+- `apps/draw` Elements 面板：逆序（顶层在上）展示元素名称、bbox 摘要、显隐、锁定与拖拽排序；内部元数据 `element-meta` 按元素对象身份重映射，重排/删除/复制/粘贴后保持；不写入 canonical `id`/`class`（#201）
+- `apps/draw` 变换精修：拖拽四角缩放（对角为锚点、`Shift` 等比）、顶部旋转手柄（绕中心、`Shift` 15° 吸附）、选区 X/Y/宽/高数值输入、任意角度旋转与缩放百分比、3+ 选中元素水平/垂直等距分布（#201）
+- `apps/draw` 画布拖拽参考线吸附：拖动元素时与其他元素及画布中心吸附并绘制参考线，网格/坐标吸附协同；`Alt` 拖拽复制；`Ctrl/Cmd+C` / `Ctrl/Cmd+V` 复制粘贴；`]` / `[`（`Shift` 置顶/置底）层级快捷键（#201）
+- `apps/draw` 文档尺寸：编辑根 `width` / `height` / `viewBox`，16/24/32/48/64 尺寸预设，居中内容与裁切 viewBox 到内容（裁切后重新适配视图）；隐藏/锁定元素受保护（阻止变换/删除/复制/重排/微移等）（#201）
+- 测试：draw 测试 90 项（新增 `element-meta` / `document-ops` / `elements` 重排 / `transform` 数值与分布单测）、svg 测试 115 项（新增 `guides` 单测）；浏览器验证元素列表命名/显隐/锁定/排序、Alt 复制、剪贴板、变换手柄、参考线吸附、分布、文档尺寸预设与裁切（#201）
+- 文档、changeset、发布部署更新
+
+验收：数值与拖拽变换一致且精确到 4 位；Elements 操作不污染 canonical SVG；参考线吸附与锁定/隐藏保护生效；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
