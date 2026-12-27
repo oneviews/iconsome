@@ -1,5 +1,12 @@
 # @iconsome/iconify
 
+## 0.7.2
+
+### Patch Changes
+
+- Updated dependencies [5f6d906]
+  - @iconsome/svg@0.5.0
+
 ## 0.7.1
 
 ### Patch Changes
