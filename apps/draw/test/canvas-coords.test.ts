@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { clientPointToWorld, snapWorldPointToGrid } from '../src/canvas-coords.ts'
+import {
+  clientPointToWorld,
+  nudgeStep,
+  quantizeDeltaToStep,
+  quantizePointToStep,
+  quantizeToStep,
+  roundCoordinate,
+  roundPointToPrecision,
+} from '../src/canvas-coords.ts'
 
 test('maps client coordinates into world coordinates using pan, zoom and viewBox origin', () => {
   const view = { panX: 10, panY: -20, zoom: 2 }
@@ -18,8 +26,26 @@ test('maps client coordinates into world coordinates using pan, zoom and viewBox
   })
 })
 
-test('snaps world points to the grid or rounds to two decimals', () => {
-  assert.deepEqual(snapWorldPointToGrid({ x: 2.4, y: 3.6 }, true), { x: 2, y: 4 })
-  assert.deepEqual(snapWorldPointToGrid({ x: 2.456, y: -0.004 }, false), { x: 2.46, y: 0 })
-  assert.deepEqual(snapWorldPointToGrid({ x: 1.005, y: 2.994 }, false), { x: 1, y: 2.99 })
+test('quantizes coordinates and deltas to the move step', () => {
+  assert.equal(quantizeToStep(2.4, 0.25), 2.5)
+  assert.equal(quantizeToStep(2.37, 0.25), 2.25)
+  assert.equal(quantizeToStep(2.4, 0.5), 2.5)
+  assert.equal(quantizeToStep(2.4, 0.75), 2.25)
+  assert.equal(quantizeToStep(2.4, 1), 2)
+  assert.equal(quantizeToStep(2.4, 0.125), 2.375)
+  assert.equal(quantizeDeltaToStep(0.3, 0.25), 0.25)
+  assert.equal(quantizeDeltaToStep(-0.3, 0.25), -0.25)
+  assert.equal(quantizeDeltaToStep(0.375, 0.25), 0.5)
+  assert.equal(quantizeDeltaToStep(0.3, 0), 0.3)
+  assert.deepEqual(quantizePointToStep({ x: 2.456, y: -0.004 }, 0.25), { x: 2.5, y: 0 })
+})
+
+test('rounds free coordinates to four decimals and computes nudge step', () => {
+  assert.equal(roundCoordinate(1.005), 1.005)
+  assert.equal(roundCoordinate(-0.00001), 0)
+  assert.deepEqual(roundPointToPrecision({ x: 2.45678, y: -0.00001 }), { x: 2.4568, y: 0 })
+  assert.equal(nudgeStep(0.25), 0.25)
+  assert.equal(nudgeStep(0.25, true), 2.5)
+  assert.equal(nudgeStep(0.125, true), 1.25)
+  assert.equal(nudgeStep(0), 0)
 })

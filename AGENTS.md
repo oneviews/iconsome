@@ -161,7 +161,7 @@ site     ──▶ iconify, lexicon, expression, ui
   - 落盘计划与 Nuxt UI 评估（[#216](https://github.com/oneviews/iconsome/issues/216)）· ✅ 已完成
   - M33 draw 双模式编辑（整体 / 节点）（[#217](https://github.com/oneviews/iconsome/issues/217)）· ✅ 已完成
   - M34 draw 编辑器四区布局重构（[#218](https://github.com/oneviews/iconsome/issues/218)）· ✅ 已完成
-  - M35 draw 移动步长与吸附偏好（[#219](https://github.com/oneviews/iconsome/issues/219)）
+  - M35 draw 移动步长与吸附偏好（[#219](https://github.com/oneviews/iconsome/issues/219)）· ✅ 已完成
   - M36 draw Google Material keylines 辅助线（[#220](https://github.com/oneviews/iconsome/issues/220)）
   - 已采用默认决策（M33 起）：空白拖拽改为框选（`Space`/中键平移）；`V` 整体 / `A` 节点 / `Enter` 与双击进入节点模式 / `Esc` 逐级退出（节点选择 → 节点模式 → 整体选择）；节点模式强制单路径，锁定/隐藏/撤销/文档切换自动回整体模式。
   - 已确认要求：拆分整体/节点双模式；移动最小单位默认 0.25（预设 0.125/0.25/0.5/0.75/1 + 自定义）；辅助线采用 Google Material keylines；上下左右四区布局；Nuxt UI 评估结论当前阶段不引入（不引入 Vue/Tailwind/Nuxt）。

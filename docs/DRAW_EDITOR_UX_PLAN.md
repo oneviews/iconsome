@@ -1,6 +1,6 @@
 # draw 编辑体验升级计划（M33–M36）
 
-状态：M33–M34 已完成，M35–M36 待按 Todo 队列依次实施
+状态：M33–M35 已完成，M36 待按 Todo 队列实施
 关联 Epic：[Epic #215 draw 编辑体验升级：双模式、画布环境与四区布局](https://github.com/oneviews/iconsome/issues/215)
 规划任务：[Task #216 落盘 draw 编辑体验计划与 Nuxt UI 评估](https://github.com/oneviews/iconsome/issues/216)
 相关评估：[Nuxt UI 引入评估报告](NUXT_UI_EVALUATION.md)
@@ -432,7 +432,7 @@ const originY = viewBox.minY + (viewBox.height - base * 24) / 2
 |---|---|---|---|---|
 | M33 draw 双模式编辑（整体 / 节点）（✅ 已完成） | [#217](https://github.com/oneviews/iconsome/issues/217) | Part A：模式状态机、快捷键、指针路由、叠加层/视觉、面板门控、边界与测试 | 模式互斥且行为可预测；节点模式无变换手柄；V/A/Enter/Esc/双击切换正确；纯函数单测 + 浏览器验证；smoke 全绿 | — |
 | M34 draw 编辑器四区布局重构（✅ 已完成） | [#218](https://github.com/oneviews/iconsome/issues/218) | Part B3：TopBar、Left rail + Left dock、Canvas/Tool options、Inspector tabs、StatusBar、toast、响应式与 a11y、模块拆分 | 1440/1280/1024/768 布局稳定无重叠；旧 8 区块与功能迁移无遗漏；模式/步长/辅助线有明确容器；深浅主题与焦点可见性一致 | M33（模式入口/面板上下文） |
-| M35 draw 移动步长与吸附偏好 | [#219](https://github.com/oneviews/iconsome/issues/219) | Part B1：`editor-prefs`、step 预设/自定义、拖拽/微移/落点量化、网格解耦、状态栏选择器、持久化 | 默认 0.25；预设/自定义生效并持久化；Shift 10×；Alt 自由；参考线优先；控制柄/旋转缩放不变；单测 + 浏览器验证 | M34（状态栏与偏好容器） |
+| M35 draw 移动步长与吸附偏好（✅ 已完成） | [#219](https://github.com/oneviews/iconsome/issues/219) | Part B1：`editor-prefs`、step 预设/自定义、拖拽/微移/落点量化、网格解耦、状态栏选择器、持久化 | 默认 0.25；预设/自定义生效并持久化；Shift 10×；Alt 自由；参考线优先；控制柄/旋转缩放不变；单测 + 浏览器验证 | M34（状态栏与偏好容器） |
 | M36 draw Google Material keylines 辅助线 | [#220](https://github.com/oneviews/iconsome/issues/220) | Part B2：`keylines` 纯几何、24 基准形状与缩放、图层/视觉/子层开关、偏好持久化、替换旧 guides | 24/32/48/64 精确缩放；非正方形居中；内容下层不拦截指针；子层开关与偏好生效；深浅主题可读；单测 + 浏览器验证 | M34（状态栏开关）、M35（偏好模块） |
 
 ### M33 完成记录（随 PR 落盘）
@@ -454,6 +454,14 @@ const originY = viewBox.minY + (viewBox.height - base * 24) / 2
 - 底部状态栏：模式 badge + 上下文提示、光标世界坐标（pointermove 更新，离开复位）、viewBox/尺寸摘要、网格/辅助线开关、缩放 −/百分比/＋/适应、检查器开关；辅助线/网格按钮状态与视图同步（#218）。
 - 偏好与响应式：新增 `editor-prefs.ts`（localStorage `iconsome-draw-prefs-v1`，容错读取/写入）持久化左坞/检查器开合、当前 tab、网格/辅助线显示；默认 ≥1280 左坞展开、900–1279 左坞收起（打开为覆盖抽屉）、<900 左右面板均为覆盖抽屉；tabs 支持方向键/Home/End 与焦点切换（#218）。
 - 测试与验证：draw 测试 110 项（新增 editor-prefs 3 项）；浏览器验证 1440/1280/1024/768 布局无横向溢出、左坞/检查器折叠与持久化、检查器/左坞 tabs 点击与键盘切换、导出菜单打开/外部点击关闭/复制与 toast/导出设置跳转、文档尺寸预设更新状态栏、创建工具选项条显隐与实心矩形绘制、元素显隐、图标库打开派生图标、整体/节点模式与画布交互回归；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
+
+### M35 完成记录（随 PR 落盘）
+
+- `editor-prefs.ts` 新增 `moveStep` 偏好：`DEFAULT_MOVE_STEP = 0.25`、`MOVE_STEP_PRESETS = [0.125, 0.25, 0.5, 0.75, 1]`、`normalizeMoveStep`（0.001–10，最多 4 位小数）与旧偏好容错读取/持久化；单测更新并增加步长规范化/自定义回退用例（#219）。
+- `canvas-coords.ts` 新增 `quantizeToStep` / `quantizeDeltaToStep` / `quantizePointToStep` / `roundPointToPrecision` / `nudgeStep`，移除 `snapWorldPointToGrid`（网格显示不再参与吸附）；单测覆盖 0.125/0.25/0.5/0.75/1、步长自定义与自由 4 位舍入（#219）。
+- draw 交互：方向键 = 1× 步长、`Shift+方向键` = 10× 步长（整体移动元素 / 节点模式移动选中锚点）；元素拖拽与锚点拖拽位移按步长量化后在阈值内应用参考线/节点吸附目标（吸附优先并显示参考线）；`Alt` 拖拽临时关闭步长与参考线（4 位精度自由移动）；控制柄保持自由、`Alt` 断镜像；旋转/缩放不受影响；绘制工具落点（矩形/椭圆/线段/钢笔/折线）按步长量化（`Alt` 自由），钢笔 `Shift` 角度约束保留，手绘保持自由拟合（#219）。
+- 状态栏：新增 `步长` 预设下拉 + 「自定义…」数字输入（Enter/失焦提交，非法输入回退并 toast 提示，当前自定义值回显），与偏好读写联动；修复网格按钮隐藏状态与吸附解耦（#219）。
+- 测试与验证：draw 测试 113 项（新增/更新 `editor-prefs` 步长用例、`canvas-coords` 步长量化用例）；浏览器验证默认 0.25、预设 1 与自定义 0.2/非法值、方向键/Shift 步长、隐藏网格仍按步长、元素拖拽 20px 量化 0.5、`Alt` 拖拽 0.6202 自由、参考线吸附优先（居中到 12）、锚点拖拽量化与 Alt 自由、矩形落点量化、刷新后偏好恢复；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
 
 执行顺序：**M33 → M34 → M35 → M36**；同一时刻只推进一个里程碑。M34 是视觉容器重构，M35/M36 依赖其状态栏/偏好模块，M35 先于 M36 共享 `editor-prefs` 扩展。
 

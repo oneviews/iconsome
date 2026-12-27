@@ -344,7 +344,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
    - 落盘计划与 Nuxt UI 评估（#216）· 随规划 PR 合并
    - M33 draw 双模式编辑（整体 / 节点）（#217）· ✅ 已完成
    - M34 draw 编辑器四区布局重构（#218）· ✅ 已完成
-   - M35 draw 移动步长与吸附偏好（#219）
+   - M35 draw 移动步长与吸附偏好（#219）· ✅ 已完成
    - M36 draw Google Material keylines 辅助线（#220）
 2. **draw path-first 编辑器打磨**（Epic [#197](https://github.com/oneviews/iconsome/issues/197)，计划 [DRAW_PATH_POLISH_PLAN.md](DRAW_PATH_POLISH_PLAN.md)）· ✅ 已完成
    - 落盘计划与看板编排（#203）· ✅ 已完成
@@ -356,7 +356,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 > 已完成的 Path-first 与造字组合语言（Epic #172）M22–M27 见 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
-> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；当前方向为 draw 编辑体验升级（Epic #215，M33–M36），M33–M34 已完成，M35 待推进。
+> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；当前方向为 draw 编辑体验升级（Epic #215，M33–M36），M33–M35 已完成，M36 待推进。
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 
@@ -367,7 +367,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 - 落盘计划与 Nuxt UI 评估（#216）· 随规划 PR 合并
 - M33 draw 双模式编辑（整体 / 节点）（#217）· ✅ 已完成
 - M34 draw 编辑器四区布局重构（#218）· ✅ 已完成
-- M35 draw 移动步长与吸附偏好（#219）
+- M35 draw 移动步长与吸附偏好（#219）· ✅ 已完成
 - M36 draw Google Material keylines 辅助线（#220）
 
 ## 暂缓方向（非 Todo）
@@ -474,3 +474,16 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 - 文档、changeset、发布部署更新
 
 验收：四区职责清晰、面板可折叠/抽屉且布局偏好持久化；原 M28–M33 功能在新布局下全部可用；无横向溢出；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
+
+## M35 draw 移动步长与吸附偏好（Epic #215 / Task #219）· ✅ 已完成
+
+目标：提供可配置的移动最小单位（默认 0.25），把网格显示与吸附解耦，并统一元素/节点/绘制落点的量化与参考线优先级。
+
+- `editor-prefs.ts`：新增 `moveStep` 偏好（`DEFAULT_MOVE_STEP = 0.25`、`MOVE_STEP_PRESETS = 0.125/0.25/0.5/0.75/1`、`normalizeMoveStep` 0.001–10 最多 4 位小数）并持久化到 `iconsome-draw-prefs-v1`（#219）
+- `canvas-coords.ts`：新增 `quantizeToStep` / `quantizeDeltaToStep` / `quantizePointToStep` / `roundPointToPrecision` / `nudgeStep`，移除网格吸附 `snapWorldPointToGrid`（#219）
+- draw 行为：方向键 1× 步长、`Shift+方向键` 10× 步长；元素与锚点拖拽位移按步长量化后优先应用参考线/节点吸附目标；`Alt` 拖拽临时关闭步长与吸附（4 位精度自由移动）；控制柄保持自由、`Alt` 断镜像；旋转/缩放不受影响；绘制落点（矩形/椭圆/线段/钢笔/折线）按步长量化（`Alt` 自由），手绘保持自由拟合（#219）
+- 状态栏：`步长` 下拉（预设 + 自定义…数字输入）与偏好联动，非法输入回退并 toast 提示；网格仅视觉参考（#219）
+- 测试：draw 测试 113 项（新增步长规范化/偏好与 `canvas-coords` 量化用例）；浏览器验证默认 0.25、预设/自定义、方向键与 Shift、网格隐藏仍按步长、元素 20px 拖拽量化 0.5、`Alt` 自由 0.6202、参考线吸附优先居中、锚点量化/Alt 自由、矩形落点量化、刷新后偏好恢复（#219）
+- 文档、changeset、发布部署更新
+
+验收：默认步长 0.25；预设与自定义切换即时生效并持久化；参考线吸附与 Alt 自由移动符合设计；网格显示/隐藏不再改变吸附单位；控制柄/旋转缩放保持原语义；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。

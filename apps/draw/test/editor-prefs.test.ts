@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  DEFAULT_MOVE_STEP,
   defaultEditorPreferences,
   EDITOR_PREFS_STORAGE_KEY,
   loadEditorPreferences,
+  MOVE_STEP_PRESETS,
+  normalizeMoveStep,
   saveEditorPreferences,
 } from '../src/editor-prefs.ts'
 
@@ -26,6 +29,7 @@ test('default layout preferences depend on viewport width', () => {
     inspectorTab: 'properties',
     showGrid: true,
     guidesVisible: true,
+    moveStep: DEFAULT_MOVE_STEP,
   })
   assert.equal(defaultEditorPreferences(1100).leftDockOpen, false)
   assert.equal(defaultEditorPreferences(1100).inspectorOpen, true)
@@ -42,6 +46,7 @@ test('loads saved layout preferences and falls back for invalid fields', () => {
       inspectorTab: 'export',
       showGrid: false,
       guidesVisible: false,
+      moveStep: 0.5,
     }),
   })
   assert.deepEqual(loadEditorPreferences(storage, 1440), {
@@ -51,6 +56,7 @@ test('loads saved layout preferences and falls back for invalid fields', () => {
     inspectorTab: 'export',
     showGrid: false,
     guidesVisible: false,
+    moveStep: 0.5,
   })
 
   const partial = createStorage({
@@ -60,6 +66,7 @@ test('loads saved layout preferences and falls back for invalid fields', () => {
       inspectorOpen: false,
       inspectorTab: 'nope',
       showGrid: 1,
+      moveStep: -1,
     }),
   })
   assert.deepEqual(loadEditorPreferences(partial, 1000), {
@@ -69,6 +76,7 @@ test('loads saved layout preferences and falls back for invalid fields', () => {
     inspectorTab: 'properties',
     showGrid: true,
     guidesVisible: true,
+    moveStep: DEFAULT_MOVE_STEP,
   })
 })
 
@@ -87,6 +95,7 @@ test('handles missing or malformed storage safely and saves round-trip', () => {
     inspectorTab: 'document' as const,
     showGrid: false,
     guidesVisible: true,
+    moveStep: 0.125,
   }
   assert.equal(saveEditorPreferences(preferences, storage), true)
   assert.deepEqual(loadEditorPreferences(storage, 1440), preferences)
@@ -102,4 +111,31 @@ test('handles missing or malformed storage safely and saves round-trip', () => {
   assert.deepEqual(loadEditorPreferences(throwing, 1440), defaultEditorPreferences(1440))
   assert.equal(saveEditorPreferences(preferences, throwing), false)
   assert.equal(saveEditorPreferences(preferences, null), false)
+})
+
+test('normalizes move step presets and custom values', () => {
+  assert.deepEqual([...MOVE_STEP_PRESETS], [0.125, 0.25, 0.5, 0.75, 1])
+  assert.equal(DEFAULT_MOVE_STEP, 0.25)
+  assert.equal(normalizeMoveStep(0.25), 0.25)
+  assert.equal(normalizeMoveStep(0.2), 0.2)
+  assert.equal(normalizeMoveStep(0.12345), 0.1235)
+  assert.equal(normalizeMoveStep(0.001), 0.001)
+  assert.equal(normalizeMoveStep(10), 10)
+  assert.equal(normalizeMoveStep(0), null)
+  assert.equal(normalizeMoveStep(-0.25), null)
+  assert.equal(normalizeMoveStep(0.0004), null)
+  assert.equal(normalizeMoveStep(10.5), null)
+  assert.equal(normalizeMoveStep(Number.NaN), null)
+  assert.equal(normalizeMoveStep('0.25' as unknown), null)
+})
+
+test('loads custom move step and falls back on invalid move step values', () => {
+  const custom = createStorage({
+    [EDITOR_PREFS_STORAGE_KEY]: JSON.stringify({ moveStep: 0.3 }),
+  })
+  assert.equal(loadEditorPreferences(custom, 1440).moveStep, 0.3)
+  const invalid = createStorage({
+    [EDITOR_PREFS_STORAGE_KEY]: JSON.stringify({ moveStep: 0 }),
+  })
+  assert.equal(loadEditorPreferences(invalid, 1440).moveStep, DEFAULT_MOVE_STEP)
 })

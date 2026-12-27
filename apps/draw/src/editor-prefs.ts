@@ -8,6 +8,7 @@ export interface DrawEditorPreferences {
   inspectorTab: InspectorTab
   showGrid: boolean
   guidesVisible: boolean
+  moveStep: number
 }
 
 export interface EditorPrefsStorageLike {
@@ -18,6 +19,24 @@ export interface EditorPrefsStorageLike {
 export const EDITOR_PREFS_STORAGE_KEY = 'iconsome-draw-prefs-v1'
 export const DEFAULT_DOCK_TAB: DockTab = 'elements'
 export const DEFAULT_INSPECTOR_TAB: InspectorTab = 'properties'
+export const MOVE_STEP_PRESETS = [0.125, 0.25, 0.5, 0.75, 1] as const
+export const DEFAULT_MOVE_STEP = 0.25
+export const MIN_MOVE_STEP = 0.001
+export const MAX_MOVE_STEP = 10
+
+/** Validates and normalizes a custom move step (0.001–10, max 4 decimals). */
+export function normalizeMoveStep(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value))
+    return null
+  if (value < MIN_MOVE_STEP || value > MAX_MOVE_STEP)
+    return null
+  const rounded = Math.round(value * 1e4) / 1e4
+  if (rounded < MIN_MOVE_STEP)
+    return null
+  return Object.is(rounded, -0)
+    ? 0
+    : rounded
+}
 
 /** Default panel layout: dock opens on wide screens, inspector opens from tablet widths up. */
 export function defaultEditorPreferences(viewportWidth = 1440): DrawEditorPreferences {
@@ -28,6 +47,7 @@ export function defaultEditorPreferences(viewportWidth = 1440): DrawEditorPrefer
     inspectorTab: DEFAULT_INSPECTOR_TAB,
     showGrid: true,
     guidesVisible: true,
+    moveStep: DEFAULT_MOVE_STEP,
   }
 }
 
@@ -65,6 +85,7 @@ export function loadEditorPreferences(
       guidesVisible: typeof record.guidesVisible === 'boolean'
         ? record.guidesVisible
         : defaults.guidesVisible,
+      moveStep: normalizeMoveStep(record.moveStep) ?? defaults.moveStep,
     }
   }
   catch {
