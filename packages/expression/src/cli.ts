@@ -27,6 +27,7 @@ const USAGE = `用法：expr eval <expression> [选项]
 
 选项：
   --sets <dir>       sets 根目录（默认：sets）
+  --derived <file>   eval 使用的派生字清单（默认：derived/registry.json，不存在时跳过）
   --manifest <file>  派生字清单路径（derive 默认：derived/registry.json）
   --prefix <prefix>  新清单派生字命名空间 prefix（默认：derived）
   --semantics <file> 可选语义记录 JSON 文件（LexiconGlyph 结构）
@@ -47,6 +48,8 @@ const USAGE = `用法：expr eval <expression> [选项]
 interface EvalCliOptions {
   expression: string
   sets: string
+  derived: string
+  derivedExplicit: boolean
   json: boolean
   out: string | null
 }
@@ -66,6 +69,8 @@ interface DeriveCliOptions {
 function parseEvalArgs(argv: string[]): EvalCliOptions | { error: string } | { help: true } {
   let expression = ''
   let sets = 'sets'
+  let derived = 'derived/registry.json'
+  let derivedExplicit = false
   let json = false
   let out: string | null = null
   for (let index = 0; index < argv.length; index++) {
@@ -81,6 +86,14 @@ function parseEvalArgs(argv: string[]): EvalCliOptions | { error: string } | { h
       if (!value)
         return { error: '--sets 缺少目录参数' }
       sets = value
+      continue
+    }
+    if (arg === '--derived') {
+      const value = argv[++index]
+      if (!value)
+        return { error: '--derived 缺少文件参数' }
+      derived = value
+      derivedExplicit = true
       continue
     }
     if (arg === '--out') {
@@ -101,6 +114,8 @@ function parseEvalArgs(argv: string[]): EvalCliOptions | { error: string } | { h
   return {
     expression,
     sets,
+    derived,
+    derivedExplicit,
     json,
     out,
   }
@@ -210,6 +225,29 @@ function loadSets(setsOption: string): {
   }
 }
 
+function loadDerivedForEval(option: string, explicit: boolean): DerivedRegistry | null | number {
+  const manifestPath = resolve(option)
+  if (!existsSync(manifestPath)) {
+    if (!explicit)
+      return null
+    process.stderr.write(`派生字清单不存在：${manifestPath}\n`)
+    return 1
+  }
+  try {
+    return loadDerivedRegistryFile(manifestPath)
+  }
+  catch (error) {
+    if (error instanceof DerivedGlyphError) {
+      process.stderr.write(`派生字错误 [${error.code}]：${error.message}\n`)
+      return 1
+    }
+    process.stderr.write(`加载派生字清单失败：${error instanceof Error
+      ? error.message
+      : String(error)}\n`)
+    return 1
+  }
+}
+
 function runEval(argv: string[]): number {
   const parsed = parseEvalArgs(argv)
   if ('help' in parsed) {
@@ -223,11 +261,19 @@ function runEval(argv: string[]): number {
   const loaded = loadSets(parsed.sets)
   if (typeof loaded === 'number')
     return loaded
+  const derived = loadDerivedForEval(parsed.derived, parsed.derivedExplicit)
+  if (typeof derived === 'number')
+    return derived
   try {
-    const result = evaluateExpression(parsed.expression, {
-      namespaces: loaded.namespaces,
-      lexicons: loaded.lexicons,
-    })
+    const result = derived
+      ? derived.evaluate(parsed.expression, {
+          namespaces: loaded.namespaces,
+          lexicons: loaded.lexicons,
+        })
+      : evaluateExpression(parsed.expression, {
+          namespaces: loaded.namespaces,
+          lexicons: loaded.lexicons,
+        })
     if (parsed.out) {
       writeFileSync(resolve(parsed.out), `${result.svg}\n`)
       process.stdout.write(`[EVAL] ${result.source} -> ${parsed.out} (${result.width}×${result.height}, refs: ${result.references.length})\n`)

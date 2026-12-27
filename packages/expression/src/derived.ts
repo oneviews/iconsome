@@ -178,11 +178,19 @@ export class DerivedRegistry {
   evaluate(source: string | ExpressionNode, options: EvaluateExpressionOptions = {}): EvaluatedExpression {
     return evaluateExpression(source, {
       ...options,
+      lexicons: this.mergeLexicons(options.lexicons),
       definitions: {
         ...this.definitions(),
         ...options.definitions,
       },
     })
+  }
+
+  private mergeLexicons(lexicons: readonly NamespaceLexicon[] = []): readonly NamespaceLexicon[] {
+    const lexicon = this.toLexicon()
+    return lexicon
+      ? [...lexicons, lexicon]
+      : lexicons
   }
 
   register(name: string, expression: string, options: RegisterDerivedOptions = {}): DerivedGlyphRecord {
@@ -203,6 +211,7 @@ export class DerivedRegistry {
     delete mergedDefinitions[fullReference]
     const evaluated = evaluateExpression(expression, {
       ...evaluationOptions,
+      lexicons: this.mergeLexicons(evaluationOptions.lexicons),
       definitions: mergedDefinitions,
     })
     const dependencies = collectDependencies(evaluated, this, options.definitions ?? {}, fullReference)

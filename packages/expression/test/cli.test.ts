@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 const CLI_PATH = fileURLToPath(new URL('../src/cli.ts', import.meta.url))
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const SETS_ROOT = fileURLToPath(new URL('../../../sets/', import.meta.url))
+const DERIVED_MANIFEST = fileURLToPath(new URL('../../../derived/registry.json', import.meta.url))
 
 function runCli(args: string[]) {
   return spawnSync(process.execPath, [
@@ -147,4 +148,65 @@ test('cli derives glyphs, supports closure, checks drift and overwrites', () => 
   finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('cli eval resolves derived glyph definitions and their semantic anchors', () => {
+  const direct = runCli([
+    'eval',
+    'derived:heart-check',
+    '--sets',
+    SETS_ROOT,
+    '--json',
+  ])
+  assert.equal(direct.status, 0, direct.stderr)
+  const parsed = JSON.parse(direct.stdout) as { width: number, height: number, references: unknown[] }
+  assert.equal(parsed.width, 50)
+  assert.equal(parsed.height, 24)
+  assert.equal(parsed.references.length, 2)
+
+  const combined = runCli([
+    'eval',
+    'row(derived:heart-check, example:arrow-right, gap=2)',
+    '--sets',
+    SETS_ROOT,
+    '--json',
+  ])
+  assert.equal(combined.status, 0, combined.stderr)
+  assert.equal((JSON.parse(combined.stdout) as { width: number }).width, 76)
+
+  const anchorAllowed = runCli([
+    'eval',
+    'mark(derived:heart-check, example:check, anchor=center)',
+    '--sets',
+    SETS_ROOT,
+  ])
+  assert.equal(anchorAllowed.status, 0, anchorAllowed.stderr)
+  const anchorRejected = runCli([
+    'eval',
+    'mark(derived:heart-check, example:check, anchor=bottom-right)',
+    '--sets',
+    SETS_ROOT,
+  ])
+  assert.equal(anchorRejected.status, 1)
+  assert.match(anchorRejected.stderr, /anchor-not-allowed|锚点/)
+
+  const explicit = runCli([
+    'eval',
+    'derived:heart-check',
+    '--sets',
+    SETS_ROOT,
+    '--derived',
+    DERIVED_MANIFEST,
+  ])
+  assert.equal(explicit.status, 0, explicit.stderr)
+  const missing = runCli([
+    'eval',
+    'derived:heart-check',
+    '--sets',
+    SETS_ROOT,
+    '--derived',
+    'derived/missing.json',
+  ])
+  assert.equal(missing.status, 1)
+  assert.match(missing.stderr, /派生字清单不存在/)
 })

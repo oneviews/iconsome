@@ -42,6 +42,8 @@ console.log(result.svg, result.references)
 pnpm expr eval 'overlay(example:check, interface:heart)'
 pnpm expr eval 'row(example:check, interface:heart, gap=2)' --sets sets --json
 pnpm expr eval 'union(shapes:a, shapes:b, fill="#ff0000")' --out result.svg
+pnpm expr eval 'derived:heart-check'              # 自动加载 derived/registry.json 的派生字 definitions 与语义
+pnpm expr eval 'row(derived:heart-check, example:arrow-right, gap=2)' --derived derived/registry.json
 ```
 
 退出码：`0` 成功；`1` 求值失败；`2` 参数错误。
@@ -85,4 +87,5 @@ const drift = registry.driftAll({ namespaces, lexicons }) // 基础快照/派生
   pnpm expr derive --check
   pnpm check:derived
   ```
+  `expr eval` 默认加载 `derived/registry.json`（不存在时跳过）作为 definitions 与派生语义词典，可用 `--derived <file>` 指定其他清单；`expr derive` 支持引用已有派生字并以其语义锚点校验 `mark`；`DerivedRegistry.evaluate`/`register` 会自动合并派生字语义词典。
   退出码：`0` 成功；`1` 求值/注册/校验失败（含派生字清单过期）；`2` 参数错误。
