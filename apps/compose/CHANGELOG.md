@@ -1,5 +1,16 @@
 # @iconsome/compose
 
+## 0.9.5
+
+### Patch Changes
+
+- 25d97c8: 新增共享参考线吸附工具，以及 draw 元素列表（命名/显隐/锁定/拖拽排序）、变换手柄、数值变换与分布、文档尺寸编辑、剪贴板与层级快捷键。
+- Updated dependencies [25d97c8]
+  - @iconsome/svg@0.7.0
+  - @iconsome/expression@0.5.5
+  - @iconsome/iconify@0.7.4
+  - @iconsome/weave@0.2.8
+
 ## 0.9.4
 
 ### Patch Changes
