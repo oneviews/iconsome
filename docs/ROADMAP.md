@@ -340,7 +340,13 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. **draw path-first 编辑器打磨**（Epic [#197](https://github.com/oneviews/iconsome/issues/197)，计划 [DRAW_PATH_POLISH_PLAN.md](DRAW_PATH_POLISH_PLAN.md)）
+1. **draw 编辑体验升级**（Epic [#215](https://github.com/oneviews/iconsome/issues/215)，计划 [DRAW_EDITOR_UX_PLAN.md](DRAW_EDITOR_UX_PLAN.md)，评估 [NUXT_UI_EVALUATION.md](NUXT_UI_EVALUATION.md)）
+   - 落盘计划与 Nuxt UI 评估（#216）· 随规划 PR 合并
+   - M33 draw 双模式编辑（整体 / 节点）（#217）
+   - M34 draw 编辑器四区布局重构（#218）
+   - M35 draw 移动步长与吸附偏好（#219）
+   - M36 draw Google Material keylines 辅助线（#220）
+2. **draw path-first 编辑器打磨**（Epic [#197](https://github.com/oneviews/iconsome/issues/197)，计划 [DRAW_PATH_POLISH_PLAN.md](DRAW_PATH_POLISH_PLAN.md)）· ✅ 已完成
    - 落盘计划与看板编排（#203）· ✅ 已完成
    - M28 draw 编辑内核与 path 真相（#198）· ✅ 已完成
    - M29 draw 节点与子路径编辑补齐（#199）· ✅ 已完成
@@ -350,9 +356,19 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 > 已完成的 Path-first 与造字组合语言（Epic #172）M22–M27 见 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
-> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；当前 Todo 队列暂无进行中的方向，等待新 issue/Epic 进入 Project #2 `Todo`。
+> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；当前 Todo 队列下一方向为 draw 编辑体验升级（Epic #215，M33–M36），待确认设计默认值后按序推进。
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
+
+## 待推进方向：draw 编辑体验升级（Epic #215，M33–M36）
+
+方向：在 M28–M32 path-first 打磨基础上，把整体操作与节点/控制点操作拆成两种显式编辑模式，重构画布环境（移动最小单位默认 0.25、Google Material keylines 辅助线、上/左/右/下四区布局），并完成 Nuxt UI 引入评估（结论：当前阶段不引入）。计划、设计细节与待确认决策见 [docs/DRAW_EDITOR_UX_PLAN.md](DRAW_EDITOR_UX_PLAN.md)，评估报告见 [docs/NUXT_UI_EVALUATION.md](NUXT_UI_EVALUATION.md)。
+
+- 落盘计划与 Nuxt UI 评估（#216）· 随规划 PR 合并
+- M33 draw 双模式编辑（整体 / 节点）（#217）
+- M34 draw 编辑器四区布局重构（#218）
+- M35 draw 移动步长与吸附偏好（#219）
+- M36 draw Google Material keylines 辅助线（#220）
 
 ## 暂缓方向（非 Todo）
 

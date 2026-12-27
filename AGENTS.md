@@ -32,12 +32,13 @@ iconsome/
 
 1. [README.md](README.md) — 项目概览、仓库结构、开发命令
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 能力边界、包职责、依赖方向
-3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M21）与当前队列
+3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M36）与当前队列
 4. [docs/PATH_COMPOSITION_PLAN.md](docs/PATH_COMPOSITION_PLAN.md) — Path-first 与造字组合语言改造计划（M22–M27）
 5. [docs/DRAW_PATH_POLISH_PLAN.md](docs/DRAW_PATH_POLISH_PLAN.md) — draw path-first 编辑器打磨计划（M28–M32）
-6. [CONTRIBUTING.md](CONTRIBUTING.md) — 分支、提交、PR、CI 与合并规范
-7. [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md) 与 [sets/README.md](sets/README.md) — 图标 / 命名空间规范
-8. 涉及包的 README：`packages/*/README.md`、`apps/*/README.md`
+6. [docs/DRAW_EDITOR_UX_PLAN.md](docs/DRAW_EDITOR_UX_PLAN.md) — draw 编辑体验升级计划（M33–M36：双模式编辑、四区布局、移动步长、Google Material keylines）与 [docs/NUXT_UI_EVALUATION.md](docs/NUXT_UI_EVALUATION.md) — Nuxt UI 引入评估报告
+7. [CONTRIBUTING.md](CONTRIBUTING.md) — 分支、提交、PR、CI 与合并规范
+8. [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md) 与 [sets/README.md](sets/README.md) — 图标 / 命名空间规范
+9. 涉及包的 README：`packages/*/README.md`、`apps/*/README.md`
 
 ## 常用命令
 
@@ -154,8 +155,16 @@ site     ──▶ iconify, lexicon, expression, ui
   - M30 draw 钢笔与路径创建（[#200](https://github.com/oneviews/iconsome/issues/200)）· ✅ 已完成
   - M31 draw 元素管理、变换与尺寸精修（[#201](https://github.com/oneviews/iconsome/issues/201)）· ✅ 已完成
   - M32 draw 导出度量与命名空间/派生字闭环（[#202](https://github.com/oneviews/iconsome/issues/202)）· ✅ 已完成
-  - draw path-first 编辑器打磨 M28–M32 全部完成；当前 Todo 队列暂无进行中的方向，等待新 issue/Epic 进入 Project #2 `Todo`。
+  - draw path-first 编辑器打磨 M28–M32 全部完成。
   - 已确认决策：编辑期 transform 烘焙进 `d`；曲线简化折线+拟合两档；纯几何工具下沉 `@iconsome/svg`；draw 不做布尔/描边转轮廓；draw 增加只读命名空间图标浏览器。
+- **当前 Todo 波次（按序）**：draw 编辑体验升级（Epic [#215](https://github.com/oneviews/iconsome/issues/215)，计划见 [docs/DRAW_EDITOR_UX_PLAN.md](docs/DRAW_EDITOR_UX_PLAN.md)，评估见 [docs/NUXT_UI_EVALUATION.md](docs/NUXT_UI_EVALUATION.md)）
+  - 落盘计划与 Nuxt UI 评估（[#216](https://github.com/oneviews/iconsome/issues/216)）· ✅ 已完成
+  - M33 draw 双模式编辑（整体 / 节点）（[#217](https://github.com/oneviews/iconsome/issues/217)）
+  - M34 draw 编辑器四区布局重构（[#218](https://github.com/oneviews/iconsome/issues/218)）
+  - M35 draw 移动步长与吸附偏好（[#219](https://github.com/oneviews/iconsome/issues/219)）
+  - M36 draw Google Material keylines 辅助线（[#220](https://github.com/oneviews/iconsome/issues/220)）
+  - 已确认要求：拆分整体/节点双模式；移动最小单位默认 0.25（预设 0.125/0.25/0.5/0.75/1 + 自定义）；辅助线采用 Google Material keylines；上下左右四区布局；Nuxt UI 评估结论当前阶段不引入（不引入 Vue/Tailwind/Nuxt）。
+  - 待用户确认的默认决策（空白拖拽改框选、V/A 快捷键、步长量化语义、非正方形 keyline 居中、Nuxt UI 不引入等）见 `docs/DRAW_EDITOR_UX_PLAN.md`「待确认决策」。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）
