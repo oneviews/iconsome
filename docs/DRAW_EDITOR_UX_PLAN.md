@@ -1,6 +1,6 @@
 # draw 编辑体验升级计划（M33–M36）
 
-状态：计划待确认，M33–M36 待按 Todo 队列实施
+状态：M33 已完成，M34–M36 待按 Todo 队列依次实施
 关联 Epic：[Epic #215 draw 编辑体验升级：双模式、画布环境与四区布局](https://github.com/oneviews/iconsome/issues/215)
 规划任务：[Task #216 落盘 draw 编辑体验计划与 Nuxt UI 评估](https://github.com/oneviews/iconsome/issues/216)
 相关评估：[Nuxt UI 引入评估报告](NUXT_UI_EVALUATION.md)
@@ -430,10 +430,19 @@ const originY = viewBox.minY + (viewBox.height - base * 24) / 2
 
 | 里程碑 | 任务 | 范围 | 验收标准 | 依赖 |
 |---|---|---|---|---|
-| M33 draw 双模式编辑（整体 / 节点） | [#217](https://github.com/oneviews/iconsome/issues/217) | Part A：模式状态机、快捷键、指针路由、叠加层/视觉、面板门控、边界与测试 | 模式互斥且行为可预测；节点模式无变换手柄；V/A/Enter/Esc/双击切换正确；纯函数单测 + 浏览器验证；smoke 全绿 | — |
+| M33 draw 双模式编辑（整体 / 节点）（✅ 已完成） | [#217](https://github.com/oneviews/iconsome/issues/217) | Part A：模式状态机、快捷键、指针路由、叠加层/视觉、面板门控、边界与测试 | 模式互斥且行为可预测；节点模式无变换手柄；V/A/Enter/Esc/双击切换正确；纯函数单测 + 浏览器验证；smoke 全绿 | — |
 | M34 draw 编辑器四区布局重构 | [#218](https://github.com/oneviews/iconsome/issues/218) | Part B3：TopBar、Left rail + Left dock、Canvas/Tool options、Inspector tabs、StatusBar、toast、响应式与 a11y、模块拆分 | 1440/1280/1024/768 布局稳定无重叠；旧 8 区块与功能迁移无遗漏；模式/步长/辅助线有明确容器；深浅主题与焦点可见性一致 | M33（模式入口/面板上下文） |
 | M35 draw 移动步长与吸附偏好 | [#219](https://github.com/oneviews/iconsome/issues/219) | Part B1：`editor-prefs`、step 预设/自定义、拖拽/微移/落点量化、网格解耦、状态栏选择器、持久化 | 默认 0.25；预设/自定义生效并持久化；Shift 10×；Alt 自由；参考线优先；控制柄/旋转缩放不变；单测 + 浏览器验证 | M34（状态栏与偏好容器） |
 | M36 draw Google Material keylines 辅助线 | [#220](https://github.com/oneviews/iconsome/issues/220) | Part B2：`keylines` 纯几何、24 基准形状与缩放、图层/视觉/子层开关、偏好持久化、替换旧 guides | 24/32/48/64 精确缩放；非正方形居中；内容下层不拦截指针；子层开关与偏好生效；深浅主题可读；单测 + 浏览器验证 | M34（状态栏开关）、M35（偏好模块） |
+
+### M33 完成记录（随 PR 落盘）
+
+- 新增 `apps/draw/src/edit-mode.ts` 纯状态模块与 `apps/draw/test/edit-mode.test.ts`：节点模式进入解析（单未锁定 path / 无选择等待 / 多选、非 path、锁定/隐藏拒绝）、`Esc` 逐级退出解析、`V`/`A` 模式快捷键与错误提示文案（#217）。
+- draw 双模式交互：工具栏拆分「整体 (V)」「节点 (A)」；整体模式保留元素选择、框选、移动、变换手柄与属性面板；节点模式隐藏变换手柄与样式/变换表单、只显示节点面板；`Enter`/双击元素进入节点模式（双击锚点选最近锚点），双击锚点切换平滑/角点、双击线段插入节点，点击其他路径或元素列表行切换激活路径；`Esc` 逐级退出、`V` 回到整体；节点模式无节点选择时 `Delete` 与方向键不作用于元素（#217）。
+- 指针路由与平移：整体/节点模式空白拖拽分别框选元素/锚点（位移小于 3 屏幕像素按单击处理）；`Space + 拖拽` 与中键拖拽统一平移；节点模式显示紫色激活路径高亮、锚点/控制柄/框选叠加，整体模式选区/框选保持蓝色；无选择按 `A` 进入「等待激活」状态（#217）。
+- 状态边界与面板：模式切换不写入文档/历史；锁定或隐藏当前激活路径、撤销/文档更新导致激活路径失效、新建/打开文档、切换创建工具（完成后回整体模式）自动退出节点模式；`Ctrl/Cmd+A` 在整体/节点模式分别全选元素/锚点，`Ctrl/Cmd+C/V/D`、`]`/`[` 仅整体模式响应；属性面板增加「编辑节点（A）」与「返回整体模式（V）」入口（#217）。
+- 已采用默认决策：空白拖拽 = 框选（平移统一 `Space`/中键）；`V` 整体 / `A` 节点 / `Enter` 或双击进入节点模式 / `Esc` 节点选择 → 节点模式 → 整体选择；节点模式强制单路径。
+- 测试与验证：draw 测试 107 项（新增 `edit-mode` 5 项）；本地浏览器验证整体/节点切换、节点/控制柄拖拽、节点框选、元素框选、双击进入/线段插入节点、等待激活、点击其他路径/列表行切换、锁定/隐藏自动退出、撤销恢复、Space 平移与创建工具切换等；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
 
 执行顺序：**M33 → M34 → M35 → M36**；同一时刻只推进一个里程碑。M34 是视觉容器重构，M35/M36 依赖其状态栏/偏好模块，M35 先于 M36 共享 `editor-prefs` 扩展。
 
@@ -465,4 +474,4 @@ const originY = viewBox.minY + (viewBox.height - base * 24) / 2
 5. **布局与默认开合**：TopBar + Left rail/Left dock（元素/图标库）+ Canvas + Inspector（属性/文档/导出）+ StatusBar 四区布局；≥1280 左坞默认展开，900–1279 默认收起/抽屉，<900 左右面板作为覆盖抽屉；面板开合与 tab 持久化。
 6. **Nuxt UI 决策**：按评估报告当前阶段不引入 Nuxt UI / Nuxt；M33–M36 使用原生 TypeScript + Vite 自研模块化 UI；未来按复评触发条件重新评估。
 
-以上为建议默认值；确认或调整后即可按 M33 → M36 顺序推进。
+M33 已按上述默认决策完成；其余默认值可按需确认或调整后继续按 M34 → M36 顺序推进。

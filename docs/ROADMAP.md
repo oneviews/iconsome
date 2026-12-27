@@ -342,7 +342,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 1. **draw 编辑体验升级**（Epic [#215](https://github.com/oneviews/iconsome/issues/215)，计划 [DRAW_EDITOR_UX_PLAN.md](DRAW_EDITOR_UX_PLAN.md)，评估 [NUXT_UI_EVALUATION.md](NUXT_UI_EVALUATION.md)）
    - 落盘计划与 Nuxt UI 评估（#216）· 随规划 PR 合并
-   - M33 draw 双模式编辑（整体 / 节点）（#217）
+   - M33 draw 双模式编辑（整体 / 节点）（#217）· ✅ 已完成
    - M34 draw 编辑器四区布局重构（#218）
    - M35 draw 移动步长与吸附偏好（#219）
    - M36 draw Google Material keylines 辅助线（#220）
@@ -356,16 +356,16 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 > 已完成的 Path-first 与造字组合语言（Epic #172）M22–M27 见 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
-> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；当前 Todo 队列下一方向为 draw 编辑体验升级（Epic #215，M33–M36），待确认设计默认值后按序推进。
+> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；当前方向为 draw 编辑体验升级（Epic #215，M33–M36），M33 已完成，M34 待推进。
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 
-## 待推进方向：draw 编辑体验升级（Epic #215，M33–M36）
+## 进行中方向：draw 编辑体验升级（Epic #215，M33–M36）
 
 方向：在 M28–M32 path-first 打磨基础上，把整体操作与节点/控制点操作拆成两种显式编辑模式，重构画布环境（移动最小单位默认 0.25、Google Material keylines 辅助线、上/左/右/下四区布局），并完成 Nuxt UI 引入评估（结论：当前阶段不引入）。计划、设计细节与待确认决策见 [docs/DRAW_EDITOR_UX_PLAN.md](DRAW_EDITOR_UX_PLAN.md)，评估报告见 [docs/NUXT_UI_EVALUATION.md](NUXT_UI_EVALUATION.md)。
 
 - 落盘计划与 Nuxt UI 评估（#216）· 随规划 PR 合并
-- M33 draw 双模式编辑（整体 / 节点）（#217）
+- M33 draw 双模式编辑（整体 / 节点）（#217）· ✅ 已完成
 - M34 draw 编辑器四区布局重构（#218）
 - M35 draw 移动步长与吸附偏好（#219）
 - M36 draw Google Material keylines 辅助线（#220）
@@ -446,3 +446,16 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 - 文档（draw/site/architecture/plan/ROADMAP/AGENTS）、changeset、发布部署更新
 
 验收：“打开命名空间图标 → 节点精修 → 优化导出/复制 Iconify JSON”闭环可用；指标与实际字节一致；线上 `/draw/` 深链、优化资产与资源加载验证通过；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
+
+## M33 draw 双模式编辑（Epic #215 / Task #217）· ✅ 已完成
+
+目标：拆分整体操作模式与节点/控制点模式，消除同一选择工具混用元素手柄与节点手柄的歧义，并统一指针路由、快捷键、叠加层与面板上下文。
+
+- `apps/draw/src/edit-mode.ts` + `apps/draw/test/edit-mode.test.ts`：节点模式进入解析（单未锁定 path / 无选择等待 / 多选、非 path、锁定隐藏拒绝）、`Esc` 逐级退出解析（节点选择 → 节点模式 → 整体选择）、`V`/`A` 模式快捷键与提示文案（#217）
+- draw 双模式：工具栏「整体 (V)」「节点 (A)」；整体模式保留元素选择/框选/移动/变换手柄/属性；节点模式隐藏变换手柄与样式变换表单、仅显示节点面板；`Enter`/双击元素进入节点模式（双击锚点选最近锚点）、双击锚点平滑/角点、双击线段插入节点、点击其他路径或元素列表行切换激活路径；节点模式无节点选择时 `Delete`/方向键不作用于元素（#217）
+- 指针路由与平移：整体/节点空白拖拽分别框选元素/锚点（位移 < 3 屏幕像素按单击处理），`Space + 拖拽`/中键统一平移；节点模式紫色路径高亮与锚点/控制柄/框选叠加、整体模式蓝色选区/框选；无选择按 `A` 进入等待激活状态（#217）
+- 状态边界：模式切换不改文档/历史；锁定/隐藏激活路径、撤销导致激活路径失效、新建/打开文档、切换创建工具（完成后回整体模式）自动退出节点模式；`Ctrl/Cmd+A` 分别全选元素/锚点，`Ctrl/Cmd+C/V/D`、`]`/`[` 仅整体模式响应；属性面板增加「编辑节点（A）」与「返回整体模式（V）」入口（#217）
+- 测试：draw 测试 107 项（新增 edit-mode 5 项）；浏览器验证整体/节点切换、节点与控制柄拖拽、节点框选、元素框选、双击进入与线段插入、等待激活、路径/列表切换、锁定/隐藏退出、撤销、Space 平移与创建工具切换（#217）
+- 文档、changeset、发布部署更新
+
+验收：整体与节点模式互斥且行为可预测；节点模式不出现变换手柄；`V`/`A`/`Enter`/双击/`Esc` 切换与逐级退出正确；锁定/隐藏/撤销等边界不破坏状态；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
