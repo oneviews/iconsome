@@ -151,7 +151,7 @@ site     ──▶ iconify, lexicon, expression, ui
   - 落盘计划与看板编排（[#203](https://github.com/oneviews/iconsome/issues/203)）· ✅ 已完成
   - M28 draw 编辑内核与 path 真相（[#198](https://github.com/oneviews/iconsome/issues/198)）· ✅ 已完成
   - M29 draw 节点与子路径编辑补齐（[#199](https://github.com/oneviews/iconsome/issues/199)）· ✅ 已完成
-  - M30 draw 钢笔与路径创建（[#200](https://github.com/oneviews/iconsome/issues/200)）
+  - M30 draw 钢笔与路径创建（[#200](https://github.com/oneviews/iconsome/issues/200)）· ✅ 已完成
   - M31 draw 元素管理、变换与尺寸精修（[#201](https://github.com/oneviews/iconsome/issues/201)）
   - M32 draw 导出度量与命名空间/派生字闭环（[#202](https://github.com/oneviews/iconsome/issues/202)）
   - 已确认决策：编辑期 transform 烘焙进 `d`；曲线简化折线+拟合两档；纯几何工具下沉 `@iconsome/svg`；draw 不做布尔/描边转轮廓；draw 增加只读命名空间图标浏览器。

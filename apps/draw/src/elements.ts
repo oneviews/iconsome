@@ -2,10 +2,26 @@ import type { Point, SvgDocument, SvgElement, SvgNode } from '@iconsome/svg'
 import type { ElementPath } from './tree.ts'
 import { ellipseToPathData, getAttribute, getRootElement, lineToPathData, rectToPathData } from '@iconsome/svg'
 
-export type DrawTool = 'select' | 'rect' | 'ellipse' | 'line'
+export type DrawTool = 'select' | 'rect' | 'ellipse' | 'line' | 'pen' | 'polyline' | 'freehand'
+export type ShapeDragTool = 'rect' | 'ellipse' | 'line'
 export type ElementReorderDirection = 'up' | 'down' | 'top' | 'bottom'
+export type DrawStylePreset = 'line' | 'solid'
+export type ShapeStyle = DrawStylePreset | 'auto'
 
-export const SHAPE_TOOLS: readonly DrawTool[] = ['select', 'rect', 'ellipse', 'line']
+export const SHAPE_TOOLS: readonly DrawTool[] = [
+  'select',
+  'rect',
+  'ellipse',
+  'line',
+  'pen',
+  'polyline',
+  'freehand',
+]
+export const DRAW_STYLE_PRESETS: ReadonlyArray<{ value: DrawStylePreset, label: string }> = [
+  { value: 'line', label: '线框（描边）' },
+  { value: 'solid', label: '实心（填充）' },
+]
+export const DEFAULT_DRAW_STYLE_PRESET: DrawStylePreset = 'line'
 
 export interface ShapeDragResult {
   start: Point
@@ -21,7 +37,7 @@ const MIN_SHAPE_SIZE = 0.25
 
 /** Applies shift constraints: square/circle for rect/ellipse, 45° angle snap for lines. */
 export function constrainShapeDrag(
-  tool: Exclude<DrawTool, 'select'>,
+  tool: ShapeDragTool,
   start: Point,
   end: Point,
   constrain: boolean,
@@ -61,11 +77,42 @@ export function constrainShapeDrag(
 }
 
 /** Builds a canonical `<path>` element for a drag-created shape; returns null when the drag is too small. */
+/** Canonical style attributes for line (outlined) and solid (filled) drawing presets. */
+export function getDrawStyleAttributes(style: DrawStylePreset): Array<[string, string]> {
+  if (style === 'solid') {
+    return [
+      ['fill', 'currentColor'],
+    ]
+  }
+  return [
+    ['fill', 'none'],
+    ['stroke', 'currentColor'],
+    ['stroke-linecap', 'round'],
+    ['stroke-linejoin', 'round'],
+    ['stroke-width', '2'],
+  ]
+}
+
+/** Builds a canonical path element from path data using the requested draw style. */
+export function createPathElementFromData(d: string, style: ShapeStyle = 'auto'): SvgElement {
+  if (style === 'solid')
+    return pathElement(d, getDrawStyleAttributes('solid'))
+  if (style === 'line')
+    return pathElement(d, getDrawStyleAttributes('line'))
+  return pathElement(d, [
+    ['fill', 'none'],
+    ['stroke', 'currentColor'],
+    ['stroke-linecap', 'round'],
+    ['stroke-linejoin', 'round'],
+    ['stroke-width', '2'],
+  ])
+}
+
 export function createShapeElement(
-  tool: Exclude<DrawTool, 'select'>,
+  tool: ShapeDragTool,
   start: Point,
   end: Point,
-  options: { constrain?: boolean } = {},
+  options: { constrain?: boolean, style?: ShapeStyle } = {},
 ): SvgElement | null {
   const points = constrainShapeDrag(tool, start, end, options.constrain ?? false)
   const dx = points.end.x - points.start.x
@@ -79,12 +126,14 @@ export function createShapeElement(
       x2: points.end.x,
       y2: points.end.y,
     })
-    return pathElement(d, [
-      ['fill', 'none'],
-      ['stroke', 'currentColor'],
-      ['stroke-linecap', 'round'],
-      ['stroke-width', '2'],
-    ])
+    return pathElement(d, options.style === 'line'
+      ? getDrawStyleAttributes('line')
+      : [
+          ['fill', 'none'],
+          ['stroke', 'currentColor'],
+          ['stroke-linecap', 'round'],
+          ['stroke-width', '2'],
+        ])
   }
   if (Math.abs(dx) < MIN_SHAPE_SIZE || Math.abs(dy) < MIN_SHAPE_SIZE)
     return null
@@ -95,18 +144,18 @@ export function createShapeElement(
       width: Math.abs(dx),
       height: Math.abs(dy),
     })
-    return pathElement(d, [
-      ['fill', 'currentColor'],
-    ])
+    return pathElement(d, options.style === 'line'
+      ? getDrawStyleAttributes('line')
+      : getDrawStyleAttributes('solid'))
   }
   const rx = Math.abs(dx) / 2
   const ry = Math.abs(dy) / 2
   const cx = points.start.x + dx / 2
   const cy = points.start.y + dy / 2
   const d = ellipseToPathData({ cx, cy, rx, ry })
-  return pathElement(d, [
-    ['fill', 'currentColor'],
-  ])
+  return pathElement(d, options.style === 'line'
+    ? getDrawStyleAttributes('line')
+    : getDrawStyleAttributes('solid'))
 }
 
 function pathElement(d: string, attributes: Array<[string, string]>): SvgElement {

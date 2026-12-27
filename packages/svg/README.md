@@ -136,3 +136,26 @@ const structure = parsePathStructure(parsePathData('M0 0 C1 2 3 4 5 6 S7 8 9 10 
 - `path-editing.ts`：`movePathNodes`（多节点平移并带动显式控制柄）、`alignPathNodes`、`deletePathNodes`、`convertSegmentToCubic` / `convertSegmentToLine` / `convertArcToCubics`、`updateArcParameters`、`isNodeSmooth` / `setNodeSmooth` / `setNodeCorner`、`moveControlHandle`（可选镜像对面控制柄）、`closestPathSegment`（最近线段与参数）、子路径 `closeSubpath` / `openSubpath` / `reverseSubpath` / `deleteSubpath` / `duplicateSubpath` / `splitSubpathAtNode` / `joinPathNodes`。
 - `path-fit.ts`：`simplifyPathCommands(commands, tolerance, { mode: 'polyline' | 'curves' })`（RDP 折线简化与 Schneider 三次贝塞尔拟合）、`fitPathCurves`（返回最大拟合误差）、`measurePathDeviation`（采样最大偏差）、`tidyPathCommands`（去重/共线/轴向简写）。
 - `path-snap.ts`：`buildPathSnapTargets`（端点/中点/对齐坐标，可排除拖拽节点）与 `snapPointToTargets`（按阈值独立吸附 x/y，端点优先）。
+
+
+## 路径创建（M30）
+
+```ts
+import { appendPenCommands, freehandPathCommands, penPathCommands, polylinePathCommands } from '@iconsome/svg'
+
+const path = penPathCommands([
+  {
+    x: 0,
+    y: 0,
+    out: { x: 4, y: 0 }
+  },
+  {
+    x: 10,
+    y: 10,
+    in: { x: 10, y: 4 }
+  },
+], { closed: false })
+```
+
+- `penPathCommands(anchors, { closed })`：钢笔锚点（角点输出 `L`，带 `in`/`out` 控制点输出 `C`）构建路径，闭合时追加回起点线段与 `Z`；`appendPenCommands(baseCommands, anchors, { closed })` 在开放路径末端追加锚点并可闭合；`polylinePathCommands(points, { closed })` 构建折线/多边形。
+- `freehandPathCommands(points, { tolerance, closed })`：使用 `fitPointCurves` 将手绘点列拟合为平滑三次贝塞尔路径（容差控制误差）。

@@ -6,14 +6,18 @@ export const DRAW_DEPENDS_ON = [SVG_PACKAGE_NAME] as const
 export {
   appendElement,
   constrainShapeDrag,
+  createPathElementFromData,
   createShapeElement,
+  DEFAULT_DRAW_STYLE_PRESET,
   deleteElements,
+  DRAW_STYLE_PRESETS,
   duplicateElements,
+  getDrawStyleAttributes,
   reorderElements,
   reorderElementsWithPaths,
   SHAPE_TOOLS,
 } from './elements.ts'
-export type { DrawTool, DuplicateElementsResult, ElementReorderDirection, ShapeDragResult } from './elements.ts'
+export type { DrawStylePreset, DrawTool, DuplicateElementsResult, ElementReorderDirection, ShapeDragResult, ShapeDragTool, ShapeStyle } from './elements.ts'
 
 export { applySvgExportOptions, buildSvgExport, buildSvgExportContent, computeContentBBox, EXPORT_SIZE_PRESETS } from './export.ts'
 export type { ExportSizePreset, SvgExport, SvgExportOptions } from './export.ts'
