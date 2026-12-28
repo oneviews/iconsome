@@ -176,12 +176,13 @@ site     ──▶ iconify, lexicon, expression, ui
     - compose 导出 local 派生字清单与命名空间文件（[#237](https://github.com/oneviews/iconsome/issues/237)）· ✅ 已完成
     - compose 导入派生字清单合并到 local 命名空间（[#238](https://github.com/oneviews/iconsome/issues/238)）· ✅ 已完成
 - **当前 Todo 波次（进行中）**：outline 轮廓化规范与 stroke-to-outline（Epic [#243](https://github.com/oneviews/iconsome/issues/243)，计划见 [docs/OUTLINE_CONTOUR_PLAN.md](docs/OUTLINE_CONTOUR_PLAN.md)）
-  - 落盘 outline 轮廓化规范与计划（[#244](https://github.com/oneviews/iconsome/issues/244)）· 🚧 进行中
-  - M39 轮廓几何基座 · ⏳ 待展开
+  - 落盘 outline 轮廓化规范与计划（[#244](https://github.com/oneviews/iconsome/issues/244)）· ✅ 已完成
+  - M39 轮廓几何基座
+    - M39 轮廓几何基座：下沉多边形内核与轮廓绕向模型（[#246](https://github.com/oneviews/iconsome/issues/246)）· ✅ 已完成
   - M40 stroke-to-outline 内核 · ⏳ 待展开
   - M41 编辑器与表达式接入 · ⏳ 待展开
   - M42 资产迁移与校验 · ⏳ 待展开
-- **当前 Todo 队列**：按上方 outline 轮廓化波次顺序推进（M39 → M40 → M41 → M42）。
+- **当前 Todo 队列**：按上方 outline 轮廓化波次顺序推进（M40 → M41 → M42）。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）

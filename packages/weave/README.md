@@ -88,6 +88,8 @@ const { svg, body, width, height, icons } = synthesizeComposition(editor.documen
 
 ## 布尔运算
 
+> M39 起多边形布尔/扁平化/绕向等纯几何内核已下沉 `@iconsome/svg`，本节 API 在 `@iconsome/weave` 保留同名再导出以兼容既有调用。
+
 基于多边形的布尔运算（`union` / `subtract` / `intersect`），使用 even-odd 填充规则，输入输出均为多边形环（`PolygonShape = PolygonRing[]`）。
 
 ```ts
