@@ -32,13 +32,14 @@ iconsome/
 
 1. [README.md](README.md) — 项目概览、仓库结构、开发命令
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 能力边界、包职责、依赖方向
-3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M36）与当前队列
+3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M38）与当前队列
 4. [docs/PATH_COMPOSITION_PLAN.md](docs/PATH_COMPOSITION_PLAN.md) — Path-first 与造字组合语言改造计划（M22–M27）
 5. [docs/DRAW_PATH_POLISH_PLAN.md](docs/DRAW_PATH_POLISH_PLAN.md) — draw path-first 编辑器打磨计划（M28–M32）
 6. [docs/DRAW_EDITOR_UX_PLAN.md](docs/DRAW_EDITOR_UX_PLAN.md) — draw 编辑体验升级计划（M33–M36：双模式编辑、四区布局、移动步长、Google Material keylines）与 [docs/NUXT_UI_EVALUATION.md](docs/NUXT_UI_EVALUATION.md) — Nuxt UI 引入评估报告
-7. [CONTRIBUTING.md](CONTRIBUTING.md) — 分支、提交、PR、CI 与合并规范
-8. [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md) 与 [sets/README.md](sets/README.md) — 图标 / 命名空间规范
-9. 涉及包的 README：`packages/*/README.md`、`apps/*/README.md`
+7. [docs/OUTLINE_CONTOUR_PLAN.md](docs/OUTLINE_CONTOUR_PLAN.md) — outline 轮廓化规范与 stroke-to-outline 计划（M39–M42）
+8. [CONTRIBUTING.md](CONTRIBUTING.md) — 分支、提交、PR、CI 与合并规范
+9. [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md) 与 [sets/README.md](sets/README.md) — 图标 / 命名空间规范
+10. 涉及包的 README：`packages/*/README.md`、`apps/*/README.md`
 
 ## 常用命令
 
@@ -174,7 +175,13 @@ site     ──▶ iconify, lexicon, expression, ui
   - M38 派生字资产导入导出闭环
     - compose 导出 local 派生字清单与命名空间文件（[#237](https://github.com/oneviews/iconsome/issues/237)）· ✅ 已完成
     - compose 导入派生字清单合并到 local 命名空间（[#238](https://github.com/oneviews/iconsome/issues/238)）· ✅ 已完成
-- **当前 Todo 队列**：暂无待推进项（compose 波次 M37–M38 已完成，Epic #230 已收官；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 波次（进行中）**：outline 轮廓化规范与 stroke-to-outline（Epic [#243](https://github.com/oneviews/iconsome/issues/243)，计划见 [docs/OUTLINE_CONTOUR_PLAN.md](docs/OUTLINE_CONTOUR_PLAN.md)）
+  - 落盘 outline 轮廓化规范与计划（[#244](https://github.com/oneviews/iconsome/issues/244)）· 🚧 进行中
+  - M39 轮廓几何基座 · ⏳ 待展开
+  - M40 stroke-to-outline 内核 · ⏳ 待展开
+  - M41 编辑器与表达式接入 · ⏳ 待展开
+  - M42 资产迁移与校验 · ⏳ 待展开
+- **当前 Todo 队列**：按上方 outline 轮廓化波次顺序推进（M39 → M40 → M41 → M42）。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）

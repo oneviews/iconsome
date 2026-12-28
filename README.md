@@ -74,6 +74,7 @@ site     ──▶ iconify, lexicon, ui
 - 派生字清单与闭环：[docs/PATH_COMPOSITION_PLAN.md](docs/PATH_COMPOSITION_PLAN.md)（`derived/registry.json`、`pnpm expr derive`、`pnpm iconify derived`）
 - draw 编辑器打磨计划：[docs/DRAW_PATH_POLISH_PLAN.md](docs/DRAW_PATH_POLISH_PLAN.md)（M28–M32）
 - draw 编辑体验升级计划：[docs/DRAW_EDITOR_UX_PLAN.md](docs/DRAW_EDITOR_UX_PLAN.md)（M33–M36：双模式编辑、四区布局、移动最小单位、Google Material keylines）
+- outline 轮廓化规范与 stroke-to-outline：[docs/OUTLINE_CONTOUR_PLAN.md](docs/OUTLINE_CONTOUR_PLAN.md)（M39–M42：轮廓几何基座、stroke-to-outline 内核、编辑器/表达式接入、资产迁移）
 - Nuxt UI 引入评估：[docs/NUXT_UI_EVALUATION.md](docs/NUXT_UI_EVALUATION.md)
 - [贡献指南](CONTRIBUTING.md)
 - [图标与命名空间贡献指南](docs/CONTRIBUTING-ICONS.md)（新增图标 / 新建命名空间 / 校验与构建流程）
