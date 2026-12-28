@@ -344,7 +344,9 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
    - M37 compose 导出预设与 PNG 导出
      - compose 导出尺寸预设与 SVG 输出（#231）· ✅ 已完成
      - compose PNG 导出与剪贴板交付（#232）· ✅ 已完成
-   - M38 派生字资产导入导出闭环 · ⏳ 待展开
+   - M38 派生字资产导入导出闭环
+     - compose 导出 local 派生字清单与命名空间文件（#237）· ✅ 已完成
+     - compose 导入派生字清单合并到 local 命名空间（#238）· ⏳ 待实现
 2. **draw 编辑体验升级**（Epic [#215](https://github.com/oneviews/iconsome/issues/215)，计划 [DRAW_EDITOR_UX_PLAN.md](DRAW_EDITOR_UX_PLAN.md)，评估 [NUXT_UI_EVALUATION.md](NUXT_UI_EVALUATION.md)）· ✅ 已完成
    - 落盘计划与 Nuxt UI 评估（#216）· 随规划 PR 合并
    - M33 draw 双模式编辑（整体 / 节点）（#217）· ✅ 已完成
@@ -520,3 +522,16 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 - 文档、changeset、发布部署更新
 
 验收：导出 SVG/复制源码语义与旧行为兼容；预设缩放与文件名符合约定；PNG 尺寸等于预设（original 为画布宽高）且透明背景；空组合不产生导出；`pnpm lint` / `typecheck` / `test` 通过。
+
+## M38 派生字资产导入导出闭环（Epic #230 / Task #237、#238）· 🚧 进行中
+
+目标：把 compose 本地派生字（`local` 命名空间）与外部可提交 / 可分享的派生字清单与标准 Iconify 命名空间文件打通，形成导出与导入合并闭环。
+
+- compose 导出 local 派生字清单与命名空间文件（#237）· ✅ 已完成
+  - `derived-store.ts`：`serializeLocalDerivedManifest`（pretty JSON + 末尾换行，`iconsome-derived` v1，prefix `local`，可被 `DerivedRegistry.fromManifest` 与 `@iconsome/iconify` 的 `parseDerivedManifest` 解析）与 `serializeLocalDerivedNamespace`（标准 Iconify JSON：prefix `local`、info 名称「本地派生字」、icons body 与派生字快照一致）；空命名空间抛出明确错误
+  - 固定文件名：`local-derived.json` / `local.iconify.json`；表达式面板派生字区新增「导出清单」「导出命名空间」，成功提示文件名与数量，失败提示错误且不修改本地派生字与画布
+  - 单测覆盖序列化往返、CLI 清单解析与空命名空间错误
+- compose 导入派生字清单合并到 local 命名空间（#238）· ⏳ 待实现
+- 文档、changeset、发布部署更新
+
+验收：清单与命名空间可确定性序列化 / 往返解析；导出空命名空间报错且无副作用；`pnpm lint` / `typecheck` / `test` 通过。
