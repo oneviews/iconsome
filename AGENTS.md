@@ -186,7 +186,9 @@ site     ──▶ iconify, lexicon, expression, ui
     - M41 draw 轮廓化操作与导出选项（[#253](https://github.com/oneviews/iconsome/issues/253)）· ✅ 已完成
   - M42 资产迁移与校验
     - M42 资产迁移与仓库级轮廓校验（[#258](https://github.com/oneviews/iconsome/issues/258)）· ✅ 已完成
-- **当前 Todo 队列**：暂无待推进项（outline 轮廓化波次 M39–M42 已完成，Epic #243 已收官；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 波次（已完成）**：标准轮廓图标替换（M43，Task [#261](https://github.com/oneviews/iconsome/issues/261)）
+  - 替换 `sets/example`、`sets/interface`、`sets/brand` 全部 12 个图标为标准 24×24 闭合轮廓图标；`derived/registry.json`、`EXAMPLE_ICONIFY_JSON`、文档与测试同步更新。
+- **当前 Todo 队列**：暂无待推进项（M43 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）

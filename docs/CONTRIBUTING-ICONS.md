@@ -74,6 +74,7 @@ pnpm iconify meta acme --name "Acme Pro" --category Interface --tag ui --palette
 
    - 必须包含有效 `viewBox`（宽高 > 0）；主题色使用 `currentColor`，颜色值会被原样保留。
    - **仓库轮廓规范（M42）**：`sets/` 的图标必须是闭合填充轮廓（outline contour）——禁止 `stroke` / `stroke-*` 与 `fill="none"` / `transparent`，所有子路径以 `Z` 闭合；默认 `nonzero` 填充（外轮廓顺时针、内孔逆时针，孔洞绕向相反），不要使用 `fill-rule="evenodd"`。线性描边图标是另一种风格，不属于本仓库 `sets/` 的规范资产；可在 draw 选中元素点「轮廓化」/导出前开启「导出前轮廓化描边」、compose「轮廓化」或 expression `outline(...)` 生成轮廓路径。`pnpm validate:sets` 以 `--require-contours` 强制该策略。
+   - **设计标准（M43）**：统一 24×24 画布、2 单位光学轮廓宽度、内容位于 2–22 live area，圆角 / 圆帽 / 圆连接；使用精确圆弧（`A`）与贝塞尔曲线（`C/Q`），不要用密集折线近似圆弧；所有命名空间默认 24×24（多色 `palette` 图标也不使用尺寸覆盖）。
    - 文件需自包含，不要包含 `<script>`、`<foreignObject>`、事件属性、`javascript:` 链接或外部依赖；规范化只接受 path-only 受控 SVG 子集：基础形状/`<g>`/`transform`/内联 style 会转换为 `<path>` 与受控属性，`text`/`use`/`image`/渐变引用等不支持能力会报错；`metadata`/`title`/`desc`/`defs`/注释会移除。
    - 源文件尺寸与命名空间默认尺寸不同（默认 `24×24`）时，构建会自动为新图标写入 `width`/`height` 覆盖；无需手动缩放。
 

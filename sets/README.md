@@ -10,6 +10,7 @@
 - 填充规则默认 `nonzero`：外轮廓顺时针、内孔逆时针（孔洞绕向相反）；不要依赖 `fill-rule="evenodd"`（发布前归一化为 `nonzero`）。
 - `pnpm validate:sets` 通过 `iconify validate --require-contours` 强制该策略（错误码：`stroke-not-allowed` / `fill-none-not-allowed` / `open-contour` / `fill-rule-not-allowed` / `contour-winding`）。
 - 从描边源图生成轮廓：draw 选中元素「轮廓化」或在导出 tab 开启「导出前轮廓化描边」、compose 检查器「轮廓化」或表达式 `outline(...)`、`@iconsome/svg` 的 `outlinePathStyle` / `expandStrokeToOutline`。
+- **设计标准**：统一 24×24 画布、2 单位光学轮廓宽度、内容位于 2–22 live area，采用圆角 / 圆帽 / 圆连接；优先使用精确圆弧（`A`）与贝塞尔曲线（`C/Q`），避免密集折线近似；单色图标使用 `fill="currentColor"`，多色 `palette` 图标使用固定配色。
 
 ## 快速开始（贡献 CLI）
 
@@ -106,7 +107,7 @@ TypeScript 类型由 `@iconsome/iconify` 导出：`IconifyJSON`（别名 `Iconif
 
 - [`sets/example/`](example/)：单色基础示例（24×24，含 `tick` 别名）
 - [`sets/interface/`](interface/)：界面图标示例（24×24，6 个图标 + `magnifier` / `gear` / `favorite` 别名）
-- [`sets/brand/`](brand/)：多色示例（`palette: true`，命名空间 32×32，含 16×16 尺寸覆盖的 `mini` 图标）
+- [`sets/brand/`](brand/)：多色示例（`palette: true`，24×24，4 个多色图标，统一画布无尺寸覆盖）
 
 完整示例见 [`sets/example/`](example/)：
 
@@ -130,7 +131,7 @@ sets/example/
   "height": 24,
   "icons": {
     "check": {
-      "body": "<path d=\"…轮廓化后的闭合轮廓 d…\" fill=\"currentColor\"/>"
+      "body": "<path d=\"M9.5 17.5 L20 7 L21.2 8.2 L9.5 19.9 L2.8 13.2 L4 12 Z\" fill=\"currentColor\"/>"
     }
   },
   "aliases": {
