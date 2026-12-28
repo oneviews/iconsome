@@ -1,5 +1,6 @@
 import type { PreviewNamespace } from '@iconsome/iconify'
 import type { GlyphSemantics, NamespaceLexicon } from '@iconsome/lexicon'
+import { matchesSearchTokens, tokenizeSearchQuery } from '@iconsome/iconify/search'
 import { findGlyphSemantics } from '@iconsome/lexicon'
 
 export interface SiteDerivedGlyph {
@@ -85,12 +86,6 @@ export interface SiteNamespaceFilterOptions {
   tag?: string
 }
 
-export interface SiteSearchToken {
-  value: string
-  exclude: boolean
-  phrase: boolean
-}
-
 /** Aggregates namespace preview data into deterministic site data. */
 export function buildSiteData(
   previews: PreviewNamespace[],
@@ -121,44 +116,11 @@ export function findSiteIcon(data: SiteData, reference: string): SiteIcon | unde
   return findNamespace(data, prefix)?.entries.find(entry => entry.name === name)
 }
 
+export type SiteSearchToken = ReturnType<typeof tokenizeSearchQuery>[number]
+
 /** Splits a search query into required / excluded terms, honoring double-quoted phrases. */
 export function tokenizeSiteSearch(query: string): SiteSearchToken[] {
-  const tokens: SiteSearchToken[] = []
-  let index = 0
-  const isSpace = (char: string | undefined): boolean => char !== undefined && /\s/.test(char)
-  while (index < query.length) {
-    while (index < query.length && isSpace(query[index]))
-      index++
-    if (index >= query.length)
-      break
-    let exclude = false
-    if (query[index] === '-' && index + 1 < query.length && !isSpace(query[index + 1])) {
-      exclude = true
-      index++
-    }
-    let value = ''
-    let phrase = false
-    if (query[index] === '"') {
-      phrase = true
-      index++
-      while (index < query.length && query[index] !== '"') {
-        value += query[index]
-        index++
-      }
-      if (query[index] === '"')
-        index++
-    }
-    else {
-      while (index < query.length && !isSpace(query[index])) {
-        value += query[index]
-        index++
-      }
-    }
-    value = value.trim().toLowerCase()
-    if (value.length > 0 && !(value === '-' && !phrase))
-      tokens.push({ value, exclude, phrase })
-  }
-  return tokens
+  return tokenizeSearchQuery(query)
 }
 
 export function listSiteCategories(data: SiteData): string[] {
@@ -195,9 +157,7 @@ export function filterSiteNamespaces(
     if (tokens.length === 0)
       return true
     const haystack = namespaceHaystack(namespace)
-    return tokens.every(token => token.exclude
-      ? !haystack.includes(token.value)
-      : haystack.includes(token.value))
+    return matchesSearchTokens(haystack, tokens)
   })
 }
 
@@ -231,10 +191,7 @@ export function searchSiteIcons(
         continue
       if (tokens.length > 0) {
         const haystack = `${entry.reference} ${entry.name} ${entry.canonicalName} ${entry.expression ?? ''} ${entry.semantics?.searchText ?? ''} ${metadataHaystack}`.toLowerCase()
-        const matches = tokens.every(token => token.exclude
-          ? !haystack.includes(token.value)
-          : haystack.includes(token.value))
-        if (!matches)
+        if (!matchesSearchTokens(haystack, tokens))
           continue
       }
       results.push(entry)

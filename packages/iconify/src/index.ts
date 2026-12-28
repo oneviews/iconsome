@@ -60,9 +60,39 @@ export type {
 export { EXAMPLE_ICONIFY_JSON } from './example.ts'
 export { ICONIFY_DEPENDS_ON, ICONIFY_PACKAGE_NAME } from './meta.ts'
 
+export {
+  createNamespaceManifest,
+  exportNamespaceSourceFiles,
+  NamespaceOperationError,
+  normalizeIconBody,
+  parseNamespaceJson,
+  removeNamespaceEntry,
+  renderIconSource,
+  serializeNamespaceJson,
+  setNamespaceIcon,
+  updateNamespaceEntry,
+  updateNamespaceManifestMeta,
+  upsertNamespaceAlias,
+} from './namespace.ts'
+export type {
+  CreateNamespaceManifestOptions,
+  NamespaceEntryPatch,
+  NamespaceMetaPatch,
+  NamespaceOperationErrorCode,
+  ParseNamespaceJsonOptions,
+  RemoveNamespaceEntryOptions,
+  RemoveNamespaceEntryResult,
+  SetNamespaceIconOptions,
+  SetNamespaceIconResult,
+  UpdateNamespaceEntryOptions,
+  UpdateNamespaceEntryResult,
+  UpdateNamespaceMetaResult,
+  UpsertNamespaceAliasOptions,
+  UpsertNamespaceAliasResult,
+} from './namespace.ts'
+
 export { IconNormalizeError, normalizedIconToSvg, normalizeIconSvg } from './normalize.ts'
 export type { IconNormalizeErrorCode, NormalizedIcon } from './normalize.ts'
-
 export {
   checkIconBudget,
   checkNamespaceBudget,
@@ -83,6 +113,7 @@ export type {
   OptimizeIconBodyResult,
   OptimizeIconOptions,
 } from './optimize.ts'
+
 export {
   findDuplicatePrefixes,
   findIconNameConflicts,
@@ -112,6 +143,8 @@ export type {
   IconifyJSON,
   NamespacePaths,
 } from './schema.ts'
+export { matchesSearchQuery, matchesSearchTokens, tokenizeSearchQuery } from './search.ts'
+export type { SearchToken } from './search.ts'
 export {
   findDuplicateJsonKeys,
   validateIconifyData,

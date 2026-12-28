@@ -39,6 +39,21 @@
       "types": "./src/derived.ts",
       "import": "./src/derived.ts",
       "default": "./src/derived.ts"
+    },
+    "./namespace": {
+      "types": "./src/namespace.ts",
+      "import": "./src/namespace.ts",
+      "default": "./src/namespace.ts"
+    },
+    "./preview": {
+      "types": "./src/preview.ts",
+      "import": "./src/preview.ts",
+      "default": "./src/preview.ts"
+    },
+    "./search": {
+      "types": "./src/search.ts",
+      "import": "./src/search.ts",
+      "default": "./src/search.ts"
     }
   },
   "types": "./src/index.ts",
