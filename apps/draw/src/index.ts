@@ -81,6 +81,9 @@ export type { NamespaceCatalogEntry } from './icon-browser.ts'
 export { computeMaterialKeylines, MATERIAL_KEYLINE_GRID, MATERIAL_KEYLINE_TRIM } from './keylines.ts'
 export type { KeylineCenterLines, KeylineCircle, KeylineRect, MaterialKeylines } from './keylines.ts'
 
+export { outlineDocumentStrokes, outlineElements } from './outline.ts'
+export type { OutlineDocumentResult, OutlineElementsResult } from './outline.ts'
+
 export {
   deletePathNode,
   findInsertableSegment,
@@ -92,7 +95,6 @@ export {
   splitPathSegmentAt,
 } from './path-edit.ts'
 export type { PathAnchorKind, PathAnchorNode, PathControlHandle, PathControlKind } from './path-edit.ts'
-
 export { EDITABLE_PROPERTIES, getCommonPropertyValue, isValidColorValue, validatePropertyValue } from './properties.ts'
 export type { CommonPropertyValue, PropertyDefinition, PropertyValidation, SelectOption } from './properties.ts'
 export { alignSelection, distributeSelection, getSelectionBBox, setSelectionBBox, transformSelection, transformSelectionMatrix } from './transform.ts'

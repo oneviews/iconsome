@@ -183,9 +183,9 @@ site     ──▶ iconify, lexicon, expression, ui
     - M40 stroke-to-outline 转换内核（[#249](https://github.com/oneviews/iconsome/issues/249)）· ✅ 已完成
   - M41 编辑器与表达式接入
     - M41 expression outline() 算子与 compose 轮廓化入口（[#252](https://github.com/oneviews/iconsome/issues/252)）· ✅ 已完成
-    - M41 draw 轮廓化操作与导出选项（[#253](https://github.com/oneviews/iconsome/issues/253)）· ⏳ 待实现
+    - M41 draw 轮廓化操作与导出选项（[#253](https://github.com/oneviews/iconsome/issues/253)）· ✅ 已完成
   - M42 资产迁移与校验 · ⏳ 待展开
-- **当前 Todo 队列**：按上方 outline 轮廓化波次顺序推进（M41 剩余 #253 → M42）。
+- **当前 Todo 队列**：按上方 outline 轮廓化波次顺序推进（M42）。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）

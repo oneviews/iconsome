@@ -8,6 +8,7 @@ import {
   serializeSvg,
   unionBBox,
 } from '@iconsome/svg'
+import { outlineDocumentStrokes } from './outline.ts'
 import { normalizeFileName } from './workspace.ts'
 
 export type ExportSizePreset = 'original' | '16' | '24' | '32' | '48' | '64'
@@ -16,6 +17,8 @@ export interface SvgExportOptions {
   sizePreset?: ExportSizePreset
   /** Crop the root viewBox (and original width/height) to the content bounding box. */
   fitContent?: boolean
+  /** Expand stroked paths into closed filled contours before exporting. */
+  outlineStrokes?: boolean
   /** Remove comments/whitespace and sort attributes. */
   optimize?: boolean
 }
@@ -61,6 +64,8 @@ export function buildSvgExport(document: SvgDocument, fileName: string, options:
 /** Applies the configured export preset to a document without mutating the source. */
 export function applySvgExportOptions(document: SvgDocument, options: SvgExportOptions = {}): SvgDocument {
   let next = document
+  if (options.outlineStrokes === true)
+    next = outlineDocumentStrokes(next).document
   const preset = options.sizePreset ?? 'original'
   if (preset !== 'original') {
     const size = Number(preset)

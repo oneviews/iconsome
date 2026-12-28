@@ -97,6 +97,7 @@ export function buildSvgExportAnalysis(
   const baselineDocument = applySvgExportOptions(canonicalizeSvgDocument(document, { precision: 4 }), {
     sizePreset: options.sizePreset,
     fitContent: options.fitContent,
+    outlineStrokes: options.outlineStrokes,
   })
   const baselineNormalized = normalizeForExport(baselineDocument)
   const canonicalContent = serializeWithTrailingNewline(baselineNormalized)
