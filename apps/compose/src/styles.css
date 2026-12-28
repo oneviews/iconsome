@@ -169,6 +169,15 @@ select {
   border-radius: 6px;
 }
 
+.export-size-field select {
+  padding: 5px 8px;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
 .doc-indicator {
   display: flex;
   gap: 10px;
@@ -324,6 +333,7 @@ select {
 .field-label input:focus,
 .field-label select:focus,
 .dimension-field input:focus,
+.dimension-field select:focus,
 .transform-grid input:focus {
   outline: 2px solid var(--accent-border);
   border-color: var(--accent);
