@@ -90,7 +90,10 @@ node packages/iconify/src/cli.ts list acme
 - `alias <prefix> <alias-name> <parent>`：选项 `--sets <dir>`、`--rotate <0-3>`、`--h-flip`、`--v-flip`、`--hidden`、`--width <n>`、`--height <n>`、`-h/--help`；添加或更新 `iconify.json` 的 `aliases`，通过构建同步 `info.total`/`info.version`，构建失败时回滚 manifest。
 - `remove <prefix> <name>`：选项 `--sets <dir>`、`--force`、`-h/--help`；移除别名或图标（同时删除 `icons/<name>.svg`），图标被其它别名引用时需 `--force` 一并移除依赖别名；不允许移除最后一个图标；构建失败时回滚源文件与 manifest。
 - `meta <prefix>`：选项 `--sets <dir>`、`--name`、`--author`、`--license`、`--version`、`--category`、`--tag`（可重复，替换 `info.tags` 并按大小写不敏感去重）、`--clear-tags`（与 `--tag` 互斥）、`--palette` / `--palette-only` / `--no-palette`、`-h/--help`；只更新 `info` 中提供的字段并保留其余字段与图标/别名，通过构建同步 `info.total`/`info.version`，构建失败时回滚 manifest。至少需要一个更新字段。
-- `list [prefix]`：选项 `--sets <dir>`、`--json`、`-h/--help`；输出命名空间概览（prefix/name/icons/aliases/version），指定 `prefix` 时列出该命名空间的图标与别名。
+- `list [prefix]`：选项 `--sets <dir>`、`--query <text>`、`--kind <all|icons|aliases>`、`--category <cat>`、`--tag <tag>`、`--palette`、`--sort <prefix|name|icons|aliases|total>`、`--json`、`-h/--help`；输出命名空间概览（prefix/name/图标与别名数量/version），筛选按元数据与大小写不敏感匹配，计数排序为降序；指定 `prefix` 时列出该命名空间的图标与别名，`--kind` 仅筛选该命名空间下的条目。
+- `show <prefix> [name]`：选项 `--sets <dir>`、`--derived <file>`（默认 `<sets 同级>/derived/registry.json`）、`--require-contours`、`--json`、`-h/--help`；无 `name` 时输出命名空间详情（元信息、条目摘要、lexicon 是否存在、derived/lexicon 依赖引用、校验状态与源路径）；指定 `name` 时输出图标或别名详情（entry、parent、aliases、source、依赖与校验状态）。
+- `search [query]`：选项 `--sets <dir>`、`--namespace <prefix>`、`--kind <all|icons|aliases>`、`--category <cat>`、`--tag <tag>`、`--palette`、`--hidden`（仅隐藏条目）、`--limit <n>`、`--json`、`-h/--help`；复用共享搜索语法（空格 AND、`-`/`!` 排除、双引号短语、`|` OR、`^` 前缀、`$` 后缀），跨命名空间匹配引用/名称/别名 parent 与命名空间元数据，按引用排序并输出 `{ query, total, entries }`。
+- `export <prefix>`：选项 `--sets <dir>`、`--out <path>`、`--bundle`、`--with-lexicon`、`--json`、`-h/--help`；默认向 stdout 输出 canonical 标准 Iconify JSON；`--out <file>` 写文件；`--bundle --out <dir>`（默认 `dist/iconify/<prefix>`）输出 `iconify.json` + 由规范化 body 生成的 `icons/*.svg`，`--with-lexicon` 同时复制既有 `lexicon.json`；`--json` 输出导出摘要（不打印完整 artifact）。
 - 退出码：`0` 成功；`1` 失败（prefix/图标名非法、命名空间/清单/源文件缺失或无效、图标/别名冲突、非法 aliases 选项、依赖别名、最后一个图标、构建失败等）；`2` 参数错误。
 - 错误类型：`IconifyContributeError`（`code`：`invalid-prefix`、`sets-not-found`、`namespace-exists`、`namespace-not-found`、`missing-manifest`、`invalid-manifest`、`invalid-icon-name`、`invalid-alias`、`icon-exists`、`icon-conflict`、`alias-conflict`、`parent-not-found`、`alias-dependency`、`last-icon`、`entry-not-found`、`source-not-found`、`invalid-source`、`invalid-meta`、`build-failed`）。
 - 程序 API：`createNamespaceScaffold(options)`、`addIconToNamespace(options)`、`upsertIconAlias(options)`、`removeFromNamespace(options)`、`updateNamespaceMeta(options)`、`listNamespaces(options)`；类型 `NamespaceScaffoldOptions`、`NamespaceScaffoldResult`、`AddIconOptions`、`AddIconResult`、`IconAliasOptions`、`IconAliasResult`、`RemoveFromNamespaceOptions`、`RemoveFromNamespaceResult`、`NamespaceMetaOptions`、`NamespaceMetaResult`、`ListNamespacesOptions`、`NamespaceListing`、`NamespaceListingAlias`、`IconifyContributeErrorCode`。
@@ -144,7 +147,8 @@ node packages/iconify/src/cli.ts build --out dist/iconify --write sets/example
 
 ```text
 dist/iconify/
-├── index.json                 # 预览索引：各命名空间 prefix/name/version/total/iconCount/aliasCount/width/height
+├── index.json                 # 预览索引：各命名空间集合元数据（见 collections.json；旧字段兼容）
+├── collections.json           # icones 风格集合索引：id/prefix/name/version/total/iconCount/aliasCount/width/height/category/tags/palette/author/license/source
 └── <prefix>/
     ├── iconify.json           # 可发布的 Iconify icon set JSON（含 total/version 与规范化 body）
     └── preview.json           # 文档页预览数据
@@ -152,7 +156,9 @@ dist/iconify/
 
 `preview.json`（`PreviewNamespace`）：`prefix`、`name`、`version`、`total`、`width`、`height`、`info`、`icons[]`（`name` / `body` / 有效 `width`、`height` / 可直接渲染的独立 `svg` / `hidden`）与 `aliases[]`（`name` / `parent`），按名称排序，无时间戳，便于文档页静态展示。
 
-程序 API：`buildNamespace(dir, options?)`、`buildSetsRoot(setsRoot, options?)`、`writeBuiltNamespaces(built, { outDir, writeSources? })`、`IconifyBuildError`；类型 `BuiltNamespace`、`PreviewNamespace`、`PreviewIcon`、`PreviewAlias`、`PreviewIndex`。
+程序 API：`buildNamespace(dir, options?)`、`buildSetsRoot(setsRoot, options?)`、`writeBuiltNamespaces(built, { outDir, writeSources?, source? })`、`createCollectionEntry(artifact, options?)`、`createCollectionsIndex(artifacts, { source? })`、`IconifyBuildError`；类型 `BuiltNamespace`、`PreviewNamespace`、`PreviewIcon`、`PreviewAlias`、`PreviewIndex`（条目同 `CollectionEntry`）、`CollectionEntry`、`CollectionsIndex`、`CollectionSource`。
+
+读取/搜索/导出 API（Node）：`inspectNamespace(options)`、`searchNamespaceEntries(options)`、`exportNamespace(options)`，CLI `show` / `search` / `export` 与其对应。
 
 ## 交付优化、预算与指标（`@iconsome/iconify/optimize`，M26）
 

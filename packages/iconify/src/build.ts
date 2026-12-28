@@ -1,3 +1,4 @@
+import type { CollectionSource } from './collections.ts'
 import type { NormalizedIcon } from './normalize.ts'
 import type { PreviewIndex, PreviewNamespace } from './preview.ts'
 import type {
@@ -7,6 +8,7 @@ import type {
 } from './schema.ts'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
+import { createCollectionEntry, createCollectionsIndex } from './collections.ts'
 import { contentHash } from './hash.ts'
 import { IconNormalizeError, normalizeIconSvg } from './normalize.ts'
 import { createPreviewNamespace } from './preview.ts'
@@ -46,10 +48,13 @@ export interface WriteBuildOptions {
   outDir: string
   /** Also write the canonical artifact back to `sets/<prefix>/iconify.json`. */
   writeSources?: boolean
+  /** Source label recorded in collections.json (defaults to builtin for CLI builds). */
+  source?: CollectionSource
 }
 
 export interface WrittenBuild {
   indexPath: string
+  collectionsPath: string
   artifactPaths: string[]
   previewPaths: string[]
   sourcePaths: string[]
@@ -356,23 +361,20 @@ export function writeBuiltNamespaces(built: readonly BuiltNamespace[], options: 
     }
   }
 
-  const index: PreviewIndex = {
-    namespaces: sorted.map(item => ({
-      prefix: item.prefix,
-      name: item.preview.name,
-      version: item.preview.version,
-      total: item.preview.total,
-      iconCount: item.preview.icons.length,
-      aliasCount: item.preview.aliases.length,
-      width: item.preview.width,
-      height: item.preview.height,
-    })),
-  }
+  const entries = sorted.map(item => createCollectionEntry(item.artifact, {
+    source: options.source,
+    width: item.preview.width,
+    height: item.preview.height,
+  }))
+  const index: PreviewIndex = { namespaces: entries }
   const indexPath = join(outDir, 'index.json')
   writeFileSync(indexPath, `${JSON.stringify(index, null, 2)}\n`)
+  const collectionsPath = join(outDir, 'collections.json')
+  writeFileSync(collectionsPath, `${JSON.stringify(createCollectionsIndex(sorted.map(item => item.artifact), { source: options.source }), null, 2)}\n`)
 
   return {
     indexPath,
+    collectionsPath,
     artifactPaths,
     previewPaths,
     sourcePaths,

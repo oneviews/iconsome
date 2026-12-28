@@ -1,6 +1,6 @@
 import type { IconifyJSON, PreviewIndex, PreviewNamespace } from '../src/index.ts'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -336,6 +336,7 @@ test('writeBuiltNamespaces writes deterministic artifacts, previews, index and o
     assert.equal(writtenA.artifactPaths.length, 1)
     assert.equal(writtenA.previewPaths.length, 1)
     assert.equal(writtenA.sourcePaths.length, 0)
+    assert.equal(existsSync(writtenA.collectionsPath), true)
 
     const indexA = readFileSync(writtenA.indexPath, 'utf8')
     const indexB = readFileSync(writtenB.indexPath, 'utf8')
@@ -344,6 +345,7 @@ test('writeBuiltNamespaces writes deterministic artifacts, previews, index and o
     assert.deepEqual(index, {
       namespaces: [
         {
+          id: 'acme',
           prefix: 'acme',
           name: 'acme',
           version: built.artifact.info?.version ?? null,
@@ -352,8 +354,18 @@ test('writeBuiltNamespaces writes deterministic artifacts, previews, index and o
           aliasCount: 0,
           width: 24,
           height: 24,
+          category: null,
+          tags: [],
+          palette: null,
+          author: [],
+          license: [],
         },
       ],
+    })
+    const collectionsPath = join(outA, 'collections.json')
+    assert.equal(readFileSync(collectionsPath, 'utf8'), readFileSync(join(outB, 'collections.json'), 'utf8'))
+    assert.deepEqual(JSON.parse(readFileSync(collectionsPath, 'utf8')), {
+      collections: index.namespaces,
     })
     for (const name of ['iconify.json', 'preview.json']) {
       assert.equal(
