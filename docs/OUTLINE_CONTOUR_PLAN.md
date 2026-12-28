@@ -1,6 +1,6 @@
 # outline 轮廓化规范与 stroke-to-outline 计划
 
-状态：进行中（Epic [#243](https://github.com/oneviews/iconsome/issues/243)）
+状态：已完成（Epic [#243](https://github.com/oneviews/iconsome/issues/243)，M39–M42 全部完成）
 
 方向：按图标行业惯例确立 iconsome 的规范资产形态——**outline 图标是闭合填充轮廓（compound path），stroke 只作为创作 / 导入的源形态**；补齐 `stroke → outline` 几何能力并在 draw / compose / expression 显式接入，最后把 `sets/` 与 `derived/registry.json` 迁移为规范轮廓资产。
 

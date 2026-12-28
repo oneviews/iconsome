@@ -76,9 +76,9 @@ test('synthesizes a standalone SVG with transformed namespace icons', () => {
   assert.equal(getAttribute(root, 'viewBox'), '0 0 48 48')
   assert.equal(getAttribute(root, 'width'), '48')
 
-  // example:check path spans (4,6)-(20,17); scaled ×2 then translated (4,6) → (12,18)-(44,40).
+  // example:check contour path spans (3,5)-(21,18); scaled ×2 then translated (4,6) → (10,16)-(46,42).
   // box:shifted renders rect 0..4 translated (20,20) after removing its left offset → (20,20)-(24,24).
-  assertBBoxClose(computeElementBBox(root), { x: 12, y: 18, width: 32, height: 22 })
+  assertBBoxClose(computeElementBBox(root), { x: 10, y: 16, width: 36, height: 26 })
   assert.ok(result.svg.includes('translate(-2 0)'))
 })
 

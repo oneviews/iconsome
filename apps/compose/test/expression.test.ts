@@ -30,7 +30,7 @@ function flattenedBody(svg: string): string {
       children: [node],
     }))
     .join('')
-    .replace(/-?\d+(?:\.\d+)?/g, value => String(Math.round(Number(value) * 10) / 10))
+    .replace(/-?\d+(?:\.\d+)?/g, value => String(Math.round(Number(value))))
 }
 
 test('serializes icon layers, transforms, opacity and groups into evaluable expressions', () => {

@@ -89,12 +89,13 @@ node packages/iconify/src/cli.ts list acme
 可独立在 Node / CI 运行（不依赖 UI/编辑器）。实现位于 `src/validate.ts` 与 `src/cli.ts`。
 
 ```sh
-pnpm validate:sets                                  # 校验仓库根目录 sets/（CI 使用）
+pnpm validate:sets                                  # 校验仓库根目录 sets/（CI 使用，启用 --require-contours）
 node packages/iconify/src/cli.ts sets/example       # 校验单个命名空间或 sets 根目录
+node packages/iconify/src/cli.ts --require-contours sets  # 强制 outline 轮廓策略
 node packages/iconify/src/cli.ts --json sets        # JSON 输出
 ```
 
-- 参数：`[路径...]`（默认仓库 `sets/`；相对路径在当前工作目录 / pnpm 的 `INIT_CWD` 下解析）、`--json`、`-h/--help`。
+- 参数：`[路径...]`（默认仓库 `sets/`；相对路径在当前工作目录 / pnpm 的 `INIT_CWD` 下解析）、`--json`、`--require-contours`、`-h/--help`。
 - 退出码：`0` 通过；`1` 校验失败或路径不存在；`2` 参数错误。
 - 校验内容：
   - 目录结构：`sets/<prefix>/iconify.json`、`icons/*.svg`；目录名=prefix；`icons/` 只允许 `.svg` 源文件。
@@ -102,8 +103,9 @@ node packages/iconify/src/cli.ts --json sets        # JSON 输出
   - 命名与重复：非法 prefix / 图标名 / 保留名；`icons` 与 `aliases` 重名；源文件名大小写重复。
   - 尺寸：顶层 `width` / `height` 必填且为正数；图标覆盖尺寸为正数且与源文件 viewBox 一致；无覆盖时须与命名空间默认尺寸一致。
   - body：非空、合法 SVG 标记、不含外层 `<svg>`；必须为 path-only（只允许 `<path>` 与属性白名单，禁止 `g` / `rect` / `circle` 等其它元素及 `id`/`class`/`style` 属性）；路径 `d` 必须可解析；必须与对应 `icons/<name>.svg` 的规范化结果一致。
+  - 轮廓策略（`--require-contours`）：禁止 `stroke` / `stroke-*` 属性（`stroke-not-allowed`）、禁止 `fill="none"` / `transparent`（`fill-none-not-allowed`）、要求所有子路径以 `Z` 闭合（`open-contour`）、仅允许 `fill-rule="nonzero"`（`fill-rule-not-allowed`）且 nonzero 绕向为外轮廓顺时针 / 孔洞逆时针（`contour-winding`）。
   - aliases：`parent` 必须存在且为 `icons` 中的图标；alias 不含 `body` 且不应有独立源文件；每个图标必须有对应源文件。
-- 常用错误码：`invalid-prefix`、`prefix-mismatch`、`invalid-icon-name`、`duplicate-name`、`duplicate-json-key`、`duplicate-info-tag`、`info-total-mismatch`、`duplicate-source-file`、`invalid-size`、`size-mismatch`、`empty-body`、`invalid-body`、`unsafe-body`、`body-mismatch`、`missing-source`、`orphan-source`、`alias-source-file`、`invalid-alias-parent`、`invalid-source`。
+- 常用错误码：`invalid-prefix`、`prefix-mismatch`、`invalid-icon-name`、`duplicate-name`、`duplicate-json-key`、`duplicate-info-tag`、`info-total-mismatch`、`duplicate-source-file`、`invalid-size`、`size-mismatch`、`empty-body`、`invalid-body`、`unsafe-body`、`body-mismatch`、`missing-source`、`orphan-source`、`alias-source-file`、`invalid-alias-parent`、`invalid-source`、`stroke-not-allowed`、`fill-none-not-allowed`、`open-contour`、`fill-rule-not-allowed`、`contour-winding`。
 - 程序 API：`validateIconifyData(data, options?)`、`validateNamespaceDirectory(dir, options?)`、`validateSetsRoot(setsRoot, options?)`、`findDuplicateJsonKeys(json)`。
 
 ## 构建与预览（`iconify build`）

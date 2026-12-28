@@ -20,7 +20,7 @@
     "changeset:publish": "changeset publish",
     "validate:sets": "pnpm --filter @iconsome/iconify --if-present run validate",
     "build:sets": "pnpm --filter @iconsome/iconify --if-present run build:sets",
-    "sync:sets": "pnpm --filter @iconsome/iconify --if-present run build:sets -- --write",
+    "sync:sets": "pnpm --filter @iconsome/iconify --if-present run build:sets --write",
     "iconify": "node packages/iconify/src/cli.ts",
     "expr": "node packages/expression/src/cli.ts",
     "metrics:icons": "node packages/iconify/src/metrics-cli.ts",

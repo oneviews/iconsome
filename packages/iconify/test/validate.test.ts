@@ -41,6 +41,48 @@ test('validateIconifyData accepts a valid icon set', () => {
   assert.deepEqual(validateIconifyData(EXAMPLE_ICONIFY_JSON, { expectedPrefix: 'example' }), [])
 })
 
+test('requireContours enforces filled closed nonzero-wound outline contours', () => {
+  const contourData = {
+    ...validData(),
+    icons: {
+      check: { body: '<path d="M2 2 H22 V22 H2 Z M7 7 V17 H17 V7 Z" fill="currentColor"/>' },
+    },
+  }
+  assert.deepEqual(validateIconifyData(contourData, { expectedPrefix: 'acme', requireContours: true }), [])
+
+  const stroke = validateIconifyData(validData(), { expectedPrefix: 'acme', requireContours: true })
+  const strokeCodes = codes(stroke)
+  assert.ok(strokeCodes.includes('stroke-not-allowed'))
+  assert.ok(strokeCodes.includes('fill-none-not-allowed'))
+  assert.ok(strokeCodes.includes('open-contour'))
+
+  const open = validateIconifyData({
+    ...contourData,
+    icons: {
+      check: { body: '<path d="M0 0 H10 V10" fill="currentColor"/>' },
+    },
+  }, { requireContours: true })
+  assert.ok(codes(open).includes('open-contour'))
+
+  const evenodd = validateIconifyData({
+    ...contourData,
+    icons: {
+      check: { body: '<path d="M2 2 H22 V22 H2 Z M7 7 V17 H17 V7 Z" fill="currentColor" fill-rule="evenodd"/>' },
+    },
+  }, { requireContours: true })
+  assert.ok(codes(evenodd).includes('fill-rule-not-allowed'))
+
+  const winding = validateIconifyData({
+    ...contourData,
+    icons: {
+      check: { body: '<path d="M2 2 H22 V22 H2 Z M7 7 H17 V17 H7 Z" fill="currentColor"/>' },
+    },
+  }, { requireContours: true })
+  assert.ok(codes(winding).includes('contour-winding'))
+
+  assert.deepEqual(validateIconifyData(validData(), { expectedPrefix: 'acme' }), [])
+})
+
 test('rejects non-object roots, invalid prefixes and prefix mismatch', () => {
   assert.ok(codes(validateIconifyData(null)).includes('invalid-json'))
   assert.ok(codes(validateIconifyData([])).includes('invalid-json'))

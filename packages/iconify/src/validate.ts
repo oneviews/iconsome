@@ -1,7 +1,7 @@
 import type { SvgElement } from '@iconsome/svg'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
-import { CANONICAL_PATH_ATTRIBUTE_SET, parsePathData, parseSvg } from '@iconsome/svg'
+import { CANONICAL_PATH_ATTRIBUTE_SET, hasClosedSubpaths, inspectPathContours, parsePathData, parseSvg } from '@iconsome/svg'
 import { IconNormalizeError, normalizedIconToSvg, normalizeIconSvg } from './normalize.ts'
 import {
   findDuplicatePrefixes,
@@ -38,6 +38,8 @@ export interface ValidateIconifyDataOptions {
   expectedPrefix?: string
   /** Display path prefix for issue locations (defaults to `iconify.json`). */
   path?: string
+  /** Enforce outline contour style (no stroke, filled geometry, closed nonzero-wound subpaths). */
+  requireContours?: boolean
 }
 
 export interface DuplicateJsonKey {
@@ -155,7 +157,7 @@ export function validateIconifyData(data: unknown, options: ValidateIconifyDataO
         add('invalid-icon', location, '图标条目必须是对象')
         continue
       }
-      validateIconBody(icon, location, data, add)
+      validateIconBody(icon, location, data, add, options.requireContours === true)
       validateDimensions(icon, location, add, ICON_FIELDS)
     }
   }
@@ -215,6 +217,8 @@ export function validateIconifyData(data: unknown, options: ValidateIconifyDataO
 
 export interface ValidateNamespaceOptions {
   displayPath?: string
+  /** Enforce outline contour style for every icon in the namespace. */
+  requireContours?: boolean
 }
 
 export function validateNamespaceDirectory(directory: string, options: ValidateNamespaceOptions = {}): NamespaceValidationResult {
@@ -289,7 +293,11 @@ export function validateNamespaceDirectory(directory: string, options: ValidateN
   for (const duplicate of findDuplicateJsonKeys(raw))
     issues.push({ code: 'duplicate-json-key', path: jsonDisplay, message: `JSON 包含重复的键 "${duplicate.key}"（路径 ${duplicate.path}）` })
 
-  issues.push(...validateIconifyData(data, { expectedPrefix: dirName, path: jsonDisplay }))
+  issues.push(...validateIconifyData(data, {
+    expectedPrefix: dirName,
+    path: jsonDisplay,
+    requireContours: options.requireContours,
+  }))
 
   const iconCount = isRecord(data) && isRecord(data.icons)
     ? Object.keys(data.icons).length
@@ -313,6 +321,8 @@ export function validateNamespaceDirectory(directory: string, options: ValidateN
 
 export interface ValidateSetsOptions {
   displayPath?: string
+  /** Enforce outline contour style for every icon in every namespace. */
+  requireContours?: boolean
 }
 
 export function validateSetsRoot(setsRoot: string, options: ValidateSetsOptions = {}): SetsValidationResult {
@@ -334,7 +344,10 @@ export function validateSetsRoot(setsRoot: string, options: ValidateSetsOptions 
   const namespaces: NamespaceValidationResult[] = []
   for (const name of entries) {
     const namespaceDisplay = `${display}/${name}`
-    const result = validateNamespaceDirectory(join(setsRoot, name), { displayPath: namespaceDisplay })
+    const result = validateNamespaceDirectory(join(setsRoot, name), {
+      displayPath: namespaceDisplay,
+      requireContours: options.requireContours,
+    })
     namespaces.push(result)
     issues.push(...result.issues)
   }
@@ -578,6 +591,7 @@ function validateIconBody(
   location: string,
   data: Record<string, unknown>,
   add: AddIssue,
+  requireContours = false,
 ): void {
   for (const key of Object.keys(icon)) {
     if (!ICON_FIELDS.has(key))
@@ -642,8 +656,39 @@ function validateIconBody(
     }
     catch (error) {
       add('invalid-path', `${location}.body`, `<path d> 不是合法的路径数据：${errorMessage(error)}`)
+      continue
     }
+    if (requireContours)
+      validateContourPath(node.attributes, d, `${location}.body`, add)
   }
+}
+
+function validateContourPath(
+  attributes: ReadonlyArray<{ name: string, value: string }>,
+  d: string,
+  location: string,
+  add: AddIssue,
+): void {
+  for (const attr of attributes) {
+    if (attr.name === 'stroke' || attr.name.startsWith('stroke-'))
+      add('stroke-not-allowed', location, `轮廓策略不允许描边属性 "${attr.name}"`)
+  }
+  const fill = attributes.find(attr => attr.name === 'fill')?.value?.trim().toLowerCase()
+  if (fill === 'none' || fill === 'transparent')
+    add('fill-none-not-allowed', location, '轮廓策略要求填充几何（不允许 fill="none" / transparent）')
+  const fillRule = attributes.find(attr => attr.name === 'fill-rule')?.value?.trim().toLowerCase()
+  if (fillRule !== undefined && fillRule !== 'nonzero')
+    add('fill-rule-not-allowed', location, '轮廓策略要求 nonzero 填充规则（evenodd 请归一化为 nonzero 绕向）')
+  if (!hasClosedSubpaths(d)) {
+    add('open-contour', location, '轮廓策略要求所有子路径闭合（以 Z 结束）')
+    return
+  }
+  const info = inspectPathContours(d)
+  const miswound = info.rings.some(ring => ring.orientation !== (ring.isHole
+    ? 'counter-clockwise'
+    : 'clockwise'))
+  if (miswound)
+    add('contour-winding', location, '轮廓策略要求 nonzero 绕向：外轮廓顺时针、孔洞逆时针')
 }
 
 function validateDimensions(

@@ -30,8 +30,8 @@ CLI 会自动完成规范化与清单同步，推荐优先使用（手动流程�
 ```sh
 # 1) 在已有命名空间新增图标
 git switch main && git pull --ff-only
-git switch -c feat/example-circle-plus
-pnpm iconify add example circle-plus path/to/circle-plus.svg
+git switch -c feat/example-frame
+pnpm iconify add example frame path/to/frame.svg
 pnpm validate:sets
 pnpm --filter @iconsome/site dev   # 可选：本地预览新图标
 
@@ -55,25 +55,25 @@ pnpm iconify meta acme --name "Acme Pro" --category Interface --tag ui --palette
 
 ## 场景一：在已有命名空间新增图标
 
-以 `sets/example` 新增 `circle-plus` 为例：
+以 `sets/example` 新增 `frame` 为例：
 
 1. 从最新 `main` 拉分支：
 
    ```sh
    git switch main && git pull --ff-only
-   git switch -c feat/example-circle-plus
+   git switch -c feat/example-frame
    ```
 
-2. 新建源文件 `sets/example/icons/circle-plus.svg`（也可直接运行 `pnpm iconify add example circle-plus path/to/circle-plus.svg`，然后跳到第 4 步）。图标名使用小写字母、数字与单个连字符（`^[a-z0-9]+(?:-[a-z0-9]+)*$`，1–64 字符）：
+2. 新建源文件 `sets/example/icons/frame.svg`（也可直接运行 `pnpm iconify add example frame path/to/frame.svg`，然后跳到第 4 步）。图标名使用小写字母、数字与单个连字符（`^[a-z0-9]+(?:-[a-z0-9]+)*$`，1–64 字符）：
 
    ```svg
    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-     <path d="M12 4 A8 8 0 1 1 12 20 A8 8 0 1 1 12 4 Z" fill="none" stroke="currentColor" stroke-width="2"/>
-     <path d="M12 8v8M8 12h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+     <path d="M2 2 H22 V22 H2 Z M7 7 V17 H17 V7 Z" fill="currentColor"/>
    </svg>
    ```
 
    - 必须包含有效 `viewBox`（宽高 > 0）；主题色使用 `currentColor`，颜色值会被原样保留。
+   - **仓库轮廓规范（M42）**：`sets/` 的图标必须是闭合填充轮廓（outline contour）——禁止 `stroke` / `stroke-*` 与 `fill="none"` / `transparent`，所有子路径以 `Z` 闭合；默认 `nonzero` 填充（外轮廓顺时针、内孔逆时针，孔洞绕向相反），不要使用 `fill-rule="evenodd"`。线性描边图标是另一种风格，不属于本仓库 `sets/` 的规范资产；可在 draw 选中元素点「轮廓化」/导出前开启「导出前轮廓化描边」、compose「轮廓化」或 expression `outline(...)` 生成轮廓路径。`pnpm validate:sets` 以 `--require-contours` 强制该策略。
    - 文件需自包含，不要包含 `<script>`、`<foreignObject>`、事件属性、`javascript:` 链接或外部依赖；规范化只接受 path-only 受控 SVG 子集：基础形状/`<g>`/`transform`/内联 style 会转换为 `<path>` 与受控属性，`text`/`use`/`image`/渐变引用等不支持能力会报错；`metadata`/`title`/`desc`/`defs`/注释会移除。
    - 源文件尺寸与命名空间默认尺寸不同（默认 `24×24`）时，构建会自动为新图标写入 `width`/`height` 覆盖；无需手动缩放。
 
@@ -84,7 +84,7 @@ pnpm iconify meta acme --name "Acme Pro" --category Interface --tag ui --palette
    ```
 
    该命令会：
-   - 自动发现 `icons/circle-plus.svg` 并新增 `icons["circle-plus"].body`（规范化标记）；
+   - 自动发现 `icons/frame.svg` 并新增 `icons["frame"].body`（规范化标记）；
    - 同步所有图标的 body / 尺寸并重算 `info.total`；`info.version` 缺失时生成确定性的 `0.1.0+<hash>`；
    - 保留已有 `info`、变换属性与 `aliases`。
 
@@ -100,12 +100,12 @@ pnpm iconify meta acme --name "Acme Pro" --category Interface --tag ui --palette
 5. 提交并开 PR：
 
    ```sh
-   git add sets/example/icons/circle-plus.svg sets/example/iconify.json
-   git commit -m "feat(iconify): add example:circle-plus icon"
-   git push -u origin feat/example-circle-plus
+   git add sets/example/icons/frame.svg sets/example/iconify.json
+   git commit -m "feat(iconify): add example:frame icon"
+   git push -u origin feat/example-frame
    ```
 
-   PR 标题示例：`feat(iconify): add example:circle-plus icon`，正文使用 PR 模板并写 `Closes #<issue 号>`。
+   PR 标题示例：`feat(iconify): add example:frame icon`，正文使用 PR 模板并写 `Closes #<issue 号>`。
 
 ### 需要别名（alias）或图标元数据时
 
@@ -114,7 +114,7 @@ pnpm iconify meta acme --name "Acme Pro" --category Interface --tag ui --palette
   ```json
   {
     "aliases": {
-      "plus-circle": { "parent": "circle-plus" }
+      "ring": { "parent": "frame" }
     }
   }
   ```
@@ -124,7 +124,7 @@ pnpm iconify meta acme --name "Acme Pro" --category Interface --tag ui --palette
   ```json
   {
     "icons": {
-      "circle-plus": { "body": "", "hidden": true }
+      "frame": { "body": "", "hidden": true }
     }
   }
   ```
@@ -181,7 +181,7 @@ pnpm iconify meta acme --name "Acme Pro" --category Interface --tag ui --palette
 - **命名**：文件名去掉 `.svg` 即图标名，必须符合图标命名规则且不能与 alias 重名；`icons/` 只允许 `.svg` 文件（忽略隐藏文件）。
 - **尺寸 / viewBox**：必须有 `viewBox="minX minY width height"` 且宽高 > 0；构建时原点统一为 `0 0`（非零原点自动 translate），`width` / `height` 取 viewBox 尺寸。建议使用 24×24；非 24 尺寸会自动写图标级 `width`/`height` 覆盖。
 - **颜色**：规范化不会改色；单色图标使用 `currentColor` 并在 `info.palette` 设为 `false`，多色图标设为 `true` 或 `"only"`。
-- **规范化**：输出 path-only canonical body（`<path>` + 受控展示属性白名单 `d/color/fill*/stroke*/opacity/clip-rule`，4 位小数精度）；基础形状/`g`/`transform`/内联 style 烘焙或转换；移除 `data-*`、`aria-*`、`id`/`class`/`style`、事件属性、注释、`metadata`/`title`/`desc`/`defs`/`script`/`foreignObject`/动画；不支持可见元素与 `url()` 引用报错；属性排序、双引号、空元素自闭合，保证幂等。详见 [packages/iconify/README.md](../packages/iconify/README.md#svg-规范化规则normalizeiconsvg)。
+- **规范化**：输出 path-only canonical body（`<path>` + 受控展示属性白名单 `d/color/fill*/stroke*/opacity/clip-rule`，4 位小数精度）；通用白名单仍保留 `stroke*` 以兼容 line 风格集合，但本仓库 `sets/` 通过 `validate:sets --require-contours` 强制只提交闭合轮廓填充（见上方轮廓规范）。基础形状/`g`/`transform`/内联 style 烘焙或转换；移除 `data-*`、`aria-*`、`id`/`class`/`style`、事件属性、注释、`metadata`/`title`/`desc`/`defs`/`script`/`foreignObject`/动画；不支持可见元素与 `url()` 引用报错；属性排序、双引号、空元素自闭合，保证幂等。详见 [packages/iconify/README.md](../packages/iconify/README.md#svg-规范化规则normalizeiconsvg)。
 
 ## 校验与 CI
 
