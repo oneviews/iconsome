@@ -73,8 +73,15 @@ export type {
   NamespaceSearchOptions,
   NamespaceSearchResult,
 } from './inspect.ts'
-export { ICONIFY_DEPENDS_ON, ICONIFY_PACKAGE_NAME } from './meta.ts'
+export { deleteNamespace, renameNamespace } from './maintain.ts'
 
+export type {
+  DeleteNamespaceOptions,
+  DeleteNamespaceResult,
+  RenameNamespaceOptions,
+  RenameNamespaceResult,
+} from './maintain.ts'
+export { ICONIFY_DEPENDS_ON, ICONIFY_PACKAGE_NAME } from './meta.ts'
 export {
   createNamespaceManifest,
   exportNamespaceSourceFiles,
