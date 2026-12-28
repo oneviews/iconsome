@@ -344,7 +344,8 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
    - 落盘 outline 轮廓化规范与计划（#244）· ✅ 已完成
    - M39 轮廓几何基座
      - M39 轮廓几何基座：下沉多边形内核与轮廓绕向模型（#246）· ✅ 已完成
-   - M40 stroke-to-outline 内核 · ⏳ 待展开
+   - M40 stroke-to-outline 内核
+     - M40 stroke-to-outline 转换内核（#249）· ✅ 已完成
    - M41 编辑器与表达式接入 · ⏳ 待展开
    - M42 资产迁移与校验 · ⏳ 待展开
 2. **compose 输出与资产闭环增强**（Epic [#230](https://github.com/oneviews/iconsome/issues/230)）· ✅ 已完成
@@ -556,3 +557,16 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 - 文档与 changeset 更新
 
 验收：`@iconsome/svg` 提供完整轮廓分析/绕向规范化 API；`@iconsome/weave` 既有导出兼容；`pnpm lint` / `typecheck` / `test` 通过。
+
+## M40 stroke-to-outline 内核（Epic #243 / Task #249）· ✅ 已完成
+
+目标：在 `@iconsome/svg` 提供 SVG Outline Stroke 语义的描边轮廓展开能力，作为 draw / compose / expression 接入与资产迁移的几何内核。
+
+- `packages/svg/src/stroke-outline.ts`：`expandStrokeToOutline(input, options)` 返回 `{ pathData, shape, rings }`
+  - 路径子路径扁平化（M/L/H/V/C/S/Q/T/A/Z，保留开放/闭合状态与零长度子路径）；线段四边形 + join（miter/round/bevel，`miterLimit` 超限回退 bevel）+ cap（butt/round/square，零长度按 cap 输出圆点/方块）
+  - 分片经 `booleanPolygons` 并集消除自交，`rewindContourShape` 归一化 nonzero 绕向，`polygonShapeToPathData` 输出 4 位精度确定性路径
+  - `SvgStrokeOutlineError` 错误码：`invalid-stroke-width` / `invalid-miter-limit` / `unsupported-linecap` / `unsupported-linejoin` / `empty-stroke`
+- 测试：`packages/svg/test/stroke-outline.test.ts` 覆盖 cap/join 组合、闭合外环+内孔绕向、曲线与多子路径、零长度与非法输入、确定性（svg 124 项全部通过）
+- 文档与 changeset 更新
+
+验收：cap/join/闭合/曲线/多子路径输出闭合轮廓，面积/bbox 与绕向断言通过；错误输入有明确错误码；`pnpm lint` / `typecheck` / `test` 通过。

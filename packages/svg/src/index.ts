@@ -147,6 +147,14 @@ export type {
 } from './polygon.ts'
 export { serializeSvg } from './serialize.ts'
 export type { SvgSerializeOptions } from './serialize.ts'
+export { expandStrokeToOutline, SvgStrokeOutlineError } from './stroke-outline.ts'
+export type {
+  StrokeLineCap,
+  StrokeLineJoin,
+  StrokeOutlineErrorCode,
+  StrokeOutlineOptions,
+  StrokeOutlineResult,
+} from './stroke-outline.ts'
 
 export const SVG_PACKAGE_NAME = '@iconsome/svg' as const
 export { getAttribute, getRootElement, isSvgElement } from './types.ts'
