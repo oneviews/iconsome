@@ -1,5 +1,14 @@
 # @iconsome/expression
 
+## 0.5.6
+
+### Patch Changes
+
+- Updated dependencies [dc2f570]
+  - @iconsome/svg@0.8.0
+  - @iconsome/weave@0.2.9
+  - @iconsome/iconify@0.7.5
+
 ## 0.5.5
 
 ### Patch Changes

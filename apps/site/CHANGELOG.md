@@ -1,5 +1,12 @@
 # @iconsome/site
 
+## 0.10.7
+
+### Patch Changes
+
+- @iconsome/expression@0.5.6
+  - @iconsome/iconify@0.7.5
+
 ## 0.10.6
 
 ### Patch Changes

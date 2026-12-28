@@ -1,5 +1,12 @@
 # @iconsome/draw
 
+## 0.15.1
+
+### Patch Changes
+
+- Updated dependencies [dc2f570]
+  - @iconsome/svg@0.8.0
+
 ## 0.15.0
 
 ### Minor Changes
