@@ -1,7 +1,7 @@
 import type { PreviewNamespace } from '@iconsome/iconify'
 import type { GlyphSemantics, NamespaceLexicon } from '@iconsome/lexicon'
-import type { SiteRoute } from './routes.ts'
-import type { SiteData, SiteDerivedGlyph, SiteIcon, SiteIconKind, SiteNamespace } from './site-data.ts'
+import type { SiteRoute, SiteRouteQuery } from './routes.ts'
+import type { SiteData, SiteDerivedGlyph, SiteIcon, SiteIconKind, SiteNamespace, SiteNamespaceSort, SitePaletteFilter } from './site-data.ts'
 import { applySiteThemeToDocument, mountWorkbenchNav } from '@iconsome/ui'
 import {
   buildComposeEditorPath,
@@ -26,8 +26,10 @@ import {
   findNamespace,
   findSiteIcon,
   listSiteCategories,
+  listSiteLicenses,
   listSiteTags,
   searchSiteIcons,
+  sortSiteNamespaces,
 } from './site-data.ts'
 import { buildIconifyHtmlSnippet, buildIconJsonSnippet } from './snippets.ts'
 import {
@@ -156,9 +158,14 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   let homeQuery = ''
   let homeCategory = ''
   let homeTag = ''
+  let homePalette: SitePaletteFilter = ''
+  let homeLicense = ''
+  let homeSort: SiteNamespaceSort = 'name'
   let collectionQuery = ''
   let collectionCategory = ''
   let collectionTag = ''
+  let collectionPalette: SitePaletteFilter = ''
+  let collectionLicense = ''
   let collectionKind: SiteIconKind = 'all'
   let namespaceQuery = ''
   let namespaceKind: SiteIconKind = 'all'
@@ -216,12 +223,139 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     setCurrent(navCollection, route.view === 'collection')
   }
 
+  function querySignature(query: SiteRouteQuery | undefined): string {
+    if (!query)
+      return ''
+    return JSON.stringify([
+      query.s ?? '',
+      query.kind ?? '',
+      query.category ?? '',
+      query.tag ?? '',
+      query.palette ?? '',
+      query.license ?? '',
+      query.sort ?? '',
+    ])
+  }
+
   function viewKey(next: SiteRoute): string {
     if (next.view === 'home')
-      return 'home'
+      return `home:${querySignature(next.query)}`
     if (next.view === 'collection')
-      return 'collection'
-    return `namespace:${next.prefix}`
+      return `collection:${querySignature(next.query)}`
+    return `namespace:${next.prefix}:${querySignature(next.query)}`
+  }
+
+  function applyRouteQuery(next: SiteRoute): void {
+    const query = next.query ?? {}
+    if (next.view === 'home') {
+      homeQuery = query.s ?? ''
+      homeCategory = query.category ?? ''
+      homeTag = query.tag ?? ''
+      homePalette = (query.palette ?? '') as SitePaletteFilter
+      homeLicense = query.license ?? ''
+      homeSort = (query.sort ?? 'name') as SiteNamespaceSort
+    }
+    else if (next.view === 'collection') {
+      collectionQuery = query.s ?? ''
+      collectionCategory = query.category ?? ''
+      collectionTag = query.tag ?? ''
+      collectionPalette = (query.palette ?? '') as SitePaletteFilter
+      collectionLicense = query.license ?? ''
+      collectionKind = query.kind ?? 'all'
+    }
+    else {
+      namespaceQuery = query.s ?? ''
+      namespaceKind = query.kind ?? 'all'
+    }
+  }
+
+  function currentQuery(): SiteRouteQuery {
+    const query: SiteRouteQuery = {}
+    if (route.view === 'home') {
+      if (homeQuery.trim() !== '')
+        query.s = homeQuery
+      if (homeCategory)
+        query.category = homeCategory
+      if (homeTag)
+        query.tag = homeTag
+      if (homePalette)
+        query.palette = homePalette
+      if (homeLicense)
+        query.license = homeLicense
+      if (homeSort !== 'name')
+        query.sort = homeSort
+    }
+    else if (route.view === 'collection') {
+      if (collectionQuery.trim() !== '')
+        query.s = collectionQuery
+      if (collectionKind !== 'all')
+        query.kind = collectionKind
+      if (collectionCategory)
+        query.category = collectionCategory
+      if (collectionTag)
+        query.tag = collectionTag
+      if (collectionPalette)
+        query.palette = collectionPalette
+      if (collectionLicense)
+        query.license = collectionLicense
+    }
+    else {
+      if (namespaceQuery.trim() !== '')
+        query.s = namespaceQuery
+      if (namespaceKind !== 'all')
+        query.kind = namespaceKind
+    }
+    return query
+  }
+
+  function routeWithQuery(query: SiteRouteQuery): SiteRoute {
+    const hasQuery = Object.keys(query).length > 0
+    if (route.view === 'home') {
+      return hasQuery
+        ? { view: 'home', query }
+        : { view: 'home' }
+    }
+    if (route.view === 'collection') {
+      return hasQuery
+        ? { view: 'collection', query }
+        : { view: 'collection' }
+    }
+    const base: SiteRoute = route.icon === undefined
+      ? { view: 'namespace', prefix: route.prefix }
+      : { view: 'namespace', prefix: route.prefix, icon: route.icon }
+    if (hasQuery)
+      base.query = query
+    return base
+  }
+
+  function syncRouteQuery(): void {
+    const target = routeWithQuery(currentQuery())
+    const hash = buildSiteHash(target)
+    if (window.location.hash !== hash)
+      window.history.replaceState(null, '', hash)
+  }
+
+  function namespaceRouteQuery(): SiteRouteQuery {
+    const query: SiteRouteQuery = {}
+    if (namespaceQuery.trim() !== '')
+      query.s = namespaceQuery
+    if (namespaceKind !== 'all')
+      query.kind = namespaceKind
+    return query
+  }
+
+  function buildIconHash(icon: SiteIcon): string {
+    const query = route.view === 'namespace' && route.prefix === icon.namespace
+      ? namespaceRouteQuery()
+      : {}
+    return buildSiteHash({
+      view: 'namespace',
+      prefix: icon.namespace,
+      icon: icon.name,
+      ...(Object.keys(query).length > 0
+        ? { query }
+        : {}),
+    })
   }
 
   function renderRoute(): void {
@@ -229,6 +363,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     const nextKey = viewKey(next)
     const sameView = nextKey === renderedViewKey
     route = next
+    applyRouteQuery(next)
     updateNavState()
     if (route.view === 'collection') {
       if (!sameView) {
@@ -242,8 +377,6 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       const namespace = findNamespace(data, route.prefix)
       if (namespace) {
         if (!sameView) {
-          namespaceQuery = ''
-          namespaceKind = 'all'
           renderedViewKey = nextKey
           renderNamespaceView(namespace)
         }
@@ -319,9 +452,34 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     </div>`
   }
 
+  function renderPaletteOptions(value: SitePaletteFilter): string {
+    const options: Array<[SitePaletteFilter, string]> = [
+      ['', '全部'],
+      ['palette', '多色'],
+      ['mono', '单色'],
+      ['only', '纯多色'],
+    ]
+    return options.map(([option, label]) => `<option value="${option}"${option === value
+      ? ' selected'
+      : ''}>${label}</option>`).join('')
+  }
+
+  function renderSortOptions(value: SiteNamespaceSort): string {
+    const options: Array<[SiteNamespaceSort, string]> = [
+      ['name', '名称'],
+      ['icons', '图标数'],
+      ['aliases', '别名数'],
+      ['total', '条目总数'],
+    ]
+    return options.map(([option, label]) => `<option value="${option}"${option === value
+      ? ' selected'
+      : ''}>${label}</option>`).join('')
+  }
+
   function renderHomeFilters(): string {
     const categories = listSiteCategories(data)
     const tags = listSiteTags(data)
+    const licenses = listSiteLicenses(data)
     const active = homeFiltersActive()
     return `<div class="filter-bar" data-role="home-filters">
       <label class="filter-field">
@@ -342,6 +500,23 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
             : ''}>${escapeHtml(tag)}</option>`).join('')}
         </select>
       </label>
+      <label class="filter-field">
+        <span>色彩</span>
+        <select data-filter="home-palette" aria-label="按 palette 筛选">${renderPaletteOptions(homePalette)}</select>
+      </label>
+      <label class="filter-field">
+        <span>许可</span>
+        <select data-filter="home-license" aria-label="按许可筛选">
+          <option value="">全部许可</option>
+          ${licenses.map(license => `<option value="${escapeHtml(license)}"${license === homeLicense
+            ? ' selected'
+            : ''}>${escapeHtml(license)}</option>`).join('')}
+        </select>
+      </label>
+      <label class="filter-field">
+        <span>排序</span>
+        <select data-filter="home-sort" aria-label="命名空间排序">${renderSortOptions(homeSort)}</select>
+      </label>
       <button type="button" class="mini-button" data-action="clear-home-filters"${active
         ? ''
         : ' disabled'}>清除筛选</button>
@@ -349,7 +524,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   }
 
   function homeFiltersActive(): boolean {
-    return homeQuery.trim() !== '' || homeCategory !== '' || homeTag !== ''
+    return homeQuery.trim() !== '' || homeCategory !== '' || homeTag !== '' || homePalette !== '' || homeLicense !== ''
   }
 
   function syncHomeFilterControls(): void {
@@ -362,6 +537,15 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     const tagSelect = view.querySelector<HTMLSelectElement>('[data-filter="home-tag"]')
     if (tagSelect && tagSelect.value !== homeTag)
       tagSelect.value = homeTag
+    const paletteSelect = view.querySelector<HTMLSelectElement>('[data-filter="home-palette"]')
+    if (paletteSelect && paletteSelect.value !== homePalette)
+      paletteSelect.value = homePalette
+    const licenseSelect = view.querySelector<HTMLSelectElement>('[data-filter="home-license"]')
+    if (licenseSelect && licenseSelect.value !== homeLicense)
+      licenseSelect.value = homeLicense
+    const sortSelect = view.querySelector<HTMLSelectElement>('[data-filter="home-sort"]')
+    if (sortSelect && sortSelect.value !== homeSort)
+      sortSelect.value = homeSort
   }
 
   function renderHomeContent(): void {
@@ -370,12 +554,15 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       return
     syncHomeFilterControls()
     if (!homeFiltersActive()) {
-      container.innerHTML = `<h2 class="section-title">全部命名空间</h2><div class="namespace-grid">${data.namespaces.map(renderNamespaceCard).join('')}</div>`
+      const sorted = sortSiteNamespaces(data.namespaces, homeSort)
+      container.innerHTML = `<h2 class="section-title">全部命名空间</h2><div class="namespace-grid">${sorted.map(renderNamespaceCard).join('')}</div>`
       return
     }
     const results = searchSiteIcons(data, homeQuery, {
       category: homeCategory || undefined,
       tag: homeTag || undefined,
+      palette: homePalette || undefined,
+      license: homeLicense || undefined,
     })
     const filters = [
       homeCategory
@@ -383,6 +570,12 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         : '',
       homeTag
         ? `标签：${homeTag}`
+        : '',
+      homePalette
+        ? `色彩：${homePalette}`
+        : '',
+      homeLicense
+        ? `许可：${homeLicense}`
         : '',
     ].filter(Boolean)
     const queryNote = homeQuery.trim() === ''
@@ -400,6 +593,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   function renderCollectionFilters(): string {
     const categories = listSiteCategories(data)
     const tags = listSiteTags(data)
+    const licenses = listSiteLicenses(data)
     const active = collectionFiltersActive()
     return `<div class="filter-bar" data-role="collection-filters">
       <label class="filter-field">
@@ -420,6 +614,19 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
             : ''}>${escapeHtml(tag)}</option>`).join('')}
         </select>
       </label>
+      <label class="filter-field">
+        <span>色彩</span>
+        <select data-filter="collection-palette" aria-label="按 palette 筛选全部图标">${renderPaletteOptions(collectionPalette)}</select>
+      </label>
+      <label class="filter-field">
+        <span>许可</span>
+        <select data-filter="collection-license" aria-label="按许可筛选全部图标">
+          <option value="">全部许可</option>
+          ${licenses.map(license => `<option value="${escapeHtml(license)}"${license === collectionLicense
+            ? ' selected'
+            : ''}>${escapeHtml(license)}</option>`).join('')}
+        </select>
+      </label>
       <button type="button" class="mini-button" data-action="clear-collection-filters"${active
         ? ''
         : ' disabled'}>清除筛选</button>
@@ -427,7 +634,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   }
 
   function collectionFiltersActive(): boolean {
-    return collectionQuery.trim() !== '' || collectionCategory !== '' || collectionTag !== ''
+    return collectionQuery.trim() !== '' || collectionCategory !== '' || collectionTag !== '' || collectionPalette !== '' || collectionLicense !== ''
   }
 
   function renderCollectionView(): void {
@@ -468,10 +675,18 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     const tagSelect = view.querySelector<HTMLSelectElement>('[data-filter="collection-tag"]')
     if (tagSelect && tagSelect.value !== collectionTag)
       tagSelect.value = collectionTag
+    const paletteSelect = view.querySelector<HTMLSelectElement>('[data-filter="collection-palette"]')
+    if (paletteSelect && paletteSelect.value !== collectionPalette)
+      paletteSelect.value = collectionPalette
+    const licenseSelect = view.querySelector<HTMLSelectElement>('[data-filter="collection-license"]')
+    if (licenseSelect && licenseSelect.value !== collectionLicense)
+      licenseSelect.value = collectionLicense
 
     const allFiltered = searchSiteIcons(data, collectionQuery, {
       category: collectionCategory || undefined,
       tag: collectionTag || undefined,
+      palette: collectionPalette || undefined,
+      license: collectionLicense || undefined,
     })
     const iconCount = allFiltered.filter(icon => !icon.isAlias).length
     const aliasCount = allFiltered.length - iconCount
@@ -772,7 +987,14 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     hideDialogElement()
     currentIcon = null
     if (route.view === 'namespace' && route.icon) {
-      const target = buildSiteHash({ view: 'namespace', prefix: route.prefix })
+      const query = namespaceRouteQuery()
+      const target = buildSiteHash({
+        view: 'namespace',
+        prefix: route.prefix,
+        ...(Object.keys(query).length > 0
+          ? { query }
+          : {}),
+      })
       if (window.location.hash !== target)
         window.location.hash = target
     }
@@ -784,7 +1006,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   }
 
   function iconDeepLink(icon: SiteIcon): string {
-    const hash = buildSiteHash({ view: 'namespace', prefix: icon.namespace, icon: icon.name })
+    const hash = buildIconHash(icon)
     return `${window.location.origin}${window.location.pathname}${hash}`
   }
 
@@ -796,7 +1018,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       const icon = findSiteIcon(data, reference)
       if (!icon)
         return
-      const hash = buildSiteHash({ view: 'namespace', prefix: icon.namespace, icon: icon.name })
+      const hash = buildIconHash(icon)
       if (window.location.hash === hash)
         openIconDialog(icon)
       else
@@ -808,20 +1030,26 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       homeQuery = ''
       homeCategory = ''
       homeTag = ''
+      homePalette = ''
+      homeLicense = ''
       const searchInput = view.querySelector<HTMLInputElement>('[data-role="site-search"]')
       if (searchInput)
         searchInput.value = ''
       refreshResults()
+      syncRouteQuery()
       return
     }
     if (action === 'clear-collection-filters') {
       collectionQuery = ''
       collectionCategory = ''
       collectionTag = ''
+      collectionPalette = ''
+      collectionLicense = ''
       const searchInput = view.querySelector<HTMLInputElement>('[data-role="site-search"]')
       if (searchInput)
         searchInput.value = ''
       refreshResults()
+      syncRouteQuery()
       return
     }
     const collectionKindButton = target?.closest<HTMLElement>('[data-collection-kind]')
@@ -829,6 +1057,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     if (collectionKindValue === 'all' || collectionKindValue === 'icons' || collectionKindValue === 'aliases') {
       collectionKind = collectionKindValue
       refreshResults()
+      syncRouteQuery()
       return
     }
     const kindButton = target?.closest<HTMLElement>('[data-kind]')
@@ -836,6 +1065,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     if (kind === 'all' || kind === 'icons' || kind === 'aliases') {
       namespaceKind = kind
       refreshResults()
+      syncRouteQuery()
     }
   })
 
@@ -850,6 +1080,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     else
       namespaceQuery = input.value
     refreshResults()
+    syncRouteQuery()
   })
 
   view.addEventListener('change', (event) => {
@@ -863,6 +1094,18 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       homeTag = select!.value
       refreshResults()
     }
+    else if (filter === 'home-palette') {
+      homePalette = select!.value as SitePaletteFilter
+      refreshResults()
+    }
+    else if (filter === 'home-license') {
+      homeLicense = select!.value
+      refreshResults()
+    }
+    else if (filter === 'home-sort') {
+      homeSort = select!.value as SiteNamespaceSort
+      refreshResults()
+    }
     else if (filter === 'collection-category') {
       collectionCategory = select!.value
       refreshResults()
@@ -871,6 +1114,18 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       collectionTag = select!.value
       refreshResults()
     }
+    else if (filter === 'collection-palette') {
+      collectionPalette = select!.value as SitePaletteFilter
+      refreshResults()
+    }
+    else if (filter === 'collection-license') {
+      collectionLicense = select!.value
+      refreshResults()
+    }
+    else {
+      return
+    }
+    syncRouteQuery()
   })
 
   dialog.addEventListener('click', (event) => {

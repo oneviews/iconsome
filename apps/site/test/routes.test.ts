@@ -53,3 +53,56 @@ test('parses and builds the standalone collection route', () => {
   assert.deepEqual(parseSiteHash('#/icons/extra'), { view: 'home' })
   assert.deepEqual(parseSiteHash('#/icons/extra/more'), { view: 'home' })
 })
+
+test('parses and builds route query parameters for icones-style filtering', () => {
+  const collection = parseSiteHash('#/icons?s=home&kind=icons&category=General&tag=demo&palette=palette&license=MIT&sort=icons')
+  assert.deepEqual(collection, {
+    view: 'collection',
+    query: {
+      s: 'home',
+      kind: 'icons',
+      category: 'General',
+      tag: 'demo',
+      palette: 'palette',
+      license: 'MIT',
+      sort: 'icons',
+    },
+  })
+  assert.equal(
+    buildSiteHash({
+      view: 'collection',
+      query: {
+        s: 'home',
+        kind: 'icons',
+        category: 'General',
+        tag: 'demo',
+        palette: 'palette',
+        license: 'MIT',
+        sort: 'icons',
+      },
+    }),
+    '#/icons?s=home&kind=icons&category=General&tag=demo&palette=palette&license=MIT&sort=icons',
+  )
+  assert.deepEqual(parseSiteHash('#/example?s=check&kind=aliases'), {
+    view: 'namespace',
+    prefix: 'example',
+    query: { s: 'check', kind: 'aliases' },
+  })
+  assert.deepEqual(parseSiteHash('#/example/check?s=check&kind=icons'), {
+    view: 'namespace',
+    prefix: 'example',
+    icon: 'check',
+    query: { s: 'check', kind: 'icons' },
+  })
+  assert.deepEqual(parseSiteHash('#/?s=heart&sort=total'), {
+    view: 'home',
+    query: { s: 'heart', sort: 'total' },
+  })
+  assert.deepEqual(parseSiteHash('#/icons?kind=bad&palette=unknown&sort=wrong&license=&category='), {
+    view: 'collection',
+  })
+  assert.deepEqual(parseSiteHash('#/example?s=&kind=all'), {
+    view: 'namespace',
+    prefix: 'example',
+  })
+})
