@@ -78,6 +78,8 @@ export interface SetNamespaceIconOptions {
   width?: number
   height?: number
   force?: boolean
+  /** Optional transform metadata copied onto the icon entry. */
+  metadata?: Pick<NamespaceEntryPatch, 'hidden' | 'rotate' | 'hFlip' | 'vFlip' | 'left' | 'top' | 'right' | 'bottom'>
 }
 
 export interface SetNamespaceIconResult {
@@ -333,6 +335,9 @@ export function setNamespaceIcon(manifest: IconifyJSON, options: SetNamespaceIco
       if (Object.hasOwn(existing, key))
         entry[key] = (existing as unknown as Record<string, unknown>)[key]
     }
+  }
+  else if (options.metadata) {
+    applyEntryPatch(entry, options.metadata, [])
   }
   next.icons[options.name] = entry as unknown as IconifyIcon
 

@@ -196,7 +196,7 @@ site     ──▶ iconify, lexicon, expression, ui
     - CLI 读取/导出与静态索引增强（[#268](https://github.com/oneviews/iconsome/issues/268)）· ✅ 已完成
     - 站点查询对齐 icones 与 URL 过滤（[#267](https://github.com/oneviews/iconsome/issues/267)）· ✅ 已完成
   - M45 命名空间写操作与依赖安全
-    - CLI 导入/克隆与批量图标导入（[#269](https://github.com/oneviews/iconsome/issues/269)）· ⏳ 待开始
+    - CLI 导入/克隆与批量图标导入（[#269](https://github.com/oneviews/iconsome/issues/269)）· ✅ 已完成
     - CLI 命名空间重命名/删除与依赖安全（[#270](https://github.com/oneviews/iconsome/issues/270)）· ⏳ 待开始
     - CLI 图标元数据编辑与 meta 扩展（[#272](https://github.com/oneviews/iconsome/issues/272)）· ⏳ 待开始
   - M46 站点命名空间工作台

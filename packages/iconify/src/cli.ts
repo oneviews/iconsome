@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import type { BuiltNamespace } from './build.ts'
 import type { NamespaceValidationResult, ValidationIssue } from './validate.ts'
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
@@ -19,6 +19,7 @@ import { readDerivedManifestFile, writeDerivedNamespace } from './derived.ts'
 import { exportNamespace, inspectNamespace, searchNamespaceEntries } from './inspect.ts'
 import { ICONIFY_JSON_FILENAME } from './schema.ts'
 import { matchesSearchTokens, tokenizeSearchQuery } from './search.ts'
+import { addIconsBatch, cloneNamespace, importNamespace } from './transfer.ts'
 import { validateNamespaceDirectory, validateSetsRoot } from './validate.ts'
 
 const DEFAULT_SETS_PATH = fileURLToPath(new URL('../../../sets', import.meta.url))
@@ -76,19 +77,59 @@ const INIT_USAGE = `用法：iconify init <prefix> [选项]
   2  参数错误
 `
 
-const ADD_USAGE = `用法：iconify add <prefix> <icon-name> <svg-file> [选项]
+const ADD_USAGE = `用法：iconify add <prefix> ( <icon-name> <svg-file> | --from-dir <dir> | <name>=<svg-file>... ) [选项]
 
-将 SVG 文件规范化后写入 sets/<prefix>/icons/<icon-name>.svg，并通过构建同步 iconify.json
-（body、尺寸覆盖、info.total、info.version）。
+将单个或多个 SVG 文件规范化后写入 sets/<prefix>/icons/<name>.svg，并通过构建同步 iconify.json
+（body、尺寸覆盖、info.total、info.version）。批量模式整体原子提交，任一失败不留下半成品。
 
 选项：
-  --sets <dir>  sets 根目录（默认：sets）
-  --force       覆盖已存在的同名图标（保留 iconify.json 中已有的图标元数据）
-  -h, --help    显示帮助
+  --from-dir <dir>  批量导入目录下的 *.svg（文件名去掉 .svg 即图标名）
+  --sets <dir>      sets 根目录（默认：sets）
+  --force           覆盖已存在的同名图标（保留已有图标元数据）
+  --dry-run         只校验与统计，不写入文件
+  --json            以 JSON 输出结果
+  -h, --help        显示帮助
 
 退出码：
   0  添加/更新成功
   1  添加失败（命名空间或源文件缺失、图标冲突、构建失败等）
+  2  参数错误
+`
+
+const IMPORT_USAGE = `用法：iconify import <prefix> <source> [选项]
+
+从标准 Iconify JSON 文件、命名空间 bundle 目录（iconify.json + icons/*.svg）或裸 SVG 目录导入命名空间。
+
+选项：
+  --sets <dir>       sets 根目录（默认：sets）
+  --mode <mode>      create | merge | replace（默认：create；--force 且目标存在时默认 replace）
+  --force            覆盖已存在图标/别名或替换已存在命名空间（mode=merge 时仅覆盖冲突条目）
+  --dry-run          只校验与统计，不写入目标命名空间
+  --json             以 JSON 输出结果
+  -h, --help         显示帮助
+
+退出码：
+  0  导入成功
+  1  导入失败（源缺失/无效、目标冲突、构建失败等）
+  2  参数错误
+`
+
+const CLONE_USAGE = `用法：iconify clone <source-prefix> <target-prefix> [选项]
+
+将已有命名空间复制为新 prefix（重写 iconify.json 的 prefix，复制图标源文件与可选 lexicon/README）。
+
+选项：
+  --sets <dir>        sets 根目录（默认：sets）
+  --name <name>       新命名空间显示名称（默认沿用源 info.name）
+  --with-lexicon      同时复制并重写 lexicon.json 的 prefix
+  --force             目标已存在时替换目标（原子替换）
+  --dry-run           只校验与统计，不写入目标命名空间
+  --json              以 JSON 输出结果
+  -h, --help          显示帮助
+
+退出码：
+  0  复制成功
+  1  复制失败（源不存在、目标冲突、构建失败等）
   2  参数错误
 `
 
@@ -250,7 +291,9 @@ const DERIVED_USAGE = `用法：iconify derived <manifest-file> [选项]
 const USAGE = `用法：iconify validate [选项] [路径...]
       iconify build [选项] [路径...]
       iconify init <prefix> [选项]
-      iconify add <prefix> <icon-name> <svg-file> [选项]
+      iconify add <prefix> ( <icon-name> <svg-file> | --from-dir <dir> | <name>=<svg-file>... ) [选项]
+      iconify import <prefix> <source> [选项]
+      iconify clone <source-prefix> <target-prefix> [选项]
       iconify alias <prefix> <alias-name> <parent> [选项]
       iconify remove <prefix> <name> [选项]
       iconify meta <prefix> [选项]
@@ -265,6 +308,8 @@ const USAGE = `用法：iconify validate [选项] [路径...]
   build     构建命名空间产物与预览数据（详见 iconify build --help）
   init      创建命名空间脚手架（详见 iconify init --help）
   add       添加/替换图标源文件并同步 iconify.json（详见 iconify add --help）
+  import    从 Iconify JSON / bundle / SVG 目录导入命名空间（详见 iconify import --help）
+  clone     复制命名空间到新 prefix（详见 iconify clone --help）
   alias     添加/更新别名（详见 iconify alias --help）
   remove    移除图标或别名（详见 iconify remove --help）
   meta      更新命名空间 info 元数据（详见 iconify meta --help）
@@ -309,8 +354,35 @@ interface AddCliOptions {
   prefix?: string
   iconName?: string
   svgPath?: string
+  fromDir?: string
+  entries?: Array<{ name: string, file: string }>
   setsRoot?: string
   force: boolean
+  dryRun: boolean
+  json: boolean
+  help: boolean
+}
+
+interface ImportCliOptions {
+  prefix?: string
+  source?: string
+  setsRoot?: string
+  mode?: 'create' | 'merge' | 'replace'
+  force: boolean
+  dryRun: boolean
+  json: boolean
+  help: boolean
+}
+
+interface CloneCliOptions {
+  sourcePrefix?: string
+  targetPrefix?: string
+  setsRoot?: string
+  name?: string
+  withLexicon: boolean
+  force: boolean
+  dryRun: boolean
+  json: boolean
   help: boolean
 }
 
@@ -405,6 +477,10 @@ export function runCli(argv: string[]): number {
     return runInitCli(rest)
   if (first === 'add')
     return runAddCli(rest)
+  if (first === 'import')
+    return runImportCli(rest)
+  if (first === 'clone')
+    return runCloneCli(rest)
   if (first === 'alias')
     return runAliasCli(rest)
   if (first === 'remove')
@@ -625,8 +701,8 @@ function runAddCli(argv: string[]): number {
     console.log(ADD_USAGE)
     return 0
   }
-  if (!parsed.prefix || !parsed.iconName || !parsed.svgPath) {
-    console.error('参数不足：需要 <prefix> <icon-name> <svg-file>')
+  if (!parsed.prefix) {
+    console.error('缺少命名空间 prefix')
     console.error(ADD_USAGE)
     return 2
   }
@@ -636,6 +712,66 @@ function runAddCli(argv: string[]): number {
     ? resolve(baseDir, parsed.setsRoot)
     : DEFAULT_SETS_PATH
   try {
+    const batchMode = parsed.fromDir !== undefined || parsed.entries !== undefined || parsed.dryRun || parsed.json
+    if (batchMode) {
+      let icons: Array<{ name: string, svgPath: string }>
+      if (parsed.fromDir !== undefined) {
+        const directory = resolve(baseDir, parsed.fromDir)
+        if (!existsSync(directory) || !statSync(directory).isDirectory()) {
+          console.error(`添加图标失败：${parsed.fromDir} 不是目录`)
+          return 1
+        }
+        icons = readdirSync(directory, { withFileTypes: true })
+          .filter(entry => entry.isFile() && !entry.name.startsWith('.') && entry.name.toLowerCase().endsWith('.svg'))
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map(entry => ({
+            name: entry.name.slice(0, -'.svg'.length),
+            svgPath: join(directory, entry.name),
+          }))
+        if (icons.length === 0) {
+          console.error(`添加图标失败：目录中没有 SVG 文件（${parsed.fromDir}）`)
+          return 1
+        }
+      }
+      else if (parsed.entries !== undefined) {
+        icons = parsed.entries.map(entry => ({
+          name: entry.name,
+          svgPath: resolve(baseDir, entry.file),
+        }))
+      }
+      else {
+        icons = [
+          {
+            name: parsed.iconName!,
+            svgPath: parsed.svgPath!,
+          },
+        ]
+      }
+      const result = addIconsBatch({
+        prefix: parsed.prefix,
+        setsRoot,
+        icons,
+        force: parsed.force,
+        dryRun: parsed.dryRun,
+      })
+      if (parsed.json) {
+        console.log(JSON.stringify(result, null, 2))
+        return 0
+      }
+      const label = result.dryRun ? '[DRY-RUN]' : '[BATCH]'
+      for (const name of result.added)
+        console.log(`[ADDED] ${result.prefix}:${name}`)
+      for (const name of result.updated)
+        console.log(`[UPDATED] ${result.prefix}:${name}`)
+      console.log(`${label} ${result.prefix}（新增 ${result.added.length}，更新 ${result.updated.length}，icons: ${result.iconCount}, aliases: ${result.aliasCount}, version: ${result.version ?? '-'}）`)
+      return 0
+    }
+
+    if (!parsed.iconName || !parsed.svgPath) {
+      console.error('参数不足：需要 <prefix> <icon-name> <svg-file>')
+      console.error(ADD_USAGE)
+      return 2
+    }
     const result = addIconToNamespace({
       prefix: parsed.prefix,
       iconName: parsed.iconName,
@@ -652,6 +788,101 @@ function runAddCli(argv: string[]): number {
   }
   catch (error) {
     reportContributeError('添加图标失败', error)
+    return 1
+  }
+}
+
+function runImportCli(argv: string[]): number {
+  const parsed = parseImportArgs(argv)
+  if ('error' in parsed) {
+    console.error(parsed.error)
+    console.error(IMPORT_USAGE)
+    return 2
+  }
+  if (parsed.help) {
+    console.log(IMPORT_USAGE)
+    return 0
+  }
+  if (!parsed.prefix || !parsed.source) {
+    console.error('参数不足：需要 <prefix> <source>')
+    console.error(IMPORT_USAGE)
+    return 2
+  }
+  const baseDir = defaultBaseDir()
+  const setsRoot = parsed.setsRoot
+    ? resolve(baseDir, parsed.setsRoot)
+    : DEFAULT_SETS_PATH
+  try {
+    const result = importNamespace({
+      prefix: parsed.prefix,
+      sourcePath: resolve(baseDir, parsed.source),
+      setsRoot,
+      ...(parsed.mode !== undefined
+        ? { mode: parsed.mode }
+        : {}),
+      force: parsed.force,
+      dryRun: parsed.dryRun,
+    })
+    if (parsed.json) {
+      console.log(JSON.stringify(result, null, 2))
+      return 0
+    }
+    const label = result.dryRun ? '[DRY-RUN]' : '[IMPORTED]'
+    console.log(`${label} ${result.prefix} <- ${displayCliPath(result.sourcePath, baseDir)} (source: ${result.sourceKind}, mode: ${result.mode}, icons: +${result.addedIcons.length} ~${result.updatedIcons.length} skip ${result.skippedIcons.length}, aliases: +${result.addedAliases.length} ~${result.updatedAliases.length} skip ${result.skippedAliases.length}, version: ${result.version ?? '-'})`)
+    if (result.lexiconCopied)
+      console.log('  lexicon.json 已复制并重写 prefix')
+    for (const conflict of result.conflicts)
+      console.log(`  conflict ${conflict.kind} ${conflict.name} (${conflict.reason})`)
+    return 0
+  }
+  catch (error) {
+    reportContributeError('导入失败', error)
+    return 1
+  }
+}
+
+function runCloneCli(argv: string[]): number {
+  const parsed = parseCloneArgs(argv)
+  if ('error' in parsed) {
+    console.error(parsed.error)
+    console.error(CLONE_USAGE)
+    return 2
+  }
+  if (parsed.help) {
+    console.log(CLONE_USAGE)
+    return 0
+  }
+  if (!parsed.sourcePrefix || !parsed.targetPrefix) {
+    console.error('参数不足：需要 <source-prefix> <target-prefix>')
+    console.error(CLONE_USAGE)
+    return 2
+  }
+  const baseDir = defaultBaseDir()
+  const setsRoot = parsed.setsRoot
+    ? resolve(baseDir, parsed.setsRoot)
+    : DEFAULT_SETS_PATH
+  try {
+    const result = cloneNamespace({
+      sourcePrefix: parsed.sourcePrefix,
+      targetPrefix: parsed.targetPrefix,
+      setsRoot,
+      ...(parsed.name !== undefined
+        ? { name: parsed.name }
+        : {}),
+      withLexicon: parsed.withLexicon,
+      force: parsed.force,
+      dryRun: parsed.dryRun,
+    })
+    if (parsed.json) {
+      console.log(JSON.stringify(result, null, 2))
+      return 0
+    }
+    const label = result.dryRun ? '[DRY-RUN]' : '[CLONED]'
+    console.log(`${label} ${result.sourcePrefix} -> ${result.targetPrefix} (${displayCliPath(result.directory, baseDir)}, icons: ${result.iconCount}, aliases: ${result.aliasCount}, lexicon: ${result.lexiconCopied ? 'copied' : 'skipped'}, readme: ${result.readmeCopied ? 'copied' : 'skipped'}, version: ${result.version ?? '-'})`)
+    return 0
+  }
+  catch (error) {
+    reportContributeError('复制命名空间失败', error)
     return 1
   }
 }
@@ -767,7 +998,12 @@ function parseInitArgs(argv: string[]): InitCliOptions | { error: string } {
 }
 
 function parseAddArgs(argv: string[]): AddCliOptions | { error: string } {
-  const options: AddCliOptions = { force: false, help: false }
+  const options: AddCliOptions = {
+    force: false,
+    dryRun: false,
+    json: false,
+    help: false,
+  }
   const positionals: string[] = []
   let positionalOnly = false
   for (let i = 0; i < argv.length; i++) {
@@ -784,6 +1020,14 @@ function parseAddArgs(argv: string[]): AddCliOptions | { error: string } {
       options.force = true
       continue
     }
+    if (!positionalOnly && arg === '--dry-run') {
+      options.dryRun = true
+      continue
+    }
+    if (!positionalOnly && arg === '--json') {
+      options.json = true
+      continue
+    }
     if (!positionalOnly && (arg === '--sets' || arg.startsWith('--sets='))) {
       const result = readOptionValue(arg, argv, i)
       if (result.error)
@@ -792,19 +1036,182 @@ function parseAddArgs(argv: string[]): AddCliOptions | { error: string } {
       options.setsRoot = result.value
       continue
     }
+    if (!positionalOnly && (arg === '--from-dir' || arg.startsWith('--from-dir='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.fromDir = result.value
+      continue
+    }
     if (!positionalOnly && arg.startsWith('-'))
       return { error: `未知选项：${arg}` }
     positionals.push(arg)
   }
   if (options.help)
     return options
+  if (options.fromDir !== undefined) {
+    if (positionals.length === 0)
+      return { error: '缺少命名空间 prefix' }
+    if (positionals.length > 1)
+      return { error: `--from-dir 模式不接受额外位置参数：${positionals.slice(1).join(' ')}` }
+    options.prefix = positionals[0]
+    return options
+  }
+  if (positionals.length === 0)
+    return { error: '缺少命名空间 prefix' }
+  options.prefix = positionals[0]
+  const rest = positionals.slice(1)
+  if (rest.length >= 1 && rest.every(item => item.includes('='))) {
+    const entries: Array<{ name: string, file: string }> = []
+    for (const item of rest) {
+      const equals = item.indexOf('=')
+      const name = item.slice(0, equals).trim()
+      const file = item.slice(equals + 1).trim()
+      if (!name || !file)
+        return { error: `无效的 name=file.svg 参数："${item}"` }
+      entries.push({ name, file })
+    }
+    options.entries = entries
+    return options
+  }
   if (positionals.length < 3)
     return { error: '参数不足：需要 <prefix> <icon-name> <svg-file>' }
   if (positionals.length > 3)
     return { error: `多余的参数：${positionals.slice(3).join(' ')}` }
-  options.prefix = positionals[0]
   options.iconName = positionals[1]
   options.svgPath = positionals[2]
+  return options
+}
+
+function parseImportArgs(argv: string[]): ImportCliOptions | { error: string } {
+  const options: ImportCliOptions = {
+    force: false,
+    dryRun: false,
+    json: false,
+    help: false,
+  }
+  const positionals: string[] = []
+  let positionalOnly = false
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!
+    if (!positionalOnly && arg === '--') {
+      positionalOnly = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--help' || arg === '-h')) {
+      options.help = true
+      continue
+    }
+    if (!positionalOnly && arg === '--force') {
+      options.force = true
+      continue
+    }
+    if (!positionalOnly && arg === '--dry-run') {
+      options.dryRun = true
+      continue
+    }
+    if (!positionalOnly && arg === '--json') {
+      options.json = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--sets' || arg.startsWith('--sets='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.setsRoot = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--mode' || arg.startsWith('--mode='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      if (result.value !== 'create' && result.value !== 'merge' && result.value !== 'replace')
+        return { error: '--mode 只能是 create | merge | replace' }
+      options.mode = result.value
+      continue
+    }
+    if (!positionalOnly && arg.startsWith('-'))
+      return { error: `未知选项：${arg}` }
+    positionals.push(arg)
+  }
+  if (options.help)
+    return options
+  if (positionals.length < 2)
+    return { error: '参数不足：需要 <prefix> <source>' }
+  if (positionals.length > 2)
+    return { error: `多余的参数：${positionals.slice(2).join(' ')}` }
+  options.prefix = positionals[0]
+  options.source = positionals[1]
+  return options
+}
+
+function parseCloneArgs(argv: string[]): CloneCliOptions | { error: string } {
+  const options: CloneCliOptions = {
+    withLexicon: false,
+    force: false,
+    dryRun: false,
+    json: false,
+    help: false,
+  }
+  const positionals: string[] = []
+  let positionalOnly = false
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!
+    if (!positionalOnly && arg === '--') {
+      positionalOnly = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--help' || arg === '-h')) {
+      options.help = true
+      continue
+    }
+    if (!positionalOnly && arg === '--with-lexicon') {
+      options.withLexicon = true
+      continue
+    }
+    if (!positionalOnly && arg === '--force') {
+      options.force = true
+      continue
+    }
+    if (!positionalOnly && arg === '--dry-run') {
+      options.dryRun = true
+      continue
+    }
+    if (!positionalOnly && arg === '--json') {
+      options.json = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--sets' || arg.startsWith('--sets='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.setsRoot = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--name' || arg.startsWith('--name='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.name = result.value
+      continue
+    }
+    if (!positionalOnly && arg.startsWith('-'))
+      return { error: `未知选项：${arg}` }
+    positionals.push(arg)
+  }
+  if (options.help)
+    return options
+  if (positionals.length < 2)
+    return { error: '参数不足：需要 <source-prefix> <target-prefix>' }
+  if (positionals.length > 2)
+    return { error: `多余的参数：${positionals.slice(2).join(' ')}` }
+  options.sourcePrefix = positionals[0]
+  options.targetPrefix = positionals[1]
   return options
 }
 

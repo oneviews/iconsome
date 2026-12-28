@@ -1010,3 +1010,291 @@ test('cli list supports metadata filters, kind filtering and sorting', () => {
   assert.equal(runCli(['list', '--kind', 'bad']).status, 2)
   assert.equal(runCli(['list', '--sort', 'bad']).status, 2)
 })
+
+test('cli import supports JSON sources with create/merge/dry-run and JSON output', () => {
+  const root = mkdtempSync(join(tmpdir(), 'iconsome-cli-import-'))
+  try {
+    const setsRoot = join(root, 'sets')
+    const exampleJson = join(REPO_ROOT, 'sets', 'example', 'iconify.json')
+
+    const dry = runCli([
+      'import',
+      'copy',
+      exampleJson,
+      '--sets',
+      setsRoot,
+      '--dry-run',
+      '--json',
+    ])
+    assert.equal(dry.status, 0, dry.stderr)
+    const dryResult = JSON.parse(dry.stdout) as { dryRun: boolean, mode: string, addedIcons: string[], addedAliases: string[] }
+    assert.equal(dryResult.dryRun, true)
+    assert.equal(dryResult.mode, 'create')
+    assert.deepEqual(dryResult.addedIcons, ['arrow-right', 'check'])
+    assert.deepEqual(dryResult.addedAliases, ['tick'])
+    assert.equal(existsSync(join(setsRoot, 'copy')), false)
+
+    const created = runCli([
+      'import',
+      'copy',
+      exampleJson,
+      '--sets',
+      setsRoot,
+      '--json',
+    ])
+    assert.equal(created.status, 0, created.stderr)
+    const createdResult = JSON.parse(created.stdout) as { prefix: string, iconCount: number, aliasCount: number }
+    assert.equal(createdResult.prefix, 'copy')
+    assert.equal(createdResult.iconCount, 2)
+    assert.equal(createdResult.aliasCount, 1)
+    assert.equal(validateNamespaceDirectory(join(setsRoot, 'copy')).valid, true)
+
+    const duplicate = runCli([
+      'import',
+      'copy',
+      exampleJson,
+      '--sets',
+      setsRoot,
+      '--mode',
+      'create',
+    ])
+    assert.equal(duplicate.status, 1)
+    assert.match(duplicate.stderr, /namespace-exists/)
+
+    const interfaceJson = join(REPO_ROOT, 'sets', 'interface', 'iconify.json')
+    const merged = runCli([
+      'import',
+      'copy',
+      interfaceJson,
+      '--sets',
+      setsRoot,
+      '--mode',
+      'merge',
+      '--json',
+    ])
+    assert.equal(merged.status, 0, merged.stderr)
+    const mergedResult = JSON.parse(merged.stdout) as { addedIcons: string[], addedAliases: string[], conflicts: unknown[] }
+    assert.deepEqual(mergedResult.addedIcons, [
+      'heart',
+      'home',
+      'search',
+      'settings',
+      'star',
+      'user',
+    ])
+    assert.deepEqual(mergedResult.conflicts, [])
+    assert.equal(validateNamespaceDirectory(join(setsRoot, 'copy')).valid, true)
+
+    const text = runCli([
+      'import',
+      'copy2',
+      exampleJson,
+      '--sets',
+      setsRoot,
+    ])
+    assert.equal(text.status, 0, text.stderr)
+    assert.match(text.stdout, /\[IMPORTED\] copy2/)
+
+    const missing = runCli([
+      'import',
+      'copy3',
+      join(root, 'missing.json'),
+      '--sets',
+      setsRoot,
+    ])
+    assert.equal(missing.status, 1)
+    assert.match(missing.stderr, /source-not-found/)
+    assert.equal(runCli([
+      'import',
+      '--mode',
+      'bad',
+      'copy',
+      exampleJson,
+    ]).status, 2)
+    assert.equal(runCli(['import', '--help']).status, 0)
+    assert.equal(runCli(['import', 'copy']).status, 2)
+  }
+  finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('cli clone copies a namespace with name override and force replace', () => {
+  const root = mkdtempSync(join(tmpdir(), 'iconsome-cli-clone-'))
+  try {
+    const setsRoot = join(root, 'sets')
+    const exampleJson = join(REPO_ROOT, 'sets', 'example', 'iconify.json')
+    assert.equal(runCli([
+      'import',
+      'copy',
+      exampleJson,
+      '--sets',
+      setsRoot,
+    ]).status, 0)
+
+    const dry = runCli([
+      'clone',
+      'copy',
+      'cloned',
+      '--sets',
+      setsRoot,
+      '--name',
+      'Cloned',
+      '--dry-run',
+      '--json',
+    ])
+    assert.equal(dry.status, 0, dry.stderr)
+    assert.equal((JSON.parse(dry.stdout) as { dryRun: boolean }).dryRun, true)
+    assert.equal(existsSync(join(setsRoot, 'cloned')), false)
+
+    const cloned = runCli([
+      'clone',
+      'copy',
+      'cloned',
+      '--sets',
+      setsRoot,
+      '--name',
+      'Cloned',
+    ])
+    assert.equal(cloned.status, 0, cloned.stderr)
+    assert.match(cloned.stdout, /\[CLONED\] copy -> cloned/)
+    const manifest = JSON.parse(readFileSync(join(setsRoot, 'cloned', 'iconify.json'), 'utf8')) as IconifyJSON
+    assert.equal(manifest.prefix, 'cloned')
+    assert.equal(manifest.info?.name, 'Cloned')
+    assert.equal(validateNamespaceDirectory(join(setsRoot, 'cloned')).valid, true)
+
+    const conflict = runCli([
+      'clone',
+      'copy',
+      'cloned',
+      '--sets',
+      setsRoot,
+    ])
+    assert.equal(conflict.status, 1)
+    assert.match(conflict.stderr, /namespace-exists/)
+
+    const forced = runCli([
+      'clone',
+      'copy',
+      'cloned',
+      '--sets',
+      setsRoot,
+      '--force',
+      '--json',
+    ])
+    assert.equal(forced.status, 0, forced.stderr)
+    assert.equal((JSON.parse(forced.stdout) as { targetPrefix: string }).targetPrefix, 'cloned')
+    assert.equal(runCli([
+      'clone',
+      'copy',
+      'copy',
+      '--sets',
+      setsRoot,
+    ]).status, 1)
+    assert.equal(runCli(['clone', 'copy', '--help']).status, 0)
+    assert.equal(runCli(['clone', 'copy']).status, 2)
+  }
+  finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('cli add supports batch --from-dir and name=file pairs', () => {
+  const root = mkdtempSync(join(tmpdir(), 'iconsome-cli-add-batch-'))
+  try {
+    const setsRoot = join(root, 'sets')
+    assert.equal(runCli(['init', 'acme', '--sets', setsRoot]).status, 0)
+    const svgDir = join(root, 'svgs')
+    mkdirSync(svgDir)
+    writeFileSync(join(svgDir, 'check.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 2H22V22H2Z M7 7V17H17V7Z" fill="currentColor"/></svg>')
+    writeFileSync(join(svgDir, 'dot.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor"/></svg>')
+    writeFileSync(join(svgDir, 'readme.txt'), 'ignored')
+
+    const added = runCli([
+      'add',
+      'acme',
+      '--from-dir',
+      svgDir,
+      '--sets',
+      setsRoot,
+      '--json',
+    ])
+    assert.equal(added.status, 0, added.stderr)
+    const addedJson = JSON.parse(added.stdout) as { added: string[], updated: string[], iconCount: number }
+    assert.deepEqual(addedJson.added, ['check', 'dot'])
+    assert.deepEqual(addedJson.updated, [])
+    assert.equal(addedJson.iconCount, 2)
+
+    const pair = runCli([
+      'add',
+      'acme',
+      `check=${join(svgDir, 'dot.svg')}`,
+      `point=${join(svgDir, 'dot.svg')}`,
+      '--sets',
+      setsRoot,
+      '--force',
+      '--json',
+    ])
+    assert.equal(pair.status, 0, pair.stderr)
+    const pairJson = JSON.parse(pair.stdout) as { added: string[], updated: string[] }
+    assert.deepEqual(pairJson.updated, ['check'])
+    assert.deepEqual(pairJson.added, ['point'])
+
+    const dryDir = join(root, 'dry-svgs')
+    mkdirSync(dryDir)
+    writeFileSync(join(dryDir, 'star.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2L15 9L22 9L16 13L18 21L12 16L6 21L8 13L2 9L9 9Z" fill="currentColor"/></svg>')
+    const dry = runCli([
+      'add',
+      'acme',
+      '--from-dir',
+      dryDir,
+      '--sets',
+      setsRoot,
+      '--dry-run',
+      '--json',
+    ])
+    assert.equal(dry.status, 0, dry.stderr)
+    assert.equal((JSON.parse(dry.stdout) as { dryRun: boolean }).dryRun, true)
+    assert.equal(existsSync(join(setsRoot, 'acme', 'icons', 'star.svg')), false)
+
+    const invalidDir = join(root, 'invalid-svgs')
+    mkdirSync(invalidDir)
+    writeFileSync(join(invalidDir, 'good.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 2H22V22H2Z" fill="currentColor"/></svg>')
+    writeFileSync(join(invalidDir, 'bad.svg'), '<svg></svg>')
+    const invalid = runCli([
+      'add',
+      'acme',
+      '--from-dir',
+      invalidDir,
+      '--sets',
+      setsRoot,
+    ])
+    assert.equal(invalid.status, 1)
+    assert.match(invalid.stderr, /invalid-source/)
+    assert.equal(existsSync(join(setsRoot, 'acme', 'icons', 'good.svg')), false)
+
+    const conflict = runCli([
+      'add',
+      'acme',
+      'check',
+      join(svgDir, 'check.svg'),
+      '--sets',
+      setsRoot,
+    ])
+    assert.equal(conflict.status, 1)
+    assert.match(conflict.stderr, /icon-exists/)
+    assert.equal(runCli([
+      'add',
+      'acme',
+      '--from-dir',
+      svgDir,
+      '--sets',
+      setsRoot,
+      'extra',
+    ]).status, 2)
+    assert.equal(runCli(['add', '--help']).status, 0)
+  }
+  finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
