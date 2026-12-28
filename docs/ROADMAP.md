@@ -340,13 +340,13 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. **compose 输出与资产闭环增强**（Epic [#230](https://github.com/oneviews/iconsome/issues/230)）· 🚧 进行中
+1. **compose 输出与资产闭环增强**（Epic [#230](https://github.com/oneviews/iconsome/issues/230)）· ✅ 已完成
    - M37 compose 导出预设与 PNG 导出
      - compose 导出尺寸预设与 SVG 输出（#231）· ✅ 已完成
      - compose PNG 导出与剪贴板交付（#232）· ✅ 已完成
    - M38 派生字资产导入导出闭环
      - compose 导出 local 派生字清单与命名空间文件（#237）· ✅ 已完成
-     - compose 导入派生字清单合并到 local 命名空间（#238）· ⏳ 待实现
+     - compose 导入派生字清单合并到 local 命名空间（#238）· ✅ 已完成
 2. **draw 编辑体验升级**（Epic [#215](https://github.com/oneviews/iconsome/issues/215)，计划 [DRAW_EDITOR_UX_PLAN.md](DRAW_EDITOR_UX_PLAN.md)，评估 [NUXT_UI_EVALUATION.md](NUXT_UI_EVALUATION.md)）· ✅ 已完成
    - 落盘计划与 Nuxt UI 评估（#216）· 随规划 PR 合并
    - M33 draw 双模式编辑（整体 / 节点）（#217）· ✅ 已完成
@@ -363,7 +363,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 > 已完成的 Path-first 与造字组合语言（Epic #172）M22–M27 见 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
-> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；draw 编辑体验升级（Epic #215）M33–M36 已全部完成。当前波次为 compose 输出与资产闭环增强（Epic #230）。
+> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；draw 编辑体验升级（Epic #215）M33–M36 已全部完成；compose 输出与资产闭环增强（Epic #230）M37–M38 已全部完成。当前 Todo 队列暂无待推进方向（新方向须先建 issue 入 Todo 并经用户确认）。
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 
@@ -523,7 +523,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 验收：导出 SVG/复制源码语义与旧行为兼容；预设缩放与文件名符合约定；PNG 尺寸等于预设（original 为画布宽高）且透明背景；空组合不产生导出；`pnpm lint` / `typecheck` / `test` 通过。
 
-## M38 派生字资产导入导出闭环（Epic #230 / Task #237、#238）· 🚧 进行中
+## M38 派生字资产导入导出闭环（Epic #230 / Task #237、#238）· ✅ 已完成
 
 目标：把 compose 本地派生字（`local` 命名空间）与外部可提交 / 可分享的派生字清单与标准 Iconify 命名空间文件打通，形成导出与导入合并闭环。
 
@@ -531,7 +531,10 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
   - `derived-store.ts`：`serializeLocalDerivedManifest`（pretty JSON + 末尾换行，`iconsome-derived` v1，prefix `local`，可被 `DerivedRegistry.fromManifest` 与 `@iconsome/iconify` 的 `parseDerivedManifest` 解析）与 `serializeLocalDerivedNamespace`（标准 Iconify JSON：prefix `local`、info 名称「本地派生字」、icons body 与派生字快照一致）；空命名空间抛出明确错误
   - 固定文件名：`local-derived.json` / `local.iconify.json`；表达式面板派生字区新增「导出清单」「导出命名空间」，成功提示文件名与数量，失败提示错误且不修改本地派生字与画布
   - 单测覆盖序列化往返、CLI 清单解析与空命名空间错误
-- compose 导入派生字清单合并到 local 命名空间（#238）· ⏳ 待实现
+- compose 导入派生字清单合并到 local 命名空间（#238）· ✅ 已完成
+  - `derived-store.ts`：`parseLocalDerivedManifest` 校验 JSON / 清单结构并仅接受 `local` 前缀；`mergeLocalDerivedRegistries(current, incoming, { overwrite? })` 返回 `{ registry, added, updated, conflicts, unchanged }`，新名称新增、完全相同跳过、同名不同定义默认记冲突并保留现有、`overwrite: true` 更新
+  - 表达式面板「导入派生字」：选择 JSON 清单、合并写入 localStorage、刷新命名空间与图标列表并切到 `local`，提示新增 / 更新 / 已存在 / 跳过冲突；非法 JSON、非 `local` 前缀或失败提示错误且不修改现有派生字、存储与画布
+  - 单测覆盖导出→导入往返、重复导入 unchanged、冲突保留、overwrite 更新与格式/前缀错误
 - 文档、changeset、发布部署更新
 
-验收：清单与命名空间可确定性序列化 / 往返解析；导出空命名空间报错且无副作用；`pnpm lint` / `typecheck` / `test` 通过。
+验收：导出与导入可往返还原；冲突不覆盖现有定义（除非显式 overwrite）；非法清单无副作用；`pnpm lint` / `typecheck` / `test` 通过。

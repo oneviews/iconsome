@@ -1,4 +1,4 @@
-import type { DerivedManifest } from '@iconsome/expression'
+import type { DerivedGlyphRecord, DerivedManifest } from '@iconsome/expression'
 import type { IconifyJSON } from '@iconsome/iconify/schema'
 import { DEFAULT_DERIVED_PREFIX, DerivedRegistry } from '@iconsome/expression'
 
@@ -85,3 +85,95 @@ export function serializeLocalDerivedNamespace(registry: DerivedRegistry): strin
 
 export type { DerivedRegistry }
 export { DEFAULT_DERIVED_PREFIX }
+
+export interface LocalDerivedMergeOptions {
+  overwrite?: boolean
+}
+
+export interface LocalDerivedMergeResult {
+  registry: DerivedRegistry
+  added: string[]
+  updated: string[]
+  conflicts: string[]
+  unchanged: string[]
+}
+
+/** Parses and validates a `local`-prefix derived glyph manifest for import. */
+export function parseLocalDerivedManifest(input: string | unknown): DerivedRegistry {
+  let data: unknown
+  if (typeof input === 'string') {
+    try {
+      data = JSON.parse(input)
+    }
+    catch {
+      throw new Error('派生字清单不是合法的 JSON 文件')
+    }
+  }
+  else {
+    data = input
+  }
+  const registry = DerivedRegistry.fromManifest(data)
+  if (registry.prefix !== LOCAL_DERIVED_PREFIX)
+    throw new Error(`仅支持导入 local 前缀的派生字清单（当前 prefix 为 "${registry.prefix}"）`)
+  return registry
+}
+
+/** Merges incoming derived glyphs into the current local registry without overwriting conflicts by default. */
+export function mergeLocalDerivedRegistries(
+  current: DerivedRegistry,
+  incoming: DerivedRegistry,
+  options: LocalDerivedMergeOptions = {},
+): LocalDerivedMergeResult {
+  const added: string[] = []
+  const updated: string[] = []
+  const conflicts: string[] = []
+  const unchanged: string[] = []
+  const manifest = current.toManifest()
+  const glyphs = { ...manifest.glyphs }
+  for (const name of incoming.names()) {
+    const record = incoming.record(name)!
+    const existing = glyphs[name]
+    if (!existing) {
+      glyphs[name] = record
+      added.push(name)
+      continue
+    }
+    if (localDerivedRecordSignature(existing) === localDerivedRecordSignature(record)) {
+      unchanged.push(name)
+      continue
+    }
+    if (options.overwrite === true) {
+      glyphs[name] = record
+      updated.push(name)
+    }
+    else {
+      conflicts.push(name)
+    }
+  }
+  if (added.length === 0 && updated.length === 0) {
+    return {
+      registry: current,
+      added,
+      updated,
+      conflicts,
+      unchanged,
+    }
+  }
+  return {
+    registry: DerivedRegistry.fromManifest({ ...manifest, glyphs }),
+    added,
+    updated,
+    conflicts,
+    unchanged,
+  }
+}
+
+function localDerivedRecordSignature(record: DerivedGlyphRecord): string {
+  return JSON.stringify({
+    expression: record.expression,
+    body: record.body,
+    width: record.width,
+    height: record.height,
+    semantics: record.semantics ?? null,
+  })
+}
