@@ -46,8 +46,12 @@ import { NamespaceCatalog } from './catalog.ts'
 import {
   buildLocalDerivedArtifact,
   loadLocalDerivedRegistry,
+  LOCAL_DERIVED_MANIFEST_FILE_NAME,
+  LOCAL_DERIVED_NAMESPACE_FILE_NAME,
   mergeLocalDerivedNamespaces,
   saveLocalDerivedRegistry,
+  serializeLocalDerivedManifest,
+  serializeLocalDerivedNamespace,
 } from './derived-store.ts'
 import { composeDocumentToExpression, expressionToComposeDocument } from './expression.ts'
 import {
@@ -225,6 +229,10 @@ const SHELL_HTML = `
             <input type="text" data-role="derived-name" placeholder="heart-check" maxlength="64" autocomplete="off" aria-label="派生字名称" />
           </label>
           <span class="expression-hint">保存到 local 命名空间，可在 Compose 与站点继续使用</span>
+          <span class="derived-io-actions" role="group" aria-label="派生字资产">
+            <button type="button" class="mini-button" data-derived-action="export-manifest" title="导出 local 派生字清单（iconsome-derived v1）">导出清单</button>
+            <button type="button" class="mini-button" data-derived-action="export-namespace" title="导出 local 命名空间（Iconify JSON）">导出命名空间</button>
+          </span>
         </div>
         <div class="expression-error" data-role="expression-error" role="alert" hidden></div>
       </section>
@@ -311,6 +319,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   const expressionInput = queryElement<HTMLTextAreaElement>(root, '[data-role="expression-input"]')
   const expressionError = queryElement<HTMLElement>(root, '[data-role="expression-error"]')
   const derivedNameInput = queryElement<HTMLInputElement>(root, '[data-role="derived-name"]')
+  const derivedIoActions = queryElement<HTMLElement>(root, '.derived-io-actions')
   const expressionActions = queryElement<HTMLElement>(root, '.expression-actions')
   const viewControls = queryElement<HTMLElement>(root, '.canvas-view-controls')
   const zoomLevel = queryElement<HTMLElement>(root, '[data-role="zoom-level"]')
@@ -580,6 +589,28 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     }
     catch (error) {
       showBanner(`生成分享链接失败：${errorMessage(error)}`)
+    }
+  }
+
+  function handleExportDerivedManifest(): void {
+    try {
+      const content = serializeLocalDerivedManifest(localDerivedRegistry)
+      downloadBlob(new Blob([content], { type: 'application/json' }), LOCAL_DERIVED_MANIFEST_FILE_NAME)
+      showBanner(`已导出派生字清单：${LOCAL_DERIVED_MANIFEST_FILE_NAME}（${localDerivedRegistry.size} 个派生字）`, 'info')
+    }
+    catch (error) {
+      showBanner(`导出派生字清单失败：${errorMessage(error)}`)
+    }
+  }
+
+  function handleExportDerivedNamespace(): void {
+    try {
+      const content = serializeLocalDerivedNamespace(localDerivedRegistry)
+      downloadBlob(new Blob([content], { type: 'application/json' }), LOCAL_DERIVED_NAMESPACE_FILE_NAME)
+      showBanner(`已导出派生字命名空间：${LOCAL_DERIVED_NAMESPACE_FILE_NAME}（${localDerivedRegistry.size} 个派生字）`, 'info')
+    }
+    catch (error) {
+      showBanner(`导出派生字命名空间失败：${errorMessage(error)}`)
     }
   }
 
@@ -1651,6 +1682,14 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       void handleExpressionShare()
     else if (action === 'derived')
       void handleSaveDerived()
+  })
+  derivedIoActions.addEventListener('click', (event) => {
+    const button = (event.target as Element | null)?.closest<HTMLElement>('button[data-derived-action]')
+    const action = button?.getAttribute('data-derived-action')
+    if (action === 'export-manifest')
+      handleExportDerivedManifest()
+    else if (action === 'export-namespace')
+      handleExportDerivedNamespace()
   })
   expressionInput.addEventListener('input', () => {
     if (!expressionError.hidden)

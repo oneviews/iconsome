@@ -4,6 +4,8 @@ import { DEFAULT_DERIVED_PREFIX, DerivedRegistry } from '@iconsome/expression'
 
 export const LOCAL_DERIVED_STORAGE_KEY = 'iconsome-derived-local-v1'
 export const LOCAL_DERIVED_PREFIX = 'local'
+export const LOCAL_DERIVED_MANIFEST_FILE_NAME = 'local-derived.json'
+export const LOCAL_DERIVED_NAMESPACE_FILE_NAME = 'local.iconify.json'
 
 export interface DerivedStorageLike {
   getItem: (key: string) => string | null
@@ -64,6 +66,21 @@ export function mergeLocalDerivedNamespaces(baseNamespaces: readonly IconifyJSON
   if (baseNamespaces.some(namespace => namespace.prefix === artifact.prefix))
     throw new Error(`命名空间 "${artifact.prefix}" 已存在，无法载入本地派生字`)
   return [...baseNamespaces, artifact]
+}
+
+/** Serializes local derived glyphs as a committable `iconsome-derived` v1 manifest file. */
+export function serializeLocalDerivedManifest(registry: DerivedRegistry): string {
+  if (registry.size === 0)
+    throw new Error('local 命名空间暂无派生字，无法导出清单')
+  return `${JSON.stringify(registry.toManifest(), null, 2)}\n`
+}
+
+/** Serializes local derived glyphs as a standard Iconify namespace (`iconify.json`) file. */
+export function serializeLocalDerivedNamespace(registry: DerivedRegistry): string {
+  const artifact = buildLocalDerivedArtifact(registry)
+  if (!artifact)
+    throw new Error('local 命名空间暂无派生字，无法导出命名空间')
+  return `${JSON.stringify(artifact, null, 2)}\n`
 }
 
 export type { DerivedRegistry }

@@ -532,6 +532,13 @@ select {
   color: var(--muted);
 }
 
+.derived-io-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
 .derived-name-field input {
   width: 150px;
   padding: 4px 6px;
