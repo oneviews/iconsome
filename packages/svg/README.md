@@ -130,6 +130,25 @@ const rewound = rewindContourShape(shape, { outerOrientation: 'clockwise' })
 - `rewindContourShape(shape, { outerOrientation? })` / `rewindPathToNonzero(input, { outerOrientation?, curveSteps? })`：后者保留曲线命令（`C/S/Q/A` 等）仅反转必要子路径；结果满足 `nonzero` 下外轮廓与内孔绕向相反。
 - `polygonShapeToPathData`、`booleanPolygons`、`booleanPathData`、`flattenPathToPolygonShape`、`ringSignedArea`、`pointInPolygonShape`：纯多边形几何内核。
 
+## stroke-to-outline（M40）
+
+```ts
+import { expandStrokeToOutline } from '@iconsome/svg'
+
+const outline = expandStrokeToOutline('M0 0 H10 V10', {
+  strokeWidth: 2,
+  linecap: 'round',
+  linejoin: 'round',
+  miterLimit: 4,
+})
+// outline.pathData 为闭合轮廓路径（nonzero：外轮廓与内孔绕向相反）
+// outline.shape / outline.rings 可用于检查或继续布尔运算
+```
+
+- `expandStrokeToOutline(pathData | commands, options)`：按 SVG Outline Stroke 语义展开描边——开放/闭合子路径、`linecap`（`butt`/`round`/`square`）、`linejoin`（`miter`/`round`/`bevel`）、`miterLimit`（默认 4，超限回退 bevel）、`curveSteps`、`circleSegments`、`outerOrientation`。
+- 曲线/圆弧扁平化后生成线段四边形 + 连接/端点几何，经多边形并集合并自交，最后以 `rewindContourShape` 归一化绕向；输出确定性 4 位精度路径数据。
+- 错误码（`SvgStrokeOutlineError`）：`invalid-stroke-width`、`invalid-miter-limit`、`unsupported-linecap`、`unsupported-linejoin`、`empty-stroke`；零长度开放子路径按 cap 语义输出圆点/方块（butt 不产生几何）。
+
 ## 路径优化（M26）
 
 ```ts
