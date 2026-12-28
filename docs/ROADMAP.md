@@ -371,10 +371,12 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
    - M30 draw 钢笔与路径创建（#200）· ✅ 已完成
    - M31 draw 元素管理、变换与尺寸精修（#201）· ✅ 已完成
    - M32 draw 导出度量与命名空间/派生字闭环（#202）· ✅ 已完成
+5. **标准轮廓图标替换**（M43，Task [#261](https://github.com/oneviews/iconsome/issues/261)）· ✅ 已完成
+   - 以统一标准重制 `sets/example`、`sets/interface`、`sets/brand` 全部 12 个图标并同步派生字/测试/文档
 
 > 已完成的 Path-first 与造字组合语言（Epic #172）M22–M27 见 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
-> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；draw 编辑体验升级（Epic #215）M33–M36 已全部完成；compose 输出与资产闭环增强（Epic #230）M37–M38 已全部完成；outline 轮廓化规范与 stroke-to-outline（Epic #243）M39–M42 已全部完成。当前 Todo 队列暂无待推进方向（新方向须先建 issue 入 Todo 并经用户确认）。
+> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；draw 编辑体验升级（Epic #215）M33–M36 已全部完成；compose 输出与资产闭环增强（Epic #230）M37–M38 已全部完成；outline 轮廓化规范与 stroke-to-outline（Epic #243）M39–M42 已全部完成；标准轮廓图标替换（M43）已完成。当前 Todo 队列暂无待推进方向（新方向须先建 issue 入 Todo 并经用户确认）。
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 
@@ -603,3 +605,16 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 - 验证：`pnpm validate:sets`（--require-contours）、`pnpm check:derived`、`pnpm metrics:icons` 预算、全仓 `lint` / `typecheck` / `test` / `smoke` 与站点/编辑器产物构建通过
 
 验收：`sets/` 与派生字无 stroke / fill none 依赖，闭合 nonzero 绕向；贡献检查强制轮廓策略；文档与变更记录更新。
+
+
+## M43 标准轮廓图标替换（Task #261）· ✅ 已完成
+
+目标：把全部命名空间图标替换为统一标准的 24×24 闭合轮廓图标，提升几何质量与语义一致性。
+
+- `sets/example`：check、arrow-right 改为标准 24×24 填充轮廓（live area 内，干净单轮廓）
+- `sets/interface`：heart（内外双轮廓）、home（带圆角墙体与内孔）、search（精确圆环 + 圆帽手柄）、settings（圆环 + 8 齿圆角齿）、star（外/内五角星）、user（头部圆环 + 圆肩带）全部重制为标准 24×24 轮廓
+- `sets/brand`：统一 24×24（移除 `mini` 16×16 覆盖），layers / mini / orbit / spark 重制为干净多色标准轮廓
+- 所有图标使用精确圆弧/贝塞尔曲线、闭合子路径与 nonzero 规范绕向，无 stroke 与密集折线；`derived/registry.json`、`EXAMPLE_ICONIFY_JSON` 同步更新
+- 验证：`pnpm validate:sets`（`--require-contours`）、`pnpm check:derived`、`pnpm metrics:icons` 预算、全仓 `lint` / `typecheck` / `test` / `build` 通过；站点预览确认渲染与配色正常
+
+验收：3 个命名空间 12 个图标均为标准 24×24 闭合轮廓资产，派生字与站点/编辑器展示一致。
