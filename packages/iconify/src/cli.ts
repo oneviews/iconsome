@@ -17,6 +17,7 @@ import {
 } from './contribute.ts'
 import { readDerivedManifestFile, writeDerivedNamespace } from './derived.ts'
 import { exportNamespace, inspectNamespace, searchNamespaceEntries } from './inspect.ts'
+import { deleteNamespace, renameNamespace } from './maintain.ts'
 import { ICONIFY_JSON_FILENAME } from './schema.ts'
 import { matchesSearchTokens, tokenizeSearchQuery } from './search.ts'
 import { addIconsBatch, cloneNamespace, importNamespace } from './transfer.ts'
@@ -130,6 +131,45 @@ const CLONE_USAGE = `用法：iconify clone <source-prefix> <target-prefix> [选
 退出码：
   0  复制成功
   1  复制失败（源不存在、目标冲突、构建失败等）
+  2  参数错误
+`
+
+const RENAME_USAGE = `用法：iconify rename <old-prefix> <new-prefix> [选项]
+
+重命名命名空间 prefix：迁移目录、iconify.json 与 lexicon.json（含内部引用）；
+遇到 derived/lexicon 外部引用时默认拒绝，需显式 --update-derived 原子改写。
+
+选项：
+  --sets <dir>        sets 根目录（默认：sets）
+  --derived <file>    derived 清单路径（默认：<sets 同级>/derived/registry.json）
+  --update-derived    改写 derived 清单与外部 lexicon 中对旧 prefix 的引用
+  --force             目标 prefix 已存在时原子替换目标
+  --dry-run           只校验与报告影响，不写入
+  --json              以 JSON 输出结果
+  -h, --help          显示帮助
+
+退出码：
+  0  重命名成功
+  1  重命名失败（源不存在、目标冲突、依赖引用未确认、构建失败等）
+  2  参数错误
+`
+
+const DELETE_USAGE = `用法：iconify delete <prefix> [选项]
+
+删除命名空间目录（iconify.json、icons/、可选 lexicon.json / README.md）；必须显式 --force 确认，
+删除前报告 derived/lexicon 依赖引用（--force 不自动修复引用）。
+
+选项：
+  --sets <dir>        sets 根目录（默认：sets）
+  --derived <file>    derived 清单路径（默认：<sets 同级>/derived/registry.json）
+  --force             确认删除（可先用 --dry-run 查看影响）
+  --dry-run           只检查与报告影响，不删除
+  --json              以 JSON 输出结果
+  -h, --help          显示帮助
+
+退出码：
+  0  删除成功
+  1  删除失败（命名空间不存在、未确认 force、删除失败等）
   2  参数错误
 `
 
@@ -294,6 +334,8 @@ const USAGE = `用法：iconify validate [选项] [路径...]
       iconify add <prefix> ( <icon-name> <svg-file> | --from-dir <dir> | <name>=<svg-file>... ) [选项]
       iconify import <prefix> <source> [选项]
       iconify clone <source-prefix> <target-prefix> [选项]
+      iconify rename <old-prefix> <new-prefix> [选项]
+      iconify delete <prefix> [选项]
       iconify alias <prefix> <alias-name> <parent> [选项]
       iconify remove <prefix> <name> [选项]
       iconify meta <prefix> [选项]
@@ -310,6 +352,8 @@ const USAGE = `用法：iconify validate [选项] [路径...]
   add       添加/替换图标源文件并同步 iconify.json（详见 iconify add --help）
   import    从 Iconify JSON / bundle / SVG 目录导入命名空间（详见 iconify import --help）
   clone     复制命名空间到新 prefix（详见 iconify clone --help）
+  rename    重命名命名空间 prefix 并处理依赖引用（详见 iconify rename --help）
+  delete    删除命名空间目录（详见 iconify delete --help）
   alias     添加/更新别名（详见 iconify alias --help）
   remove    移除图标或别名（详见 iconify remove --help）
   meta      更新命名空间 info 元数据（详见 iconify meta --help）
@@ -380,6 +424,28 @@ interface CloneCliOptions {
   setsRoot?: string
   name?: string
   withLexicon: boolean
+  force: boolean
+  dryRun: boolean
+  json: boolean
+  help: boolean
+}
+
+interface RenameCliOptions {
+  prefix?: string
+  newPrefix?: string
+  setsRoot?: string
+  derivedManifestPath?: string
+  updateDerived: boolean
+  force: boolean
+  dryRun: boolean
+  json: boolean
+  help: boolean
+}
+
+interface DeleteCliOptions {
+  prefix?: string
+  setsRoot?: string
+  derivedManifestPath?: string
   force: boolean
   dryRun: boolean
   json: boolean
@@ -481,6 +547,10 @@ export function runCli(argv: string[]): number {
     return runImportCli(rest)
   if (first === 'clone')
     return runCloneCli(rest)
+  if (first === 'rename')
+    return runRenameCli(rest)
+  if (first === 'delete')
+    return runDeleteCli(rest)
   if (first === 'alias')
     return runAliasCli(rest)
   if (first === 'remove')
@@ -887,6 +957,113 @@ function runCloneCli(argv: string[]): number {
   }
 }
 
+function runRenameCli(argv: string[]): number {
+  const parsed = parseRenameArgs(argv)
+  if ('error' in parsed) {
+    console.error(parsed.error)
+    console.error(RENAME_USAGE)
+    return 2
+  }
+  if (parsed.help) {
+    console.log(RENAME_USAGE)
+    return 0
+  }
+  if (!parsed.prefix || !parsed.newPrefix) {
+    console.error('参数不足：需要 <old-prefix> <new-prefix>')
+    console.error(RENAME_USAGE)
+    return 2
+  }
+  const baseDir = defaultBaseDir()
+  const setsRoot = parsed.setsRoot
+    ? resolve(baseDir, parsed.setsRoot)
+    : DEFAULT_SETS_PATH
+  const derivedManifestPath = parsed.derivedManifestPath
+    ? resolve(baseDir, parsed.derivedManifestPath)
+    : undefined
+  try {
+    const result = renameNamespace({
+      prefix: parsed.prefix,
+      newPrefix: parsed.newPrefix,
+      setsRoot,
+      ...(derivedManifestPath !== undefined
+        ? { derivedManifestPath }
+        : {}),
+      updateDerived: parsed.updateDerived,
+      force: parsed.force,
+      dryRun: parsed.dryRun,
+    })
+    if (parsed.json) {
+      console.log(JSON.stringify(result, null, 2))
+      return 0
+    }
+    const label = result.dryRun ? '[DRY-RUN]' : '[RENAMED]'
+    console.log(`${label} ${result.oldPrefix} -> ${result.newPrefix} (${displayCliPath(result.directory, baseDir)}, icons: ${result.iconCount}, aliases: ${result.aliasCount}, lexicon: ${result.lexiconRenamed ? 'renamed' : 'none'}, version: ${result.version ?? '-'})`)
+    if (result.derivedReferences.length > 0)
+      console.log(`  derived refs: ${result.derivedReferences.join(', ')} (${result.updatedDerived ? 'rewritten' : 'not rewritten'})`)
+    if (result.lexiconReferences.length > 0) {
+      console.log(`  lexicon refs: ${result.lexiconReferences.join(', ')} (${result.updatedLexicons.length > 0
+        ? `rewritten in ${result.updatedLexicons.join(', ')}`
+        : 'not rewritten'})`)
+    }
+    return 0
+  }
+  catch (error) {
+    reportContributeError('重命名失败', error)
+    return 1
+  }
+}
+
+function runDeleteCli(argv: string[]): number {
+  const parsed = parseDeleteArgs(argv)
+  if ('error' in parsed) {
+    console.error(parsed.error)
+    console.error(DELETE_USAGE)
+    return 2
+  }
+  if (parsed.help) {
+    console.log(DELETE_USAGE)
+    return 0
+  }
+  if (!parsed.prefix) {
+    console.error('缺少命名空间 prefix')
+    console.error(DELETE_USAGE)
+    return 2
+  }
+  const baseDir = defaultBaseDir()
+  const setsRoot = parsed.setsRoot
+    ? resolve(baseDir, parsed.setsRoot)
+    : DEFAULT_SETS_PATH
+  const derivedManifestPath = parsed.derivedManifestPath
+    ? resolve(baseDir, parsed.derivedManifestPath)
+    : undefined
+  try {
+    const result = deleteNamespace({
+      prefix: parsed.prefix,
+      setsRoot,
+      ...(derivedManifestPath !== undefined
+        ? { derivedManifestPath }
+        : {}),
+      force: parsed.force,
+      dryRun: parsed.dryRun,
+    })
+    if (parsed.json) {
+      console.log(JSON.stringify(result, null, 2))
+      return 0
+    }
+    const label = result.dryRun ? '[DRY-RUN]' : '[DELETED]'
+    console.log(`${label} ${result.prefix} (${displayCliPath(result.directory, baseDir)})`)
+    if (result.derivedReferences.length > 0)
+      console.log(`  warning stale derived refs: ${result.derivedReferences.join(', ')}`)
+    if (result.lexiconReferences.length > 0)
+      console.log(`  warning stale lexicon refs: ${result.lexiconReferences.join(', ')}`)
+    return 0
+  }
+  catch (error) {
+    reportContributeError('删除失败', error)
+    return 1
+  }
+}
+
 function reportContributeError(prefixText: string, error: unknown): void {
   if (error instanceof IconifyContributeError) {
     console.error(`${prefixText}：${error.path}: ${error.message} [${error.code}]`)
@@ -1212,6 +1389,134 @@ function parseCloneArgs(argv: string[]): CloneCliOptions | { error: string } {
     return { error: `多余的参数：${positionals.slice(2).join(' ')}` }
   options.sourcePrefix = positionals[0]
   options.targetPrefix = positionals[1]
+  return options
+}
+
+function parseRenameArgs(argv: string[]): RenameCliOptions | { error: string } {
+  const options: RenameCliOptions = {
+    updateDerived: false,
+    force: false,
+    dryRun: false,
+    json: false,
+    help: false,
+  }
+  const positionals: string[] = []
+  let positionalOnly = false
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!
+    if (!positionalOnly && arg === '--') {
+      positionalOnly = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--help' || arg === '-h')) {
+      options.help = true
+      continue
+    }
+    if (!positionalOnly && arg === '--update-derived') {
+      options.updateDerived = true
+      continue
+    }
+    if (!positionalOnly && arg === '--force') {
+      options.force = true
+      continue
+    }
+    if (!positionalOnly && arg === '--dry-run') {
+      options.dryRun = true
+      continue
+    }
+    if (!positionalOnly && arg === '--json') {
+      options.json = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--sets' || arg.startsWith('--sets='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.setsRoot = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--derived' || arg.startsWith('--derived='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.derivedManifestPath = result.value
+      continue
+    }
+    if (!positionalOnly && arg.startsWith('-'))
+      return { error: `未知选项：${arg}` }
+    positionals.push(arg)
+  }
+  if (options.help)
+    return options
+  if (positionals.length < 2)
+    return { error: '参数不足：需要 <old-prefix> <new-prefix>' }
+  if (positionals.length > 2)
+    return { error: `多余的参数：${positionals.slice(2).join(' ')}` }
+  options.prefix = positionals[0]
+  options.newPrefix = positionals[1]
+  return options
+}
+
+function parseDeleteArgs(argv: string[]): DeleteCliOptions | { error: string } {
+  const options: DeleteCliOptions = {
+    force: false,
+    dryRun: false,
+    json: false,
+    help: false,
+  }
+  const positionals: string[] = []
+  let positionalOnly = false
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!
+    if (!positionalOnly && arg === '--') {
+      positionalOnly = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--help' || arg === '-h')) {
+      options.help = true
+      continue
+    }
+    if (!positionalOnly && arg === '--force') {
+      options.force = true
+      continue
+    }
+    if (!positionalOnly && arg === '--dry-run') {
+      options.dryRun = true
+      continue
+    }
+    if (!positionalOnly && arg === '--json') {
+      options.json = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--sets' || arg.startsWith('--sets='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.setsRoot = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--derived' || arg.startsWith('--derived='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.derivedManifestPath = result.value
+      continue
+    }
+    if (!positionalOnly && arg.startsWith('-'))
+      return { error: `未知选项：${arg}` }
+    positionals.push(arg)
+  }
+  if (options.help)
+    return options
+  if (positionals.length < 1)
+    return { error: '缺少命名空间 prefix' }
+  if (positionals.length > 1)
+    return { error: `多余的参数：${positionals.slice(1).join(' ')}` }
+  options.prefix = positionals[0]
   return options
 }
 

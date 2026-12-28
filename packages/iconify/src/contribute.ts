@@ -27,6 +27,7 @@ export type IconifyContributeErrorCode
     | 'invalid-import'
     | 'import-conflict'
     | 'dependency-conflict'
+    | 'force-required'
     | 'build-failed'
 
 export class IconifyContributeError extends Error {

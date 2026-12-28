@@ -1298,3 +1298,153 @@ test('cli add supports batch --from-dir and name=file pairs', () => {
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('cli rename and delete handle dependency safety, dry-run and JSON output', () => {
+  const root = mkdtempSync(join(tmpdir(), 'iconsome-cli-maintain-'))
+  try {
+    const setsRoot = join(root, 'sets')
+    assert.equal(runCli(['init', 'old', '--sets', setsRoot]).status, 0)
+    const svg = join(root, 'check.svg')
+    writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 2H22V22H2Z" fill="currentColor"/></svg>')
+    assert.equal(runCli([
+      'add',
+      'old',
+      'check',
+      svg,
+      '--sets',
+      setsRoot,
+    ]).status, 0)
+    const derivedPath = join(root, 'derived', 'registry.json')
+    mkdirSync(join(root, 'derived'), { recursive: true })
+    writeFileSync(derivedPath, `${JSON.stringify({
+      format: 'iconsome-derived',
+      formatVersion: 1,
+      prefix: 'derived',
+      glyphs: {
+        combo: {
+          expression: 'row(old:check)',
+          references: [
+            { reference: 'old:check' },
+          ],
+          dependencies: [
+            { reference: 'old:check', kind: 'base' },
+          ],
+        },
+      },
+    }, null, 2)}\n`)
+
+    const blocked = runCli([
+      'rename',
+      'old',
+      'renamed',
+      '--sets',
+      setsRoot,
+      '--derived',
+      derivedPath,
+    ])
+    assert.equal(blocked.status, 1)
+    assert.match(blocked.stderr, /dependency-conflict/)
+    assert.match(blocked.stderr, /--update-derived/)
+
+    const dry = runCli([
+      'rename',
+      'old',
+      'renamed',
+      '--sets',
+      setsRoot,
+      '--derived',
+      derivedPath,
+      '--update-derived',
+      '--dry-run',
+      '--json',
+    ])
+    assert.equal(dry.status, 0, dry.stderr)
+    const dryJson = JSON.parse(dry.stdout) as { dryRun: boolean, updatedDerived: boolean, derivedReferences: string[] }
+    assert.equal(dryJson.dryRun, true)
+    assert.equal(dryJson.updatedDerived, true)
+    assert.deepEqual(dryJson.derivedReferences, ['old:check'])
+    assert.equal(existsSync(join(setsRoot, 'old')), true)
+    assert.equal(existsSync(join(setsRoot, 'renamed')), false)
+
+    const renamed = runCli([
+      'rename',
+      'old',
+      'renamed',
+      '--sets',
+      setsRoot,
+      '--derived',
+      derivedPath,
+      '--update-derived',
+      '--json',
+    ])
+    assert.equal(renamed.status, 0, renamed.stderr)
+    const renamedJson = JSON.parse(renamed.stdout) as { oldPrefix: string, newPrefix: string, updatedDerived: boolean }
+    assert.equal(renamedJson.oldPrefix, 'old')
+    assert.equal(renamedJson.newPrefix, 'renamed')
+    assert.equal(renamedJson.updatedDerived, true)
+    assert.equal(validateNamespaceDirectory(join(setsRoot, 'renamed')).valid, true)
+    assert.equal(JSON.parse(readFileSync(derivedPath, 'utf8')).glyphs.combo.expression, 'row(renamed:check)')
+
+    const textRename = runCli([
+      'rename',
+      'renamed',
+      'renamed2',
+      '--sets',
+      setsRoot,
+      '--derived',
+      derivedPath,
+    ])
+    assert.equal(textRename.status, 1)
+    assert.match(textRename.stderr, /dependency-conflict/)
+    assert.equal(runCli(['rename', '--help']).status, 0)
+    assert.equal(runCli(['rename', 'renamed']).status, 2)
+
+    const noForce = runCli([
+      'delete',
+      'renamed',
+      '--sets',
+      setsRoot,
+      '--derived',
+      derivedPath,
+    ])
+    assert.equal(noForce.status, 1)
+    assert.match(noForce.stderr, /force-required/)
+    assert.equal(existsSync(join(setsRoot, 'renamed')), true)
+
+    const deleteDry = runCli([
+      'delete',
+      'renamed',
+      '--sets',
+      setsRoot,
+      '--derived',
+      derivedPath,
+      '--dry-run',
+      '--json',
+    ])
+    assert.equal(deleteDry.status, 0, deleteDry.stderr)
+    const deleteDryJson = JSON.parse(deleteDry.stdout) as { deleted: boolean, dryRun: boolean, derivedReferences: string[] }
+    assert.equal(deleteDryJson.deleted, false)
+    assert.equal(deleteDryJson.dryRun, true)
+    assert.deepEqual(deleteDryJson.derivedReferences, ['renamed:check'])
+    assert.equal(existsSync(join(setsRoot, 'renamed')), true)
+
+    const deleted = runCli([
+      'delete',
+      'renamed',
+      '--sets',
+      setsRoot,
+      '--derived',
+      derivedPath,
+      '--force',
+      '--json',
+    ])
+    assert.equal(deleted.status, 0, deleted.stderr)
+    assert.equal((JSON.parse(deleted.stdout) as { deleted: boolean }).deleted, true)
+    assert.equal(existsSync(join(setsRoot, 'renamed')), false)
+    assert.equal(runCli(['delete', '--help']).status, 0)
+    assert.equal(runCli(['delete']).status, 2)
+  }
+  finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
