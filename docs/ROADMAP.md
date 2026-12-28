@@ -340,20 +340,26 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. **compose 输出与资产闭环增强**（Epic [#230](https://github.com/oneviews/iconsome/issues/230)）· ✅ 已完成
+1. **outline 轮廓化规范与 stroke-to-outline**（Epic [#243](https://github.com/oneviews/iconsome/issues/243)，计划 [OUTLINE_CONTOUR_PLAN.md](OUTLINE_CONTOUR_PLAN.md)）· 🚧 进行中
+   - 落盘 outline 轮廓化规范与计划（#244）· 🚧 进行中
+   - M39 轮廓几何基座 · ⏳ 待展开
+   - M40 stroke-to-outline 内核 · ⏳ 待展开
+   - M41 编辑器与表达式接入 · ⏳ 待展开
+   - M42 资产迁移与校验 · ⏳ 待展开
+2. **compose 输出与资产闭环增强**（Epic [#230](https://github.com/oneviews/iconsome/issues/230)）· ✅ 已完成
    - M37 compose 导出预设与 PNG 导出
      - compose 导出尺寸预设与 SVG 输出（#231）· ✅ 已完成
      - compose PNG 导出与剪贴板交付（#232）· ✅ 已完成
    - M38 派生字资产导入导出闭环
      - compose 导出 local 派生字清单与命名空间文件（#237）· ✅ 已完成
      - compose 导入派生字清单合并到 local 命名空间（#238）· ✅ 已完成
-2. **draw 编辑体验升级**（Epic [#215](https://github.com/oneviews/iconsome/issues/215)，计划 [DRAW_EDITOR_UX_PLAN.md](DRAW_EDITOR_UX_PLAN.md)，评估 [NUXT_UI_EVALUATION.md](NUXT_UI_EVALUATION.md)）· ✅ 已完成
+3. **draw 编辑体验升级**（Epic [#215](https://github.com/oneviews/iconsome/issues/215)，计划 [DRAW_EDITOR_UX_PLAN.md](DRAW_EDITOR_UX_PLAN.md)，评估 [NUXT_UI_EVALUATION.md](NUXT_UI_EVALUATION.md)）· ✅ 已完成
    - 落盘计划与 Nuxt UI 评估（#216）· 随规划 PR 合并
    - M33 draw 双模式编辑（整体 / 节点）（#217）· ✅ 已完成
    - M34 draw 编辑器四区布局重构（#218）· ✅ 已完成
    - M35 draw 移动步长与吸附偏好（#219）· ✅ 已完成
    - M36 draw Google Material keylines 辅助线（#220）· ✅ 已完成
-3. **draw path-first 编辑器打磨**（Epic [#197](https://github.com/oneviews/iconsome/issues/197)，计划 [DRAW_PATH_POLISH_PLAN.md](DRAW_PATH_POLISH_PLAN.md)）· ✅ 已完成
+4. **draw path-first 编辑器打磨**（Epic [#197](https://github.com/oneviews/iconsome/issues/197)，计划 [DRAW_PATH_POLISH_PLAN.md](DRAW_PATH_POLISH_PLAN.md)）· ✅ 已完成
    - 落盘计划与看板编排（#203）· ✅ 已完成
    - M28 draw 编辑内核与 path 真相（#198）· ✅ 已完成
    - M29 draw 节点与子路径编辑补齐（#199）· ✅ 已完成
@@ -363,7 +369,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 > 已完成的 Path-first 与造字组合语言（Epic #172）M22–M27 见 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
-> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；draw 编辑体验升级（Epic #215）M33–M36 已全部完成；compose 输出与资产闭环增强（Epic #230）M37–M38 已全部完成。当前 Todo 队列暂无待推进方向（新方向须先建 issue 入 Todo 并经用户确认）。
+> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；draw 编辑体验升级（Epic #215）M33–M36 已全部完成；compose 输出与资产闭环增强（Epic #230）M37–M38 已全部完成。当前波次为 outline 轮廓化规范与 stroke-to-outline（Epic #243，M39–M42），计划见 [OUTLINE_CONTOUR_PLAN.md](OUTLINE_CONTOUR_PLAN.md)。
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 
