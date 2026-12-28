@@ -19,10 +19,11 @@ iconsome 造字表达式语言 v1：AST、解析、规范序列化与确定性 p
 | `transform` | 1 表达式；`scale`/`scaleX`/`scaleY`、`rotate`、`x`、`y`、`flipX`、`flipY`、`pivotX`/`pivotY`（默认画布中心）、`opacity` | 绕 pivot 变换；`opacity` 乘以路径不透明度 |
 | `at` | 1 表达式；`x`、`y`、`width`、`height` | 显式平移定位，默认画布在原尺寸上扩展正偏移 |
 | `path` | 无位置参数；`d`（必填）、`width`/`height`（默认 24）、受控展示属性 | 原生 path 原子，用于 compose 内联图层/布尔结果的可逆表达式序列化 |
+| `outline` | 1 表达式 | 将子图形中的描边路径展开为闭合填充轮廓（SVG Outline Stroke；stroke-only 输出 `fill="currentColor"`，fill+stroke 合并去自交并移除 stroke 属性；无描边路径保持原样；失败抛 `stroke-outline-failed`） |
 
 ## 明确边界
 
-- **布尔只支持填充 path**：遇到 `fill="none"` / `transparent` 的描边或空心 path 会抛 `stroke-only-boolean` 错误，不改写为错误的几何；可改用 `overlay` 或等待描边轮廓展开能力。
+- **布尔只支持填充 path**：遇到 `fill="none"` / `transparent` 的描边或空心 path 会抛 `stroke-only-boolean` 错误，不改写为错误的几何；可改用 `overlay`，或先用 `outline(...)` 轮廓化后再参与布尔。
 - **限制**：默认最大深度 32、节点 256、参数 32、输入长度 4096、输出尺寸 1024×1024、路径数 256、路径命令数 20000；可通过 `limits` 覆盖。
 - **派生表达式**：`definitions` 以 `prefix:name` 为键提供表达式字符串或 AST，支持递归引用与循环检测（`cycle-detected`）。
 - **版本快照**：求值结果 `references` 记录实际引用的 `ReferenceSnapshot`（含 namespaceVersion/canonicalName/尺寸）；`diffExpressionReferences(actual, expected)` 可检测版本漂移。

@@ -177,6 +177,33 @@ test('evaluates n-ary boolean operations with style propagation', () => {
   expectError(() => evaluateExpression('intersect(shapes:a, shapes:c)', shapeContext()), 'empty-result', /为空/)
 })
 
+test('outlines stroked paths and unlocks booleans after outline', () => {
+  const outlined = evaluateExpression('outline(shapes:outline)', shapeContext())
+  assertPathOnlySvg(outlined)
+  assert.match(outlined.body, /fill="currentColor"/)
+  assert.equal(outlined.body.includes('stroke'), false)
+  assert.equal(outlined.body.includes(' Z'), true)
+
+  const booleanAfterOutline = evaluateExpression('union(outline(shapes:outline), shapes:a)', shapeContext())
+  assertPathOnlySvg(booleanAfterOutline)
+  assert.equal((booleanAfterOutline.body.match(/<path /g) ?? []).length, 1)
+  assert.match(booleanAfterOutline.body, /fill-rule="evenodd"/)
+
+  const unchanged = evaluateExpression('outline(shapes:a)', shapeContext())
+  assert.equal(unchanged.body, '<path d="M0 0 H12 V12 H0 Z" fill="currentColor"/>')
+
+  expectError(
+    () => evaluateExpression('outline(path(d="M0 0 H10", fill="none", stroke="currentColor", stroke-width=0))', shapeContext()),
+    'stroke-outline-failed',
+    /轮廓化失败/,
+  )
+  expectError(
+    () => evaluateExpression('union(shapes:outline, shapes:a)', shapeContext()),
+    'stroke-only-boolean',
+    /outline\(/,
+  )
+})
+
 test('supports mark with semantic anchors and rejects disallowed anchors', () => {
   const marked = evaluateExpression('mark(interface:home, example:check, anchor=bottom-right)', REAL_CONTEXT)
   assert.equal((marked.body.match(/<path /g) ?? []).length, 2)

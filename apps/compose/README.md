@@ -28,6 +28,7 @@
 
 - 画布下方新增**表达式面板**：输入 `prefix:name` 或函数式表达式（如 `row(example:check, interface:heart, gap=2)`），点击「应用」或 `Ctrl/Cmd+Enter` 求值为 path-only 结果并载入为可编辑内联图层（`@iconsome/expression`）
 - 双向同步：画布/图层/变换/分组/布尔等操作变化时，面板自动回写规范表达式（图标引用 + `transform`/`at`/`overlay`/`path` 等）；选择/撤销/重做等操作保持同步；未应用的输入草稿在文档未变化时不会被覆盖
+- 轮廓化（M41）：表达式支持 `outline(<expr>)`，可将描边路径展开为闭合填充轮廓（`stroke-only-boolean` 错误消息提示先使用 `outline(...)`）；检查器「轮廓化」按钮对选中的 icon / inline 图层调用 `@iconsome/svg` 轮廓化，替换为保留图层 id、变换、透明度等属性的内联轮廓图层并进入统一撤销栈；无描边、锁定或仅分组选中时提示且不修改文档
 - 错误保护：语法/求值失败（带错误码与字符偏移）在面板 `role=alert` 显示并定位输入光标，不修改当前画布或图层
 - 深链与分享：`?expr=<urlencoded expression>` 启动时自动求值还原；应用表达式或文档在带 `expr` 的 URL 中变化时会更新分享参数；「分享链接」复制带 `expr` 的 URL
 - 表达式源保存/打开：`.composition.json` 支持可选 `expression` 字段，打开时保留 expression 与解析后的 composition；保存时写入当前规范表达式

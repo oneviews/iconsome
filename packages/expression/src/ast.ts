@@ -30,6 +30,7 @@ export const EXPRESSION_ERROR_CODES = [
   'path-limit',
   'empty-result',
   'stroke-only-boolean',
+  'stroke-outline-failed',
   'anchor-not-allowed',
 ] as const
 

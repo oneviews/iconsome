@@ -346,7 +346,9 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
      - M39 轮廓几何基座：下沉多边形内核与轮廓绕向模型（#246）· ✅ 已完成
    - M40 stroke-to-outline 内核
      - M40 stroke-to-outline 转换内核（#249）· ✅ 已完成
-   - M41 编辑器与表达式接入 · ⏳ 待展开
+   - M41 编辑器与表达式接入
+     - M41 expression outline() 算子与 compose 轮廓化入口（#252）· ✅ 已完成
+     - M41 draw 轮廓化操作与导出选项（#253）· ⏳ 待实现
    - M42 资产迁移与校验 · ⏳ 待展开
 2. **compose 输出与资产闭环增强**（Epic [#230](https://github.com/oneviews/iconsome/issues/230)）· ✅ 已完成
    - M37 compose 导出预设与 PNG 导出
@@ -570,3 +572,17 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 - 文档与 changeset 更新
 
 验收：cap/join/闭合/曲线/多子路径输出闭合轮廓，面积/bbox 与绕向断言通过；错误输入有明确错误码；`pnpm lint` / `typecheck` / `test` 通过。
+
+## M41 编辑器与表达式接入（Epic #243 / Task #252、#253）· 🚧 进行中
+
+目标：把 stroke-to-outline 能力接入 expression / compose / draw，让描边图标可在工作台内显式轮廓化后再参与布尔与导出。
+
+- expression `outline()` 与 compose 轮廓化入口（#252）· ✅ 已完成
+  - `@iconsome/svg` 新增 `outlinePathStyle`：路径 + 属性级轮廓化（stroke-only 输出填充轮廓并清理 `stroke*`、`stroke-opacity` 映射 `fill-opacity`、fill+stroke 合并去自交，无描边原样返回）
+  - `@iconsome/expression` 新增 `outline(<expr>)` 算子（错误码 `stroke-outline-failed`），布尔 `stroke-only-boolean` 提示先 `outline(...)`
+  - compose 检查器新增「轮廓化」：选中 icon / inline 图层替换为内联轮廓图层（保留 id/变换/透明度，单步撤销）；无描边/锁定/仅分组选中提示且不修改文档；布尔失败提示引导轮廓化
+  - 单测覆盖 svg 126 项、expression 22 项、compose 58 项
+- draw 轮廓化操作与导出选项（#253）· ⏳ 待实现
+- 文档、changeset、发布部署更新
+
+验收：表达式与 compose 可显式轮廓化并支持后续布尔；`pnpm lint` / `typecheck` / `test` 通过。

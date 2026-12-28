@@ -276,6 +276,7 @@ const SHELL_HTML = `
           <button type="button" class="mini-button" data-action="flip-h" title="水平翻转">水平翻转</button>
           <button type="button" class="mini-button" data-action="flip-v" title="垂直翻转">垂直翻转</button>
           <button type="button" class="mini-button" data-action="duplicate" title="复制图层（Ctrl/Cmd+D）">复制</button>
+          <button type="button" class="mini-button" data-action="outline-selected" title="将描边轮廓化为填充路径">轮廓化</button>
           <button type="button" class="mini-button" data-action="ungroup" title="取消分组（Ctrl/Cmd+Shift+G）" hidden>取消分组</button>
           <button type="button" class="mini-button danger" data-action="delete-selected" title="删除图层（Delete）">删除</button>
         </div>
@@ -1707,13 +1708,33 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     try {
       const layerId = state.booleanSelected(operation, catalog.registry)
       if (!layerId) {
-        showBanner('无法计算布尔运算：请选择至少两个包含闭合路径的图层，且结果非空')
+        showBanner('无法计算布尔运算：请选择至少两个包含闭合路径的图层，且结果非空（描边图层请先使用「轮廓化」）')
         return
       }
       forgetSnapshot(layerId)
     }
     catch (error) {
       showBanner(`布尔运算失败：${errorMessage(error)}`)
+    }
+  }
+
+  function runOutline(): void {
+    if (state.selectedIds.length === 0) {
+      showBanner('请选择包含描边的图标或内联图层')
+      return
+    }
+    try {
+      const layerIds = state.outlineSelected(catalog.registry)
+      if (!layerIds || layerIds.length === 0) {
+        showBanner('无法轮廓化：选中图层没有可展开的描边（或已锁定 / 仅包含分组）')
+        return
+      }
+      for (const layerId of layerIds)
+        forgetSnapshot(layerId)
+      showBanner(`已轮廓化 ${layerIds.length} 个图层`, 'info')
+    }
+    catch (error) {
+      showBanner(`轮廓化失败：${errorMessage(error)}`)
     }
   }
 
@@ -1964,6 +1985,9 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
         }
         break
       }
+      case 'outline-selected':
+        runOutline()
+        break
       case 'ungroup':
         if (!state.ungroupSelected())
           showBanner('请选择一个分组图层以取消分组')

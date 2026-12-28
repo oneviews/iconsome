@@ -22,6 +22,7 @@ import {
 } from '@iconsome/weave'
 import { booleanCompositionLayers } from './boolean.ts'
 import { DEFAULT_COMPOSITION_NAME, normalizeCompositionName } from './file.ts'
+import { outlineCompositionLayers } from './outline.ts'
 
 export type ReorderDirection = 'up' | 'down' | 'top' | 'bottom'
 
@@ -486,6 +487,20 @@ export class ComposeState {
     this.selectedSet = new Set([result.layerId])
     this.emit()
     return result.layerId
+  }
+
+  /** Expands stroked paths of selected icon / inline layers into filled contour inline layers. */
+  outlineSelected(registry: NamespaceRegistry): string[] | null {
+    if (this.selectedLayers.some(layer => layer.locked))
+      return null
+    const result = outlineCompositionLayers(this.document, this.selectedIds, registry)
+    if (!result)
+      return null
+    this.editor.applyDocument(result.document)
+    this.selectedSet = new Set(result.layerIds)
+    this.selected = result.layerIds[result.layerIds.length - 1] ?? null
+    this.emit()
+    return result.layerIds
   }
 
   setCanvasSize(width: number, height: number): boolean {

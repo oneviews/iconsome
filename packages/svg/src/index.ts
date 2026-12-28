@@ -108,6 +108,8 @@ export type {
   SimplifyPathResult,
   TidyPathOptions,
 } from './path-fit.ts'
+export { outlinePathStyle } from './path-outline.ts'
+export type { OutlinePathOptions, OutlinePathResult } from './path-outline.ts'
 export { buildPathSnapTargets, snapPointToTargets } from './path-snap.ts'
 export type {
   BuildPathSnapOptions,

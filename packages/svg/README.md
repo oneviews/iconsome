@@ -148,6 +148,7 @@ const outline = expandStrokeToOutline('M0 0 H10 V10', {
 - `expandStrokeToOutline(pathData | commands, options)`：按 SVG Outline Stroke 语义展开描边——开放/闭合子路径、`linecap`（`butt`/`round`/`square`）、`linejoin`（`miter`/`round`/`bevel`）、`miterLimit`（默认 4，超限回退 bevel）、`curveSteps`、`circleSegments`、`outerOrientation`。
 - 曲线/圆弧扁平化后生成线段四边形 + 连接/端点几何，经多边形并集合并自交，最后以 `rewindContourShape` 归一化绕向；输出确定性 4 位精度路径数据。
 - 错误码（`SvgStrokeOutlineError`）：`invalid-stroke-width`、`invalid-miter-limit`、`unsupported-linecap`、`unsupported-linejoin`、`empty-stroke`；零长度开放子路径按 cap 语义输出圆点/方块（butt 不产生几何）。
+- `outlinePathStyle(d, attributes, options?)`（M41）：路径 + 展示属性级轮廓化工具——stroke-only 输出填充轮廓并移除 `stroke*`、把 `stroke` 颜色转为 `fill`（`stroke-opacity` 映射为 `fill-opacity`）；fill+stroke 合并去自交；无描边路径原样返回（`changed: false`）。
 
 ## 路径优化（M26）
 
