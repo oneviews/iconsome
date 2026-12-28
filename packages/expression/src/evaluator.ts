@@ -14,12 +14,14 @@ import {
   identityMatrix,
   multiplyMatrices,
   normalizePathData,
+  outlinePathStyle,
   parsePathData,
   parseSvg,
   parseTransformList,
   rotateMatrix,
   scaleMatrix,
   serializeSvg,
+  SvgStrokeOutlineError,
   transformCanonicalPathData,
   translateMatrix,
   unionBBox,
@@ -156,6 +158,7 @@ const OPERATION_OPTIONS: Readonly<Record<string, readonly string[]>> = {
   ],
   at: ['height', 'width', 'x', 'y'],
   path: ['d', 'height', 'width'],
+  outline: [],
 }
 
 /** Evaluates an icon composition expression deterministically into path-only SVG. */
@@ -293,6 +296,8 @@ function evaluateCall(
       return evaluateAt(node, args(), context)
     case 'path':
       return evaluatePath(node, context)
+    case 'outline':
+      return evaluateOutline(node, args(), context)
     default:
       throw new ExpressionError('unknown-operation', `未知的造字操作 "${node.name}"`)
   }
@@ -357,7 +362,7 @@ function evaluateBoolean(
       if (fill === 'none' || fill === 'transparent') {
         throw new ExpressionError(
           'stroke-only-boolean',
-          `操作 ${node.name} 只接受填充路径；发现 fill="${fill}" 的描边/空心路径，当前明确拒绝布尔运算（可改用 overlay；描边轮廓展开留待后续）`,
+          `操作 ${node.name} 只接受填充路径；发现 fill="${fill}" 的描边/空心路径，当前明确拒绝布尔运算（可改用 overlay，或先用 outline(...) 轮廓化）`,
         )
       }
       const flattened = flattenPathToPolygonShape(path.d, { curveSteps: 12 })
@@ -627,6 +632,40 @@ function evaluatePath(
         attributes,
       },
     ],
+  }, context.precision)
+}
+
+function evaluateOutline(
+  node: Extract<ExpressionNode, { type: 'call' }>,
+  children: Graphic[],
+  context: EvaluationContext,
+): Graphic {
+  requireArgumentCount(node, 1, 1)
+  const child = children[0]!
+  const paths: GraphicPath[] = []
+  for (const path of child.paths) {
+    try {
+      const outlined = outlinePathStyle(path.d, path.attributes, { curveSteps: 12 })
+      if (outlined.d.trim() === '')
+        continue
+      paths.push({
+        d: normalizePathData(outlined.d, context.precision),
+        attributes: { ...outlined.attributes },
+      })
+    }
+    catch (error) {
+      if (error instanceof SvgStrokeOutlineError)
+        throw new ExpressionError('stroke-outline-failed', `操作 outline 轮廓化失败：${error.message}`, { cause: error })
+      throw error
+    }
+  }
+  return finalizeGraphic({
+    width: child.width,
+    height: child.height,
+    paths,
+    ...(child.sourceReference
+      ? { sourceReference: child.sourceReference }
+      : {}),
   }, context.precision)
 }
 
