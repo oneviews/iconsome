@@ -1,16 +1,20 @@
 import type { NormalizedIcon } from './normalize.ts'
+import type { PreviewIndex, PreviewNamespace } from './preview.ts'
 import type {
   IconifyAlias,
   IconifyIcon,
-  IconifyInfo,
   IconifyJSON,
 } from './schema.ts'
-import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
-import { IconNormalizeError, normalizedIconToSvg, normalizeIconSvg } from './normalize.ts'
+import { contentHash } from './hash.ts'
+import { IconNormalizeError, normalizeIconSvg } from './normalize.ts'
+import { createPreviewNamespace } from './preview.ts'
 import { ICONIFY_JSON_FILENAME, ICONS_DIRECTORY_NAME, validateIconName, validatePrefixName } from './schema.ts'
 import { validateIconifyData } from './validate.ts'
+
+export type { PreviewAlias, PreviewIcon, PreviewIndex, PreviewIndexEntry, PreviewNamespace } from './preview.ts'
+export { createPreviewNamespace } from './preview.ts'
 
 export class IconifyBuildError extends Error {
   readonly path: string
@@ -20,47 +24,6 @@ export class IconifyBuildError extends Error {
     this.name = 'IconifyBuildError'
     this.path = path
   }
-}
-
-export interface PreviewIcon {
-  name: string
-  body: string
-  width: number
-  height: number
-  svg: string
-  hidden: boolean
-}
-
-export interface PreviewAlias {
-  name: string
-  parent: string
-}
-
-export interface PreviewNamespace {
-  prefix: string
-  name: string
-  version: string | null
-  total: number
-  width: number
-  height: number
-  info: IconifyInfo
-  icons: PreviewIcon[]
-  aliases: PreviewAlias[]
-}
-
-export interface PreviewIndexEntry {
-  prefix: string
-  name: string
-  version: string | null
-  total: number
-  iconCount: number
-  aliasCount: number
-  width: number
-  height: number
-}
-
-export interface PreviewIndex {
-  namespaces: PreviewIndexEntry[]
 }
 
 export interface BuiltNamespace {
@@ -488,56 +451,6 @@ function canonicalInfo(
       result[key] = rawInfo[key]
   }
   return result
-}
-
-export function createPreviewNamespace(artifact: IconifyJSON): PreviewNamespace {
-  const width = artifact.width ?? 16
-  const height = artifact.height ?? 16
-  const icons: PreviewIcon[] = Object.keys(artifact.icons).sort(compareStrings).map((name) => {
-    const icon = artifact.icons[name]!
-    const iconWidth = icon.width ?? width
-    const iconHeight = icon.height ?? height
-    return {
-      name,
-      body: icon.body,
-      width: iconWidth,
-      height: iconHeight,
-      svg: normalizedIconToSvg({ body: icon.body, width: iconWidth, height: iconHeight }),
-      hidden: icon.hidden === true,
-    }
-  })
-  const aliases: PreviewAlias[] = Object.keys(artifact.aliases ?? {}).sort(compareStrings).map(name => ({
-    name,
-    parent: artifact.aliases![name]!.parent,
-  }))
-  return {
-    prefix: artifact.prefix,
-    name: artifact.info?.name ?? artifact.prefix,
-    version: artifact.info?.version ?? null,
-    total: icons.length + aliases.length,
-    width,
-    height,
-    info: artifact.info ?? { name: artifact.prefix },
-    icons,
-    aliases,
-  }
-}
-
-function contentHash(value: unknown): string {
-  return createHash('sha256').update(stableStringify(value)).digest('hex').slice(0, 8)
-}
-
-function stableStringify(value: unknown): string {
-  if (Array.isArray(value))
-    return `[${value.map(stableStringify).join(',')}]`
-  if (isRecord(value)) {
-    const entries = Object.keys(value)
-      .filter(key => value[key] !== undefined)
-      .sort(compareStrings)
-      .map(key => `${JSON.stringify(key)}:${stableStringify(value[key])}`)
-    return `{${entries.join(',')}}`
-  }
-  return JSON.stringify(value) ?? 'null'
 }
 
 function compareStrings(a: string, b: string): number {

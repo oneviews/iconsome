@@ -192,7 +192,7 @@ site     ──▶ iconify, lexicon, expression, ui
 - **当前 Todo 波次（进行中）**：命名空间增删改查（CRUD）能力与站点工作台（Epic [#264](https://github.com/oneviews/iconsome/issues/264)，计划见 [docs/NAMESPACE_CRUD_PLAN.md](docs/NAMESPACE_CRUD_PLAN.md)）
   - 落盘命名空间 CRUD 计划与看板编排（[#265](https://github.com/oneviews/iconsome/issues/265)）· 随规划 PR 合并
   - M44 命名空间纯内核与查询导出基座
-    - 命名空间纯内核与共享搜索模块（[#266](https://github.com/oneviews/iconsome/issues/266)）· ⏳ 待开始
+    - 命名空间纯内核与共享搜索模块（[#266](https://github.com/oneviews/iconsome/issues/266)）· ✅ 已完成
     - CLI 读取/导出与静态索引增强（[#268](https://github.com/oneviews/iconsome/issues/268)）· ⏳ 待开始
     - 站点查询对齐 icones 与 URL 过滤（[#267](https://github.com/oneviews/iconsome/issues/267)）· ⏳ 待开始
   - M45 命名空间写操作与依赖安全
