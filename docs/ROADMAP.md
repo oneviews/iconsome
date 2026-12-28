@@ -341,8 +341,9 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
 1. **outline 轮廓化规范与 stroke-to-outline**（Epic [#243](https://github.com/oneviews/iconsome/issues/243)，计划 [OUTLINE_CONTOUR_PLAN.md](OUTLINE_CONTOUR_PLAN.md)）· 🚧 进行中
-   - 落盘 outline 轮廓化规范与计划（#244）· 🚧 进行中
-   - M39 轮廓几何基座 · ⏳ 待展开
+   - 落盘 outline 轮廓化规范与计划（#244）· ✅ 已完成
+   - M39 轮廓几何基座
+     - M39 轮廓几何基座：下沉多边形内核与轮廓绕向模型（#246）· ✅ 已完成
    - M40 stroke-to-outline 内核 · ⏳ 待展开
    - M41 编辑器与表达式接入 · ⏳ 待展开
    - M42 资产迁移与校验 · ⏳ 待展开
@@ -544,3 +545,14 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 - 文档、changeset、发布部署更新
 
 验收：导出与导入可往返还原；冲突不覆盖现有定义（除非显式 overwrite）；非法清单无副作用；`pnpm lint` / `typecheck` / `test` 通过。
+
+## M39 轮廓几何基座（Epic #243 / Task #246）· ✅ 已完成
+
+目标：将纯多边形几何内核下沉 `@iconsome/svg`，并补齐轮廓拓扑/绕向/闭合分析，为 stroke-to-outline 与轮廓规范化提供基础。
+
+- 多边形内核迁移：`packages/svg/src/polygon.ts` 承载 `booleanPolygons` / `booleanPathData` / `flattenPathToPolygonShape` / `polygonShapeToPathData` / `ringSignedArea` / `pointInPolygonShape` 与布尔/扁平化类型；`packages/weave/src/boolean.ts` 改为同名再导出（`shapeToPathData` 别名保持兼容），compose/expression/weave 现有调用不回归
+- 轮廓拓扑工具 `packages/svg/src/contours.ts`：`inspectPathContours`（子路径闭合状态、嵌套深度、有向面积、绕向与孔洞标记）、`hasClosedSubpaths`、`rewindContourShape`、`rewindPathToNonzero`（保留 `C/S/Q/A` 曲线命令，反转必要子路径，使 nonzero 下外轮廓与孔洞绕向相反）；导出 `orientationFromArea`
+- 测试：`packages/svg/test/contours.test.ts` 覆盖嵌套孔洞、开放子路径、绕向重排（含 outerOrientation 反选）、曲线命令保留与多边形内核导出（svg 119 项、weave 38 项全部通过）
+- 文档与 changeset 更新
+
+验收：`@iconsome/svg` 提供完整轮廓分析/绕向规范化 API；`@iconsome/weave` 既有导出兼容；`pnpm lint` / `typecheck` / `test` 通过。

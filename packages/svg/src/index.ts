@@ -24,6 +24,19 @@ export type {
   RectPathInput,
   SvgCanonicalizeErrorCode,
 } from './canonical.ts'
+export {
+  hasClosedSubpaths,
+  inspectPathContours,
+  orientationFromArea,
+  rewindContourShape,
+  rewindPathToNonzero,
+} from './contours.ts'
+export type {
+  ContourOrientation,
+  ContourRingInfo,
+  PathContourInfo,
+  RewindContourOptions,
+} from './contours.ts'
 export { SvgParseError } from './errors.ts'
 export { computeGuideSnap, computeGuideSnapInBox } from './guides.ts'
 export type { GuideBox, GuideSnapResult, SnapGuide } from './guides.ts'
@@ -117,6 +130,21 @@ export type {
 } from './path-structure.ts'
 export { endpointToCenterParameters, parsePathData, serializePathData, transformPathCommands, transformPathData } from './path.ts'
 export type { ArcCenterParameters, PathCommand, SvgArcCommand } from './path.ts'
+export {
+  booleanPathData,
+  booleanPolygons,
+  flattenPathToPolygonShape,
+  pointInPolygonShape,
+  polygonShapeToPathData,
+  ringSignedArea,
+} from './polygon.ts'
+export type {
+  BooleanOperation,
+  BooleanOptions,
+  FlattenPathOptions,
+  PolygonRing,
+  PolygonShape,
+} from './polygon.ts'
 export { serializeSvg } from './serialize.ts'
 export type { SvgSerializeOptions } from './serialize.ts'
 

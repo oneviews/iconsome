@@ -102,6 +102,34 @@ const elementBBox = computeElementBBox(root, { document })
 - 路径命令支持 `M/L/H/V/C/S/Q/T/A/Z`（含相对命令与紧凑弧标志）；变换会把 `H/V` 转为 `L`、处理圆弧的半径/旋转/扫掠方向，反射时翻转 sweep。
 - bbox 对直线、二次/三次贝塞尔、圆弧、圆/椭圆、`rect` / `line` / `polyline` / `polygon` 给出精确轴对齐包围盒；`<use>` 通过 `options.document` 解析引用。
 
+## 轮廓拓扑与绕向（M39）
+
+`@iconsome/svg` 同时承载纯多边形几何内核与轮廓拓扑工具（`@iconsome/weave` 的布尔 API 已改为再导出保持兼容）：
+
+```ts
+import {
+  booleanPolygons,
+  flattenPathToPolygonShape,
+  hasClosedSubpaths,
+  inspectPathContours,
+  polygonShapeToPathData,
+  rewindContourShape,
+  rewindPathToNonzero,
+} from '@iconsome/svg'
+
+const info = inspectPathContours('M0 0 H20 V20 H0 Z M5 5 H15 V15 H5 Z')
+// rings[1].isHole === true、depth === 1、closed 反映每个子路径是否以 Z 闭合
+
+// 将 evenodd 轮廓归一化为 nonzero：外轮廓与孔洞绕向相反（默认外圈 clockwise）
+const normalized = rewindPathToNonzero('M0 0 H20 V20 H0 Z M5 5 H15 V15 H5 Z')
+const rewound = rewindContourShape(shape, { outerOrientation: 'clockwise' })
+```
+
+- `inspectPathContours(pathData | commands, { curveSteps? })`：分析子路径闭合状态、环嵌套深度、有向面积、绕向（y-down 坐标系下正面积为顺时针）与孔洞标记。
+- `hasClosedSubpaths(input)`：所有子路径均显式 `Z` 闭合时返回 `true`。
+- `rewindContourShape(shape, { outerOrientation? })` / `rewindPathToNonzero(input, { outerOrientation?, curveSteps? })`：后者保留曲线命令（`C/S/Q/A` 等）仅反转必要子路径；结果满足 `nonzero` 下外轮廓与内孔绕向相反。
+- `polygonShapeToPathData`、`booleanPolygons`、`booleanPathData`、`flattenPathToPolygonShape`、`ringSignedArea`、`pointInPolygonShape`：纯多边形几何内核。
+
 ## 路径优化（M26）
 
 ```ts
