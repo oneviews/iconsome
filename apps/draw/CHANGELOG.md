@@ -1,5 +1,12 @@
 # @iconsome/draw
 
+## 0.15.3
+
+### Patch Changes
+
+- Updated dependencies [1db48a4]
+  - @iconsome/svg@0.10.0
+
 ## 0.15.2
 
 ### Patch Changes
