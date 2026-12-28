@@ -1,5 +1,13 @@
 # @iconsome/site
 
+## 0.10.10
+
+### Patch Changes
+
+- Updated dependencies [4e46925]
+  - @iconsome/iconify@0.8.0
+  - @iconsome/expression@0.6.1
+
 ## 0.10.9
 
 ### Patch Changes
