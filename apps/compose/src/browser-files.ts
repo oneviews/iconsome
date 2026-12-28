@@ -182,7 +182,10 @@ function openWithInput(type: TextFileType): Promise<OpenedTextFile | null> {
 }
 
 function downloadText(text: string, mimeType: string, fileName: string): void {
-  const blob = new Blob([text], { type: mimeType })
+  downloadBlob(new Blob([text], { type: mimeType }), fileName)
+}
+
+export function downloadBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
@@ -192,6 +195,14 @@ function downloadText(text: string, mimeType: string, fileName: string): void {
   anchor.click()
   anchor.remove()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export async function copyBlobToClipboard(blob: Blob, mimeType = blob.type): Promise<void> {
+  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard || typeof navigator.clipboard.write !== 'function')
+    throw new Error('当前浏览器不支持复制 PNG 到剪贴板')
+  await navigator.clipboard.write([
+    new ClipboardItem({ [mimeType]: blob }),
+  ])
 }
 
 export async function copyTextToClipboard(text: string): Promise<void> {

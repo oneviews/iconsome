@@ -35,7 +35,9 @@ import {
 import { alignBoxes, distributeBoxes } from './arrange.ts'
 import {
   COMPOSE_FILE_TYPE,
+  copyBlobToClipboard,
   copyTextToClipboard,
+  downloadBlob,
   openTextFile,
   saveTextFile,
   SVG_FILE_TYPE,
@@ -56,6 +58,7 @@ import {
   parseComposeFile,
   serializeComposeFile,
   suggestComposeFileName,
+  suggestPngFileName,
   suggestSvgFileName,
 } from './file.ts'
 import { computeGuideSnap } from './guides.ts'
@@ -67,6 +70,7 @@ import {
   scaleHandleTransform,
 } from './handles.ts'
 import { parseComposeLaunch } from './launch.ts'
+import { exportCompositionPng } from './png-export.ts'
 import { ComposeState } from './state.ts'
 import {
   clampComposeView,
@@ -149,6 +153,8 @@ const SHELL_HTML = `
       </label>
       <button type="button" class="tool-button" data-action="export-svg" title="导出最终 SVG 文件">导出 SVG</button>
       <button type="button" class="tool-button" data-action="copy-svg" title="复制 SVG 源码">复制源码</button>
+      <button type="button" class="tool-button" data-action="export-png" title="按导出尺寸导出 PNG 图片">导出 PNG</button>
+      <button type="button" class="tool-button" data-action="copy-png" title="按导出尺寸复制 PNG 到剪贴板">复制 PNG</button>
       <span class="toolbar-divider" aria-hidden="true"></span>
       <label class="dimension-field">
         <span>画布</span>
@@ -322,6 +328,8 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   const exportSizeSelect = queryElement<HTMLSelectElement>(root, '[data-role="export-size"]')
   const exportButton = queryElement<HTMLButtonElement>(root, '[data-action="export-svg"]')
   const copyButton = queryElement<HTMLButtonElement>(root, '[data-action="copy-svg"]')
+  const exportPngButton = queryElement<HTMLButtonElement>(root, '[data-action="export-png"]')
+  const copyPngButton = queryElement<HTMLButtonElement>(root, '[data-action="copy-png"]')
   const nameInput = queryElement<HTMLInputElement>(root, '[data-role="composition-name"]')
   const docState = queryElement<HTMLElement>(root, '[data-role="doc-state"]')
   const inspectorEmpty = queryElement<HTMLElement>(root, '[data-role="inspector-empty"]')
@@ -1558,6 +1566,31 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     }
   }
 
+  async function handleExportPng(): Promise<void> {
+    try {
+      const sizePreset = currentExportSizePreset()
+      const { blob, pixelSize } = await exportCompositionPng(state.document, catalog.registry, { sizePreset })
+      const fileName = suggestPngFileName(state.name, sizePreset)
+      downloadBlob(blob, fileName)
+      showBanner(`已导出 PNG：${fileName}（${pixelSize.width}×${pixelSize.height}）`, 'info')
+    }
+    catch (error) {
+      showBanner(`导出 PNG 失败：${errorMessage(error)}`)
+    }
+  }
+
+  async function handleCopyPng(): Promise<void> {
+    try {
+      const sizePreset = currentExportSizePreset()
+      const { blob, pixelSize } = await exportCompositionPng(state.document, catalog.registry, { sizePreset })
+      await copyBlobToClipboard(blob, 'image/png')
+      showBanner(`已复制 PNG 到剪贴板（${pixelSize.width}×${pixelSize.height}）`, 'info')
+    }
+    catch (error) {
+      showBanner(`复制 PNG 失败：${errorMessage(error)}`)
+    }
+  }
+
   function selectedLayerBoxes(): ArrangeBox[] {
     const svg = canvasHost.querySelector<SVGSVGElement>('svg')
     if (!svg)
@@ -1907,6 +1940,12 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   })
   copyButton.addEventListener('click', () => {
     void handleCopySvg()
+  })
+  exportPngButton.addEventListener('click', () => {
+    void handleExportPng()
+  })
+  copyPngButton.addEventListener('click', () => {
+    void handleCopyPng()
   })
 
   referenceBar.addEventListener('click', (event) => {

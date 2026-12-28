@@ -170,9 +170,9 @@ site     ──▶ iconify, lexicon, expression, ui
 - **当前 Todo 波次（进行中）**：compose 输出与资产闭环增强（Epic [#230](https://github.com/oneviews/iconsome/issues/230)）
   - M37 compose 导出预设与 PNG 导出
     - compose 导出尺寸预设与 SVG 输出（[#231](https://github.com/oneviews/iconsome/issues/231)）· ✅ 已完成
-    - compose PNG 导出与剪贴板交付（[#232](https://github.com/oneviews/iconsome/issues/232)）· ⏳ 待实现
+    - compose PNG 导出与剪贴板交付（[#232](https://github.com/oneviews/iconsome/issues/232)）· ✅ 已完成
   - M38 派生字资产导入导出闭环 · ⏳ 待展开
-- **当前 Todo 队列**：按上方 compose 波次顺序推进（M37 剩余 #232 → M38）。
+- **当前 Todo 队列**：M37 已完成；下一步展开 M38 派生字资产导入导出闭环。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）

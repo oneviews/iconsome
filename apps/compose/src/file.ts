@@ -254,6 +254,13 @@ export function suggestSvgFileName(name: string, sizePreset: ExportSizePreset = 
   return `${sanitizeFileName(name)}${suffix}.svg`
 }
 
+export function suggestPngFileName(name: string, sizePreset: ExportSizePreset = 'original'): string {
+  const suffix = sizePreset === 'original'
+    ? ''
+    : `-${sizePreset}`
+  return `${sanitizeFileName(name)}${suffix}.png`
+}
+
 /** Scales the canvas into a square preset box, keeping aspect ratio. */
 export function computeExportPixelSize(
   width: number,
@@ -267,6 +274,19 @@ export function computeExportPixelSize(
   return {
     width: roundDimension(width * scale),
     height: roundDimension(height * scale),
+  }
+}
+
+/** Integer raster dimensions for PNG export (rounded, at least 1px per side). */
+export function computeExportRasterSize(
+  width: number,
+  height: number,
+  sizePreset: ExportSizePreset = 'original',
+): ExportPixelSize {
+  const exact = computeExportPixelSize(width, height, sizePreset)
+  return {
+    width: Math.max(1, Math.round(exact.width)),
+    height: Math.max(1, Math.round(exact.height)),
   }
 }
 
