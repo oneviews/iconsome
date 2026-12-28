@@ -167,14 +167,14 @@ site     ──▶ iconify, lexicon, expression, ui
   - 已采用默认决策（M33 起）：空白拖拽改为框选（`Space`/中键平移）；`V` 整体 / `A` 节点 / `Enter` 与双击进入节点模式 / `Esc` 逐级退出（节点选择 → 节点模式 → 整体选择）；节点模式强制单路径，锁定/隐藏/撤销/文档切换自动回整体模式。
   - 已确认要求：拆分整体/节点双模式；移动最小单位默认 0.25（预设 0.125/0.25/0.5/0.75/1 + 自定义）；辅助线采用 Google Material keylines（24 基准几何、min(w,h)/24 居中、仅视觉不参与吸附、子层可开关）；上下左右四区布局；Nuxt UI 评估结论当前阶段不引入（不引入 Vue/Tailwind/Nuxt）。
   - 待用户确认的默认决策（空白拖拽改框选、V/A 快捷键、步长量化语义、非正方形 keyline 居中、Nuxt UI 不引入等）见 `docs/DRAW_EDITOR_UX_PLAN.md`「待确认决策」。
-- **当前 Todo 波次（进行中）**：compose 输出与资产闭环增强（Epic [#230](https://github.com/oneviews/iconsome/issues/230)）
+- **当前 Todo 波次（已完成）**：compose 输出与资产闭环增强（Epic [#230](https://github.com/oneviews/iconsome/issues/230)）
   - M37 compose 导出预设与 PNG 导出
     - compose 导出尺寸预设与 SVG 输出（[#231](https://github.com/oneviews/iconsome/issues/231)）· ✅ 已完成
     - compose PNG 导出与剪贴板交付（[#232](https://github.com/oneviews/iconsome/issues/232)）· ✅ 已完成
   - M38 派生字资产导入导出闭环
     - compose 导出 local 派生字清单与命名空间文件（[#237](https://github.com/oneviews/iconsome/issues/237)）· ✅ 已完成
-    - compose 导入派生字清单合并到 local 命名空间（[#238](https://github.com/oneviews/iconsome/issues/238)）· ⏳ 待实现
-- **当前 Todo 队列**：按上方 compose 波次顺序推进（M38 剩余 #238）。
+    - compose 导入派生字清单合并到 local 命名空间（[#238](https://github.com/oneviews/iconsome/issues/238)）· ✅ 已完成
+- **当前 Todo 队列**：暂无待推进项（compose 波次 M37–M38 已完成，Epic #230 已收官；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）

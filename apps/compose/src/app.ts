@@ -37,6 +37,7 @@ import {
   COMPOSE_FILE_TYPE,
   copyBlobToClipboard,
   copyTextToClipboard,
+  DERIVED_MANIFEST_FILE_TYPE,
   downloadBlob,
   openTextFile,
   saveTextFile,
@@ -49,6 +50,8 @@ import {
   LOCAL_DERIVED_MANIFEST_FILE_NAME,
   LOCAL_DERIVED_NAMESPACE_FILE_NAME,
   mergeLocalDerivedNamespaces,
+  mergeLocalDerivedRegistries,
+  parseLocalDerivedManifest,
   saveLocalDerivedRegistry,
   serializeLocalDerivedManifest,
   serializeLocalDerivedNamespace,
@@ -232,6 +235,7 @@ const SHELL_HTML = `
           <span class="derived-io-actions" role="group" aria-label="派生字资产">
             <button type="button" class="mini-button" data-derived-action="export-manifest" title="导出 local 派生字清单（iconsome-derived v1）">导出清单</button>
             <button type="button" class="mini-button" data-derived-action="export-namespace" title="导出 local 命名空间（Iconify JSON）">导出命名空间</button>
+            <button type="button" class="mini-button" data-derived-action="import" title="从 local 派生字清单 JSON 导入并合并">导入派生字</button>
           </span>
         </div>
         <div class="expression-error" data-role="expression-error" role="alert" hidden></div>
@@ -612,6 +616,50 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     catch (error) {
       showBanner(`导出派生字命名空间失败：${errorMessage(error)}`)
     }
+  }
+
+  async function handleImportDerived(): Promise<void> {
+    try {
+      const opened = await openTextFile(DERIVED_MANIFEST_FILE_TYPE)
+      if (!opened)
+        return
+      const incoming = parseLocalDerivedManifest(opened.text)
+      const storage = readThemeStorage()
+      const current = loadLocalDerivedRegistry(storage)
+      const result = mergeLocalDerivedRegistries(current, incoming)
+      if (result.added.length === 0 && result.updated.length === 0) {
+        const summary = [`没有可导入的新派生字（${result.unchanged.length} 个已存在，${result.conflicts.length} 个与现有定义冲突）`]
+        if (result.conflicts.length > 0)
+          summary.push(`冲突：${formatDerivedNames(result.conflicts)}`)
+        showBanner(summary.join('；'), 'info')
+        return
+      }
+      if (!saveLocalDerivedRegistry(storage, result.registry))
+        throw new Error('无法写入本地存储（localStorage 不可用或被禁用）')
+      localDerivedRegistry = result.registry
+      rebuildCatalog()
+      renderNamespaceOptions()
+      namespaceSelect.value = 'local'
+      searchInput.value = ''
+      renderIconGrid()
+      renderStatePanels()
+      const summary = [`已导入派生字：新增 ${result.added.length}，更新 ${result.updated.length}`]
+      if (result.unchanged.length > 0)
+        summary.push(`已存在 ${result.unchanged.length}`)
+      if (result.conflicts.length > 0)
+        summary.push(`跳过冲突 ${result.conflicts.length}（${formatDerivedNames(result.conflicts)}）`)
+      showBanner(summary.join('，'), 'info')
+    }
+    catch (error) {
+      showBanner(`导入派生字失败：${errorMessage(error)}`)
+    }
+  }
+
+  function formatDerivedNames(names: readonly string[]): string {
+    const visible = names.slice(0, 5).join(', ')
+    return names.length > 5
+      ? `${visible} 等 ${names.length} 个`
+      : visible
   }
 
   async function handleSaveDerived(): Promise<void> {
@@ -1690,6 +1738,8 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       handleExportDerivedManifest()
     else if (action === 'export-namespace')
       handleExportDerivedNamespace()
+    else if (action === 'import')
+      void handleImportDerived()
   })
   expressionInput.addEventListener('input', () => {
     if (!expressionError.hidden)

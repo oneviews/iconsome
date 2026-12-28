@@ -67,6 +67,12 @@ export const SVG_FILE_TYPE: TextFileType = {
   extension: '.svg',
 }
 
+export const DERIVED_MANIFEST_FILE_TYPE: TextFileType = {
+  description: 'iconsome 派生字清单',
+  mimeType: 'application/json',
+  extension: '.json',
+}
+
 function pickerWindow(): FilePickerWindow {
   return window as unknown as FilePickerWindow
 }

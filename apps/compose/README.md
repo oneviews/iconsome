@@ -33,6 +33,7 @@
 - 表达式源保存/打开：`.composition.json` 支持可选 `expression` 字段，打开时保留 expression 与解析后的 composition；保存时写入当前规范表达式
 - 「保存为派生字」：填写派生字名称后调用 `@iconsome/expression` 的 `DerivedRegistry` 求值并保存到同源 localStorage（prefix `local`），清单含规范表达式、path-only 快照、引用快照、依赖与依赖哈希；保存后立即在命名空间浏览器出现 `local` 命名空间，可继续作为新字根参与表达式组合，刷新后恢复；同源站点也可读取本地派生字
 - 派生字资产导出（M38）：表达式面板派生字区提供「导出清单」（`local-derived.json`，pretty JSON 的 `iconsome-derived` v1 清单，可交给 `pnpm iconify derived` 等 CLI）与「导出命名空间」（`local.iconify.json`，标准 Iconify JSON，prefix `local`）；`local` 命名空间为空时提示错误且不下载文件。
+- 派生字清单导入（M38）：派生字区「导入派生字」选择 `local` 前缀的 `iconsome-derived` v1 JSON 清单，按名称合并到本地 `local` 命名空间并写入 localStorage：新名称新增，完全相同或同名同定义记为已存在，同名不同定义默认记为冲突并保留现有定义（`mergeLocalDerivedRegistries` 支持 `overwrite: true` 覆盖）；成功导入后刷新命名空间浏览器与图标列表并切到 `local`，提示新增 / 更新 / 已存在 / 跳过冲突数量；非法 JSON、非 `local` 前缀或失败时提示错误且不修改现有派生字与画布。
 - 表达式相关操作与复制使用现有 `copyTextToClipboard`；文件格式版本保持 1（新增可选字段向后兼容）
 - 门户导航与主题：顶栏提供「预览站点 / 单图标编辑器 / 组合编辑器」应用切换，主题按钮在跟随系统/浅色/深色间循环并与站点、draw 共享 `iconsome-site-theme` 偏好。
 - 跨应用深链：支持 `?namespace=<prefix>` 初始化命名空间浏览器，`?add=<prefix>:<name>` 自动添加并选中图标（同时切到该图标所属命名空间）；缺失引用时显示提示并保持空白画布。
