@@ -79,6 +79,7 @@ export function renderInspectorHtml(): string {
               </div>
               <label class="export-check"><input type="checkbox" data-role="export-merge" checked /> 合并同样式路径</label>
               <label class="export-check"><input type="checkbox" data-role="export-fit" /> 裁剪 viewBox 到内容</label>
+              <label class="export-check"><input type="checkbox" data-role="export-outline" /> 导出前轮廓化描边</label>
             </div>
             <dl class="export-metrics" data-role="export-metrics" aria-live="polite"></dl>
             <div class="export-copy-grid" role="group" aria-label="复制导出格式">

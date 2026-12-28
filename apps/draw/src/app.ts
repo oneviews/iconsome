@@ -119,6 +119,7 @@ import {
 } from './history.ts'
 import { filterIconCatalog, namespaceIconPath, parseIconCatalog } from './icon-browser.ts'
 import { computeMaterialKeylines } from './keylines.ts'
+import { outlineElements } from './outline.ts'
 import {
   findInsertableSegment,
   getPathAnchorNodes,
@@ -303,6 +304,7 @@ export class DrawApp {
   private readonly exportToleranceEl: HTMLInputElement
   private readonly exportMergeEl: HTMLInputElement
   private readonly exportFitEl: HTMLInputElement
+  private readonly exportOutlineEl: HTMLInputElement
   private readonly exportMetricsEl: HTMLElement
   private readonly exportCliHintEl: HTMLElement
   private readonly iconBrowserFilterEl: HTMLInputElement
@@ -422,6 +424,7 @@ export class DrawApp {
     this.exportToleranceEl = this.query<HTMLInputElement>('[data-role="export-tolerance"]')
     this.exportMergeEl = this.query<HTMLInputElement>('[data-role="export-merge"]')
     this.exportFitEl = this.query<HTMLInputElement>('[data-role="export-fit"]')
+    this.exportOutlineEl = this.query<HTMLInputElement>('[data-role="export-outline"]')
     this.exportMetricsEl = this.query<HTMLElement>('[data-role="export-metrics"]')
     this.exportCliHintEl = this.query<HTMLElement>('[data-role="export-cli-hint"]')
     this.iconBrowserFilterEl = this.query<HTMLInputElement>('[data-role="icon-browser-filter"]')
@@ -509,6 +512,7 @@ export class DrawApp {
       this.exportPrecisionEl,
       this.exportMergeEl,
       this.exportFitEl,
+      this.exportOutlineEl,
     ] as const)
       control.addEventListener('change', () => this.handleExportOptionChange())
     this.exportToleranceEl.addEventListener('input', () => this.handleExportOptionChange())
@@ -752,6 +756,7 @@ export class DrawApp {
       mergeSameStyle: this.exportMergeEl.checked,
       sizePreset,
       fitContent: this.exportFitEl.checked,
+      outlineStrokes: this.exportOutlineEl.checked,
       sourcePrefix: this.sourcePrefix,
     }
   }
@@ -3002,6 +3007,7 @@ export class DrawApp {
     elementGroup.append(elementLabel)
     const elementButtons: Array<[string, string, string]> = [
       ['duplicate', '复制', '复制选中元素（Ctrl/Cmd+D）'],
+      ['outline', '轮廓化', '将选中元素的描边轮廓化为填充路径'],
       ['delete', '删除', '删除选中元素（Delete / Backspace）'],
     ]
     for (const [action, label, title] of elementButtons) {
@@ -3014,7 +3020,9 @@ export class DrawApp {
       button.textContent = label
       button.title = title
       button.addEventListener('click', () => {
-        if (action === 'duplicate')
+        if (action === 'outline')
+          this.handleOutlineElements()
+        else if (action === 'duplicate')
           this.handleDuplicateElements()
         else
           this.handleDeleteElements()
@@ -3120,6 +3128,26 @@ export class DrawApp {
     this.selection = result.paths.map(path => elementPathId(path))
     this.clearNodeSelection()
     this.applyDocumentEdit(result.document, { rebuildPanel: true })
+  }
+
+  private handleOutlineElements(): void {
+    if (!this.assertSelectionUnlocked())
+      return
+    const selected = this.getSelectedElements()
+    if (selected.length === 0)
+      return
+    try {
+      const result = outlineElements(this.state.document, selected.map(item => item.path))
+      if (!result) {
+        this.showBanner('无法轮廓化：选中元素没有可展开的描边', 'error')
+        return
+      }
+      this.applyDocumentEdit(result.document, { rebuildPanel: true })
+      this.showBanner(`已轮廓化 ${result.outlinedCount} 个元素的描边`, 'info')
+    }
+    catch (error) {
+      this.showBanner(`轮廓化失败：${errorMessage(error)}`, 'error')
+    }
   }
 
   private handleDeleteElements(): void {

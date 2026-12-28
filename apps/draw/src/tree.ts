@@ -130,7 +130,7 @@ function updateElementAtPath(
   return { ...element, children }
 }
 
-function applyAttributeUpdates(
+export function applyAttributeUpdates(
   element: SvgElement,
   updates: Readonly<Record<string, string | null>>,
 ): SvgElement {
