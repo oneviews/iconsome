@@ -17,8 +17,10 @@ import {
   COMPOSE_FILE_FORMAT,
   COMPOSE_FILE_VERSION,
   ComposeFileError,
+  computeExportPixelSize,
   createComposeFile,
   DEFAULT_COMPOSITION_NAME,
+  EXPORT_SIZE_PRESETS,
   exportCompositionSvg,
   normalizeCompositionName,
   parseComposeFile,
@@ -191,6 +193,37 @@ test('exports SVG consistent with the canvas synthesizer', () => {
 
   const emptyExport = exportCompositionSvg(createEmptyComposition({ width: 24, height: 24 }), registry)
   assert.ok(emptyExport.startsWith('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"'))
+})
+
+test('applies SVG export size presets while keeping viewBox and aspect ratio', () => {
+  const registry = new NamespaceRegistry([EXAMPLE_ICONIFY_JSON, OTHER_NAMESPACE])
+  const state = createSampleState()
+  const original = exportCompositionSvg(state.document, registry)
+  assert.equal(exportCompositionSvg(state.document, registry, { sizePreset: 'original' }), original)
+
+  for (const preset of EXPORT_SIZE_PRESETS.filter(value => value !== 'original')) {
+    const svg = exportCompositionSvg(state.document, registry, { sizePreset: preset })
+    const root = getRootElement(parseSvg(svg))
+    assert.equal(root.attributes.find(attribute => attribute.name === 'width')?.value, preset)
+    assert.equal(root.attributes.find(attribute => attribute.name === 'height')?.value, preset)
+    assert.equal(root.attributes.find(attribute => attribute.name === 'viewBox')?.value, '0 0 48 48')
+    assert.ok(svg.endsWith('\n'))
+    assert.equal(svg.includes('data-layer-id'), false)
+  }
+
+  const wide = createEmptyComposition({ width: 48, height: 24 })
+  const scaled = exportCompositionSvg(wide, registry, { sizePreset: '24' })
+  const scaledRoot = getRootElement(parseSvg(scaled))
+  assert.equal(scaledRoot.attributes.find(attribute => attribute.name === 'width')?.value, '24')
+  assert.equal(scaledRoot.attributes.find(attribute => attribute.name === 'height')?.value, '12')
+  assert.equal(scaledRoot.attributes.find(attribute => attribute.name === 'viewBox')?.value, '0 0 48 24')
+
+  assert.deepEqual(computeExportPixelSize(48, 24, 'original'), { width: 48, height: 24 })
+  assert.deepEqual(computeExportPixelSize(48, 48, '16'), { width: 16, height: 16 })
+  assert.deepEqual(computeExportPixelSize(48, 24, '24'), { width: 24, height: 12 })
+  assert.deepEqual(computeExportPixelSize(48, 32, '16'), { width: 16, height: 10.6667 })
+  assert.equal(suggestSvgFileName('my combo', 'original'), 'my combo.svg')
+  assert.equal(suggestSvgFileName('my combo', '24'), 'my combo-24.svg')
 })
 
 test('state name and load lifecycle for saved files', () => {

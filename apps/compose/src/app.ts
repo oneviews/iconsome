@@ -6,6 +6,7 @@ import type { AlignMode, ArrangeBox, DistributeAxis, LayerOffset } from './arran
 import type { FileHandleLike } from './browser-files.ts'
 import type { IconEntry } from './catalog.ts'
 import type { DerivedRegistry } from './derived-store.ts'
+import type { ExportSizePreset } from './file.ts'
 import type { SnapGuide } from './guides.ts'
 import { ExpressionError } from '@iconsome/expression'
 import { applyMatrix } from '@iconsome/svg'
@@ -49,6 +50,7 @@ import {
 import { composeDocumentToExpression, expressionToComposeDocument } from './expression.ts'
 import {
   createComposeFile,
+  EXPORT_SIZE_PRESETS,
   exportCompositionSvg,
   normalizeCompositionName,
   parseComposeFile,
@@ -134,6 +136,17 @@ const SHELL_HTML = `
       <span class="toolbar-divider" aria-hidden="true"></span>
       <button type="button" class="tool-button" data-action="open" title="打开组合文件（Ctrl/Cmd+O）">打开</button>
       <button type="button" class="tool-button primary" data-action="save" title="保存组合文件（Ctrl/Cmd+S）">保存</button>
+      <label class="dimension-field export-size-field">
+        <span>导出尺寸</span>
+        <select data-role="export-size" aria-label="导出尺寸预设">
+          <option value="original">原始</option>
+          <option value="16">16</option>
+          <option value="24">24</option>
+          <option value="32">32</option>
+          <option value="48">48</option>
+          <option value="64">64</option>
+        </select>
+      </label>
       <button type="button" class="tool-button" data-action="export-svg" title="导出最终 SVG 文件">导出 SVG</button>
       <button type="button" class="tool-button" data-action="copy-svg" title="复制 SVG 源码">复制源码</button>
       <span class="toolbar-divider" aria-hidden="true"></span>
@@ -306,6 +319,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   const redoButton = queryElement<HTMLButtonElement>(root, '[data-action="redo"]')
   const openButton = queryElement<HTMLButtonElement>(root, '[data-action="open"]')
   const saveButton = queryElement<HTMLButtonElement>(root, '[data-action="save"]')
+  const exportSizeSelect = queryElement<HTMLSelectElement>(root, '[data-role="export-size"]')
   const exportButton = queryElement<HTMLButtonElement>(root, '[data-action="export-svg"]')
   const copyButton = queryElement<HTMLButtonElement>(root, '[data-action="copy-svg"]')
   const nameInput = queryElement<HTMLInputElement>(root, '[data-role="composition-name"]')
@@ -1504,12 +1518,20 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     }
   }
 
+  function currentExportSizePreset(): ExportSizePreset {
+    const raw = exportSizeSelect.value
+    return (EXPORT_SIZE_PRESETS as readonly string[]).includes(raw)
+      ? raw as ExportSizePreset
+      : 'original'
+  }
+
   async function handleExportSvg(): Promise<void> {
     try {
-      const svg = exportCompositionSvg(state.document, catalog.registry)
+      const sizePreset = currentExportSizePreset()
+      const svg = exportCompositionSvg(state.document, catalog.registry, { sizePreset })
       const saved = await saveTextFile({
         text: svg,
-        suggestedName: suggestSvgFileName(state.name),
+        suggestedName: suggestSvgFileName(state.name, sizePreset),
         type: SVG_FILE_TYPE,
       })
       if (!saved)
@@ -1523,9 +1545,13 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
 
   async function handleCopySvg(): Promise<void> {
     try {
-      const svg = exportCompositionSvg(state.document, catalog.registry)
+      const sizePreset = currentExportSizePreset()
+      const svg = exportCompositionSvg(state.document, catalog.registry, { sizePreset })
       await copyTextToClipboard(svg)
-      showBanner('已复制 SVG 源码到剪贴板', 'info')
+      const sizeLabel = sizePreset === 'original'
+        ? '原始尺寸'
+        : `${sizePreset}px`
+      showBanner(`已复制 SVG 源码到剪贴板（${sizeLabel}）`, 'info')
     }
     catch (error) {
       showBanner(`复制 SVG 失败：${errorMessage(error)}`)

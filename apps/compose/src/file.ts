@@ -1,4 +1,6 @@
+import type { SvgDocument, SvgElement } from '@iconsome/svg'
 import type { CompositionDocument, NamespaceRegistry, ReferenceSnapshot } from '@iconsome/weave'
+import { getRootElement, normalizeSvg, parseSvg, serializeSvg } from '@iconsome/svg'
 import { normalizeComposition, parseComposition, synthesizeComposition } from '@iconsome/weave'
 
 export const COMPOSE_FILE_FORMAT = 'iconsome-compose' as const
@@ -6,6 +8,26 @@ export const COMPOSE_FILE_VERSION = 1 as const
 export const DEFAULT_COMPOSITION_NAME = '未命名组合'
 export const COMPOSE_FILE_EXTENSION = '.composition.json'
 export const MAX_COMPOSITION_NAME_LENGTH = 80
+
+export type ExportSizePreset = 'original' | '16' | '24' | '32' | '48' | '64'
+
+export const EXPORT_SIZE_PRESETS: readonly ExportSizePreset[] = [
+  'original',
+  '16',
+  '24',
+  '32',
+  '48',
+  '64',
+]
+
+export interface ComposeSvgExportOptions {
+  sizePreset?: ExportSizePreset
+}
+
+export interface ExportPixelSize {
+  width: number
+  height: number
+}
 
 export interface ComposeFile {
   format: typeof COMPOSE_FILE_FORMAT
@@ -225,14 +247,95 @@ export function suggestComposeFileName(name: string): string {
   return `${sanitizeFileName(name)}${COMPOSE_FILE_EXTENSION}`
 }
 
-export function suggestSvgFileName(name: string): string {
-  return `${sanitizeFileName(name)}.svg`
+export function suggestSvgFileName(name: string, sizePreset: ExportSizePreset = 'original'): string {
+  const suffix = sizePreset === 'original'
+    ? ''
+    : `-${sizePreset}`
+  return `${sanitizeFileName(name)}${suffix}.svg`
+}
+
+/** Scales the canvas into a square preset box, keeping aspect ratio. */
+export function computeExportPixelSize(
+  width: number,
+  height: number,
+  sizePreset: ExportSizePreset = 'original',
+): ExportPixelSize {
+  if (sizePreset === 'original' || width <= 0 || height <= 0)
+    return { width, height }
+  const size = Number(sizePreset)
+  const scale = size / Math.max(width, height)
+  return {
+    width: roundDimension(width * scale),
+    height: roundDimension(height * scale),
+  }
 }
 
 /** Renders the final SVG artifact exactly as exported (same synthesizer as the canvas). */
-export function exportCompositionSvg(composition: CompositionDocument, registry: NamespaceRegistry): string {
-  const { svg } = synthesizeComposition(composition, registry)
-  return svg.endsWith('\n')
-    ? svg
-    : `${svg}\n`
+export function exportCompositionSvg(
+  composition: CompositionDocument,
+  registry: NamespaceRegistry,
+  options: ComposeSvgExportOptions = {},
+): string {
+  const { svg, width, height } = synthesizeComposition(composition, registry)
+  const content = applySizePreset(svg, width, height, options.sizePreset ?? 'original')
+  return content.endsWith('\n')
+    ? content
+    : `${content}\n`
+}
+
+function applySizePreset(
+  svg: string,
+  width: number,
+  height: number,
+  sizePreset: ExportSizePreset,
+): string {
+  if (sizePreset === 'original')
+    return svg
+  const pixelSize = computeExportPixelSize(width, height, sizePreset)
+  const document = parseSvg(svg)
+  const updated = updateRootAttributes(document, {
+    width: formatDimension(pixelSize.width),
+    height: formatDimension(pixelSize.height),
+  })
+  return serializeSvg(normalizeSvg(updated, { ensureSvgNamespace: true }))
+}
+
+function updateRootAttributes(document: SvgDocument, updates: Readonly<Record<string, string>>): SvgDocument {
+  const root = getRootElement(document)
+  const updated = withAttributes(root, updates)
+  return {
+    ...document,
+    children: document.children.map(child => child === root
+      ? updated
+      : child),
+  }
+}
+
+function withAttributes(element: SvgElement, updates: Readonly<Record<string, string>>): SvgElement {
+  const handled = new Set<string>()
+  const attributes = element.attributes.map((attribute) => {
+    if (!Object.hasOwn(updates, attribute.name))
+      return { ...attribute }
+    handled.add(attribute.name)
+    return {
+      ...attribute,
+      value: updates[attribute.name]!,
+    }
+  })
+  for (const [name, value] of Object.entries(updates)) {
+    if (!handled.has(name))
+      attributes.push({ name, value, quote: '"' })
+  }
+  return { ...element, attributes }
+}
+
+function roundDimension(value: number): number {
+  const rounded = Math.round(value * 1e4) / 1e4
+  return Object.is(rounded, -0)
+    ? 0
+    : rounded
+}
+
+function formatDimension(value: number): string {
+  return String(roundDimension(value))
 }
