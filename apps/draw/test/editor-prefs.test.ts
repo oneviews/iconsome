@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  DEFAULT_KEYLINE_LAYERS,
   DEFAULT_MOVE_STEP,
   defaultEditorPreferences,
   EDITOR_PREFS_STORAGE_KEY,
   loadEditorPreferences,
   MOVE_STEP_PRESETS,
+  normalizeKeylineLayers,
   normalizeMoveStep,
   saveEditorPreferences,
 } from '../src/editor-prefs.ts'
@@ -28,7 +30,8 @@ test('default layout preferences depend on viewport width', () => {
     inspectorOpen: true,
     inspectorTab: 'properties',
     showGrid: true,
-    guidesVisible: true,
+    showKeylines: true,
+    keylineLayers: { liveArea: true, shapes: true, centerLines: true },
     moveStep: DEFAULT_MOVE_STEP,
   })
   assert.equal(defaultEditorPreferences(1100).leftDockOpen, false)
@@ -45,7 +48,8 @@ test('loads saved layout preferences and falls back for invalid fields', () => {
       inspectorOpen: true,
       inspectorTab: 'export',
       showGrid: false,
-      guidesVisible: false,
+      showKeylines: false,
+      keylineLayers: { liveArea: false, shapes: true, centerLines: false },
       moveStep: 0.5,
     }),
   })
@@ -55,7 +59,8 @@ test('loads saved layout preferences and falls back for invalid fields', () => {
     inspectorOpen: true,
     inspectorTab: 'export',
     showGrid: false,
-    guidesVisible: false,
+    showKeylines: false,
+    keylineLayers: { liveArea: false, shapes: true, centerLines: false },
     moveStep: 0.5,
   })
 
@@ -66,6 +71,7 @@ test('loads saved layout preferences and falls back for invalid fields', () => {
       inspectorOpen: false,
       inspectorTab: 'nope',
       showGrid: 1,
+      keylineLayers: { liveArea: 'no', shapes: 0, centerLines: false },
       moveStep: -1,
     }),
   })
@@ -75,7 +81,8 @@ test('loads saved layout preferences and falls back for invalid fields', () => {
     inspectorOpen: false,
     inspectorTab: 'properties',
     showGrid: true,
-    guidesVisible: true,
+    showKeylines: true,
+    keylineLayers: { liveArea: true, shapes: true, centerLines: false },
     moveStep: DEFAULT_MOVE_STEP,
   })
 })
@@ -94,7 +101,8 @@ test('handles missing or malformed storage safely and saves round-trip', () => {
     inspectorOpen: true,
     inspectorTab: 'document' as const,
     showGrid: false,
-    guidesVisible: true,
+    showKeylines: true,
+    keylineLayers: { liveArea: true, shapes: false, centerLines: true },
     moveStep: 0.125,
   }
   assert.equal(saveEditorPreferences(preferences, storage), true)
@@ -138,4 +146,21 @@ test('loads custom move step and falls back on invalid move step values', () => 
     [EDITOR_PREFS_STORAGE_KEY]: JSON.stringify({ moveStep: 0 }),
   })
   assert.equal(loadEditorPreferences(invalid, 1440).moveStep, DEFAULT_MOVE_STEP)
+})
+
+test('migrates legacy guidesVisible and normalizes keyline layers', () => {
+  const legacy = createStorage({
+    [EDITOR_PREFS_STORAGE_KEY]: JSON.stringify({ guidesVisible: false }),
+  })
+  const migrated = loadEditorPreferences(legacy, 1440)
+  assert.equal(migrated.showKeylines, false)
+  assert.deepEqual(migrated.keylineLayers, { ...DEFAULT_KEYLINE_LAYERS })
+
+  assert.deepEqual(normalizeKeylineLayers(undefined), { liveArea: true, shapes: true, centerLines: true })
+  assert.deepEqual(normalizeKeylineLayers({ liveArea: false, shapes: true, centerLines: false }), { liveArea: false, shapes: true, centerLines: false })
+  assert.deepEqual(normalizeKeylineLayers('bad'), { liveArea: true, shapes: true, centerLines: true })
+  assert.deepEqual(
+    normalizeKeylineLayers({ shapes: false }, { liveArea: false, shapes: true, centerLines: false }),
+    { liveArea: false, shapes: false, centerLines: false },
+  )
 })

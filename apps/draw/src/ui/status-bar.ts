@@ -26,7 +26,16 @@ export function renderStatusBarHtml(): string {
       <input class="status-step-input prop-input" type="number" min="0.001" max="10" step="0.001" data-role="move-step-custom" aria-label="自定义移动步长" hidden />
       <span class="status-divider" aria-hidden="true"></span>
       <button type="button" class="status-button is-active" data-view-action="toggle-grid" title="显示/隐藏网格" aria-pressed="true">网格</button>
-      <button type="button" class="status-button is-active" data-view-action="toggle-guides" title="显示/隐藏辅助线" aria-pressed="true">辅助线</button>
+      <span class="keyline-menu-wrap">
+        <button type="button" class="status-button is-active" data-view-action="toggle-keylines" title="显示/隐藏 Google Material keylines 辅助线" aria-pressed="true">辅助线</button>
+        <button type="button" class="status-button keyline-menu-trigger" data-action="toggle-keyline-menu" title="辅助线子层设置" aria-label="辅助线子层设置" aria-haspopup="true" aria-expanded="false" aria-controls="draw-keyline-menu">▾</button>
+        <div class="menu keyline-menu" id="draw-keyline-menu" data-role="keyline-menu" role="group" aria-label="辅助线子层" hidden>
+          <label class="menu-check"><input type="checkbox" data-keyline-layer="liveArea" checked /><span>可用区与留白</span></label>
+          <label class="menu-check"><input type="checkbox" data-keyline-layer="shapes" checked /><span>Keyline 形状</span></label>
+          <label class="menu-check"><input type="checkbox" data-keyline-layer="centerLines" checked /><span>中心线</span></label>
+          <span class="menu-hint">Google Material keylines · 仅视觉参考</span>
+        </div>
+      </span>
       <span class="status-divider" aria-hidden="true"></span>
       <button type="button" class="icon-button small" data-view-action="zoom-out" title="缩小（Ctrl/Cmd + -）" aria-label="缩小">−</button>
       <span class="zoom-value" data-role="zoom-value" title="当前缩放">100%</span>

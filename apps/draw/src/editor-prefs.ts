@@ -1,5 +1,12 @@
 export type InspectorTab = 'properties' | 'document' | 'export'
 export type DockTab = 'elements' | 'icons'
+export type KeylineLayer = 'liveArea' | 'shapes' | 'centerLines'
+
+export interface KeylineLayers {
+  liveArea: boolean
+  shapes: boolean
+  centerLines: boolean
+}
 
 export interface DrawEditorPreferences {
   leftDockOpen: boolean
@@ -7,7 +14,8 @@ export interface DrawEditorPreferences {
   inspectorOpen: boolean
   inspectorTab: InspectorTab
   showGrid: boolean
-  guidesVisible: boolean
+  showKeylines: boolean
+  keylineLayers: KeylineLayers
   moveStep: number
 }
 
@@ -23,6 +31,34 @@ export const MOVE_STEP_PRESETS = [0.125, 0.25, 0.5, 0.75, 1] as const
 export const DEFAULT_MOVE_STEP = 0.25
 export const MIN_MOVE_STEP = 0.001
 export const MAX_MOVE_STEP = 10
+export const DEFAULT_KEYLINE_LAYERS: Readonly<KeylineLayers> = {
+  liveArea: true,
+  shapes: true,
+  centerLines: true,
+}
+export const KEYLINE_LAYER_LABELS: Readonly<Record<KeylineLayer, string>> = {
+  liveArea: '可用区与留白',
+  shapes: 'Keyline 形状',
+  centerLines: '中心线',
+}
+
+/** Normalizes a persisted keyline layer map, falling back per field. */
+export function normalizeKeylineLayers(value: unknown, defaults: KeylineLayers = { ...DEFAULT_KEYLINE_LAYERS }): KeylineLayers {
+  const record = typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {}
+  return {
+    liveArea: typeof record.liveArea === 'boolean'
+      ? record.liveArea
+      : defaults.liveArea,
+    shapes: typeof record.shapes === 'boolean'
+      ? record.shapes
+      : defaults.shapes,
+    centerLines: typeof record.centerLines === 'boolean'
+      ? record.centerLines
+      : defaults.centerLines,
+  }
+}
 
 /** Validates and normalizes a custom move step (0.001–10, max 4 decimals). */
 export function normalizeMoveStep(value: unknown): number | null {
@@ -46,7 +82,8 @@ export function defaultEditorPreferences(viewportWidth = 1440): DrawEditorPrefer
     inspectorOpen: viewportWidth >= 900,
     inspectorTab: DEFAULT_INSPECTOR_TAB,
     showGrid: true,
-    guidesVisible: true,
+    showKeylines: true,
+    keylineLayers: { ...DEFAULT_KEYLINE_LAYERS },
     moveStep: DEFAULT_MOVE_STEP,
   }
 }
@@ -82,9 +119,12 @@ export function loadEditorPreferences(
       showGrid: typeof record.showGrid === 'boolean'
         ? record.showGrid
         : defaults.showGrid,
-      guidesVisible: typeof record.guidesVisible === 'boolean'
-        ? record.guidesVisible
-        : defaults.guidesVisible,
+      showKeylines: typeof record.showKeylines === 'boolean'
+        ? record.showKeylines
+        : typeof record.guidesVisible === 'boolean'
+          ? record.guidesVisible
+          : defaults.showKeylines,
+      keylineLayers: normalizeKeylineLayers(record.keylineLayers, defaults.keylineLayers),
       moveStep: normalizeMoveStep(record.moveStep) ?? defaults.moveStep,
     }
   }

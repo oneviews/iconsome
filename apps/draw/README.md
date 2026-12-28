@@ -3,7 +3,7 @@
 功能 ① **单图标编辑器**：编辑单个 SVG 图标（画布、节点/路径、属性、导出）。
 
 - 依赖：`@iconsome/svg`、`@iconsome/ui`
-- 计划：[docs/DRAW_PATH_POLISH_PLAN.md](../../docs/DRAW_PATH_POLISH_PLAN.md)（M28–M32，已完成）、[docs/DRAW_EDITOR_UX_PLAN.md](../../docs/DRAW_EDITOR_UX_PLAN.md)（M33–M36，M33–M35 已完成）
+- 计划：[docs/DRAW_PATH_POLISH_PLAN.md](../../docs/DRAW_PATH_POLISH_PLAN.md)（M28–M32，已完成）、[docs/DRAW_EDITOR_UX_PLAN.md](../../docs/DRAW_EDITOR_UX_PLAN.md)（M33–M36，M33–M36 已全部完成）
 - 实现任务：见 milestone **M1** 中 `area: draw` 的 issue
 
 ## 当前能力（工作区）
@@ -13,14 +13,20 @@
   - **移动与量化**：整体/节点模式的方向键 = 1× 步长，`Shift+方向键` = 10× 步长；元素拖拽、锚点拖拽的位移（delta）按步长量化；`Alt` 拖拽临时关闭步长与参考线吸附（4 位精度自由移动）；控制柄拖拽保持自由曲率（`Alt` 仍为断开镜像），旋转/缩放不受步长影响；绘制工具落点（矩形/椭圆/线段/钢笔/折线）按步长量化（`Alt` 自由），钢笔 `Shift` 角度约束保留，手绘保持自由笔划 + 拟合。
   - **吸附顺序与网格解耦**：先按步长量化位移，再在屏幕像素阈值内应用元素/画布参考线吸附或节点端点/中点/对齐目标吸附（吸附结果覆盖步长并显示参考线）；网格仅作视觉参考，显示/隐藏网格不再改变吸附单位（隐藏网格时移动仍按 `moveStep` 量化）；绘制/节点/元素拖拽的坐标提交统一 4 位精度。
   - 纯函数 `canvas-coords` 新增 `quantizeToStep` / `quantizeDeltaToStep` / `quantizePointToStep` / `roundPointToPrecision` / `nudgeStep`，`editor-prefs` 新增 `normalizeMoveStep` / `MOVE_STEP_PRESETS` / `DEFAULT_MOVE_STEP` 与步长偏好持久化。
+- Google Material keylines 辅助线（M36）：
+  - **24 基准几何**：live area `(2, 2) 20×20`（四周 2 单位 trim）、keyline square `(3, 3) 18×18`、circle 圆心 `(12, 12)` 半径 `10`（⌀20）、vertical rectangle `(4, 2) 16×20`、horizontal rectangle `(2, 4) 20×16`、中心十字 `x = 12` / `y = 12`。
+  - **非 24 viewBox**：按 `base = min(width, height) / 24` 缩放并把 24×24 keyline 方框居中到 viewBox（16/24/32/48/64 精确缩放；非正方形与非零原点居中；非法/非正尺寸不渲染）。
+  - **渲染层级与风格**：辅助线层位于画板/网格之上、图标内容之下（`vector-effect: non-scaling-stroke`，1px 屏幕线宽，`pointer-events: none`）；live area 淡蓝填充 + 虚线边界，square 实线、circle 虚线、vertical/horizontal rectangle 点划线分色，中心线虚线；通过 CSS 变量适配深浅主题；缩放/平移与文档尺寸变化实时重绘；替换 M30 的简单辅助线（2 单位安全框 + 圆 + 十字）。
+  - **开关与偏好**：状态栏「辅助线」主开关 + `▾` 子层菜单（可用区与留白 / Keyline 形状 / 中心线），偏好 `showKeylines` + `keylineLayers` 持久化到 `iconsome-draw-prefs-v1`（兼容迁移旧 `guidesVisible`）；keylines 仅作视觉参考，不加入吸附目标，M35 步长与参考线吸附不变。
+  - 纯函数 `keylines` 导出 `computeMaterialKeylines` / `MATERIAL_KEYLINE_GRID` / `MATERIAL_KEYLINE_TRIM`。
 - 四区布局（M34）：
   - **顶栏**：品牌、应用切换、文档名与未保存状态、新建/打开/保存/另存为/撤销/重做、导出 split 按钮（导出 SVG + 菜单：导出 SVG 文件、复制 SVG/body/`d`/path 片段/Iconify JSON/引用、导出设置…）与主题切换；单行不换行，窄屏按断点隐藏应用切换/文档状态等次要项。
   - **左侧工具轨**（56px）：编辑模式 `整体 (V)` / `节点 (A)`、绘制工具 矩形 `R` / 椭圆 `E` / 线段 `L` / 钢笔 `P` / 折线 `Y` / 手绘 `B`、底部「面板」开关；全部为内联 SVG 图标 + 快捷键 tooltip。
   - **左侧左坞**（220px，可折叠）：tabs `元素`（图层列表：命名/bbox/显隐/锁定/拖拽排序）与 `图标库`（只读命名空间图标浏览器）；宽屏默认展开。
   - **画布**：无永久标题栏；仅创建工具激活时显示工具选项条（绘制样式预设：线框 `fill=none` + `stroke=currentColor` + `stroke-width=2` + `round` 线帽/拐角；实心 `fill=currentColor`；手绘容差；快捷提示），新图形与钢笔/手绘路径继承当前样式；形状工具直接生成规范 `<path>`。
   - **右侧检查器**（312px，可折叠）：上下文标题 + tabs `属性`（整体变换/样式/排列/元素操作或节点面板，随模式与选择切换）、`文档`（多尺寸预览 + 深色背景、文档信息、画布尺寸/预设/居中/裁切）、`导出`（档位/尺寸/精度/RDP 容差/合并/裁剪、实时指标、复制格式、CLI 提示）。
-  - **底部状态栏**：模式 badge + 上下文提示、光标世界坐标、viewBox/尺寸摘要、网格/辅助线开关、缩放 −/百分比/＋/适应、检查器开关。
-  - **toast 与偏好**：banner 改为底部居中 toast（最多 3 条，信息 4s / 错误 8s）；左坞/检查器开合、左坞/检查器当前 tab、网格/辅助线显示持久化到 localStorage `iconsome-draw-prefs-v1`；默认 ≥1280 左坞展开、900–1279 左坞收起（打开时为覆盖抽屉）、<900 左右面板均为覆盖抽屉；tabs 支持 `role=tablist/tab/tabpanel` 与方向键/Home/End 切换；`ui/shell.ts` + `ui/{top-bar,left-rail,left-dock,canvas-panel,inspector,status-bar,icons}.ts` 拆分静态壳层与内联图标，`editor-prefs.ts` 管理布局偏好。
+  - **底部状态栏**：模式 badge + 上下文提示、光标世界坐标、viewBox/尺寸摘要、步长选择器、网格开关、辅助线主开关 + 子层菜单、缩放 −/百分比/＋/适应、检查器开关。
+  - **toast 与偏好**：banner 改为底部居中 toast（最多 3 条，信息 4s / 错误 8s）；左坞/检查器开合、左坞/检查器当前 tab、网格显示、辅助线主开关与子层（live area/形状/中心线）、移动步长持久化到 localStorage `iconsome-draw-prefs-v1`；默认 ≥1280 左坞展开、900–1279 左坞收起（打开时为覆盖抽屉）、<900 左右面板均为覆盖抽屉；tabs 支持 `role=tablist/tab/tabpanel` 与方向键/Home/End 切换；`ui/shell.ts` + `ui/{top-bar,left-rail,left-dock,canvas-panel,inspector,status-bar,icons}.ts` 拆分静态壳层与内联图标，`editor-prefs.ts` 管理布局偏好。
   - 绘制工具快捷键仍为 `R/E/L/P/Y/B`，模式快捷键 `V/A`，编辑/撤销/视图快捷键与 M28–M33 一致。
 - 双模式编辑（M33）：
   - **整体模式（V）**：以元素为单位，支持点击/Shift·Ctrl·Cmd 多选、空白拖拽框选元素、拖动移动（Alt 复制）、角手柄缩放、旋转手柄旋转、对齐/分布/层级与属性编辑；选中单个未锁定 `<path>` 时属性面板提供「编辑节点（A）」入口。
@@ -28,11 +34,12 @@
   - `Esc` 逐级退出：节点选择 → 节点模式（保留激活路径为整体选择）→ 整体选择；`V` 随时回整体模式；切换到创建工具会离开编辑模式并在绘制完成后回到整体模式并选中新路径。
   - 模式切换不写入撤销历史、不修改文档；锁定/隐藏当前激活路径、撤销导致激活路径消失、新建/打开文档等会自动回到整体模式；节点模式下无节点选择时 `Delete` 不删除整条路径，方向键不会移动元素；仅在整体模式下响应元素级 `Ctrl/Cmd+C/V/D`、`]`/`[` 层级与方向键微移，`Ctrl/Cmd+A` 在整体模式全选元素、节点模式全选锚点。
 - 钢笔与折线/多边形（M30）：钢笔点击加点、按下拖拽拉出对称贝塞尔控制柄、`Shift` 约束 0/45/90°；点击起点闭合、`Enter` 结束开放路径、`Esc` 取消草稿（不修改文档）、`Backspace`/`Ctrl/Cmd+Z` 回退上一个锚点；选中单个开放 `<path>` 时在末端节点附近点击可继续追加（点击起点闭合并追加 `Z`）。折线工具以点击方式创建直线段/多边形（同样支持起点闭合、Enter/Esc/Backspace）；手绘工具自由笔划后按容差拟合为平滑三次贝塞尔路径。草稿预览与节点/控制柄辅助叠加实时显示，提交为单步撤销。
-- 图标辅助视图（M30）：画布「辅助线」开关显示 24 网格 keyline 圆、安全区（2 单位内缩）与中心线；检查器「文档」tab「多尺寸预览」实时展示 16 / 24 / 32 / 48 / 64 尺寸预览，并可切换深色背景预览当前图标。
+- 图标辅助视图（M36）：画布「辅助线」显示 Google Material keylines（live area/trim、square/circle/vertical/horizontal keyline 形状与中心十字，支持子层开关；详见上方 M36 说明）；检查器「文档」tab「多尺寸预览」实时展示 16 / 24 / 32 / 48 / 64 尺寸预览，并可切换深色背景预览当前图标。
 - 画布区：基于矢量视口渲染当前图标，支持：
   - 滚轮/`Ctrl/Cmd +` `=`/`-` 缩放（以光标/视口中心为锚点），`Ctrl/Cmd + 0` 或「适应」重新适配；
   - `Space + 拖拽` 或中键拖拽平移；
   - 可开关的坐标网格（minor 1 单位 / major 8 单位，仅视觉参考；吸附由移动步长与参考线控制）；
+  - Google Material keylines 辅助线层（内容下方、不拦截指针；子层可开关；仅视觉参考，不参与吸附）；
   - 空白拖拽框选（整体模式框选元素、节点模式框选锚点）；单击空白清除当前选择；点击元素选中并显示选区/变换手柄，`Shift/Ctrl/Cmd` 点击多选；双击元素进入节点模式并激活该路径；
   - 视图状态（缩放/平移/网格）与文档及历史状态分离，不进入撤销栈。
 - 检查器：属性 tab 显示已选中元素的标签 / id / 包围盒与变换/样式/排列/元素操作（节点模式显示节点面板）；文档 tab 显示文档信息（文件名、viewBox、尺寸、元素数量）与预览/画布尺寸；导出 tab 显示导出预设、指标与复制格式。
