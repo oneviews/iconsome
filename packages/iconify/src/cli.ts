@@ -16,6 +16,7 @@ import {
   upsertIconAlias,
 } from './contribute.ts'
 import { readDerivedManifestFile, writeDerivedNamespace } from './derived.ts'
+import { editNamespaceEntry } from './edit.ts'
 import { exportNamespace, inspectNamespace, searchNamespaceEntries } from './inspect.ts'
 import { deleteNamespace, renameNamespace } from './maintain.ts'
 import { ICONIFY_JSON_FILENAME } from './schema.ts'
@@ -289,25 +290,62 @@ const EXPORT_USAGE = `用法：iconify export <prefix> [选项]
 
 const META_USAGE = `用法：iconify meta <prefix> [选项]
 
-更新命名空间 iconify.json 的 info 元数据并重建清单（不修改图标与别名）。
+更新命名空间 iconify.json 的 info 元数据与默认尺寸并重建清单（不修改图标与别名）。
 
 选项：
-  --sets <dir>      sets 根目录（默认：sets）
-  --name <name>     更新 info.name
-  --author <name>   更新 info.author.name
-  --license <id>    更新 info.license.title / spdx
-  --version <ver>   更新 info.version
-  --category <cat>  更新 info.category
-  --tag <tag>       替换 info.tags（可重复）
-  --clear-tags      清空 info.tags（与 --tag 互斥）
-  --palette         标记为多色（palette: true）
-  --palette-only    标记为纯多色（palette: "only"）
-  --no-palette      标记为非多色（palette: false）
-  -h, --help        显示帮助
+  --sets <dir>         sets 根目录（默认：sets）
+  --name <name>        更新 info.name
+  --author <name>      更新 info.author.name
+  --author-url <url>   更新 info.author.url
+  --author-email <mail> 更新 info.author.email
+  --license <id>       更新 info.license.title / spdx
+  --license-spdx <id>  更新 info.license.spdx
+  --license-url <url>  更新 info.license.url
+  --version <ver>      更新 info.version
+  --category <cat>     更新 info.category
+  --tag <tag>          替换 info.tags（可重复）
+  --clear-tags         清空 info.tags（与 --tag 互斥）
+  --samples <a,b>      替换 info.samples（逗号分隔，可重复追加）
+  --clear-samples      清空 info.samples
+  --clear <fields>     清空字段（逗号分隔：tags,samples,category,author,license,version）
+  --width <n>          更新默认 width（大于 0）
+  --height <n>         更新默认 height（大于 0）
+  --palette            标记为多色（palette: true）
+  --palette-only       标记为纯多色（palette: "only"）
+  --no-palette         标记为非多色（palette: false）
+  -h, --help           显示帮助
 
 退出码：
   0  更新成功
   1  更新失败（命名空间/清单缺失、参数值非法、构建失败等）
+  2  参数错误
+`
+
+const EDIT_USAGE = `用法：iconify edit <prefix> <name> [选项]
+
+编辑图标/别名的元数据，或重命名条目；重命名图标时同步迁移源文件、alias parent、
+lexicon glyph key 与内部引用，遇到 derived/lexicon 外部引用默认拒绝，需显式 --update-derived。
+
+选项：
+  --sets <dir>         sets 根目录（默认：sets）
+  --rename <new-name>  重命名条目（新名称）
+  --hidden / --no-hidden  设置/取消 hidden
+  --rotate <0-3>       设置旋转（0-3 个 90° 步进）
+  --h-flip / --no-h-flip  设置/取消水平翻转
+  --v-flip / --no-v-flip  设置/取消垂直翻转
+  --width <n>          设置宽度覆盖（大于 0）
+  --height <n>         设置高度覆盖（大于 0）
+  --reset-width        移除宽度覆盖
+  --reset-height       移除高度覆盖
+  --derived <file>     derived 清单路径（默认：<sets 同级>/derived/registry.json）
+  --update-derived     改写 derived/lexicon 中对旧引用的引用
+  --dry-run            只校验与统计，不写入
+  --json               以 JSON 输出结果
+  -h, --help           显示帮助
+
+退出码：
+  0  编辑成功
+  1  编辑失败（条目不存在、名称冲突、依赖引用未确认、构建失败等）
   2  参数错误
 `
 
@@ -339,6 +377,7 @@ const USAGE = `用法：iconify validate [选项] [路径...]
       iconify alias <prefix> <alias-name> <parent> [选项]
       iconify remove <prefix> <name> [选项]
       iconify meta <prefix> [选项]
+      iconify edit <prefix> <name> [选项]
       iconify list [prefix] [选项]
       iconify show <prefix> [name] [选项]
       iconify search [query] [选项]
@@ -356,7 +395,8 @@ const USAGE = `用法：iconify validate [选项] [路径...]
   delete    删除命名空间目录（详见 iconify delete --help）
   alias     添加/更新别名（详见 iconify alias --help）
   remove    移除图标或别名（详见 iconify remove --help）
-  meta      更新命名空间 info 元数据（详见 iconify meta --help）
+  meta      更新命名空间 info 元数据与默认尺寸（详见 iconify meta --help）
+  edit      编辑图标/别名元数据或重命名条目（详见 iconify edit --help）
   list      列出命名空间与条目（详见 iconify list --help）
   show      查看命名空间或条目详情（详见 iconify show --help）
   search    跨命名空间搜索图标与别名（详见 iconify search --help）
@@ -479,12 +519,33 @@ interface MetaCliOptions {
   setsRoot?: string
   name?: string
   author?: string
+  authorUrl?: string
+  authorEmail?: string
   license?: string
+  licenseSpdx?: string
+  licenseUrl?: string
   version?: string
   category?: string
   tags?: string[]
   clearTags: boolean
+  samples?: string[]
+  clearSamples: boolean
+  clearFields?: string[]
+  width?: number
+  height?: number
   palette?: boolean | 'only'
+  help: boolean
+}
+
+interface EditCliOptions {
+  prefix?: string
+  name?: string
+  setsRoot?: string
+  patch: import('./namespace.ts').NamespaceEntryPatch
+  derivedManifestPath?: string
+  updateDerived: boolean
+  dryRun: boolean
+  json: boolean
   help: boolean
 }
 
@@ -557,6 +618,8 @@ export function runCli(argv: string[]): number {
     return runRemoveCli(rest)
   if (first === 'meta')
     return runMetaCli(rest)
+  if (first === 'edit')
+    return runEditCli(rest)
   if (first === 'list')
     return runListCli(rest)
   if (first === 'show')
@@ -1660,11 +1723,20 @@ function runMetaCli(argv: string[]): number {
       setsRoot,
       name: parsed.name,
       author: parsed.author,
+      authorUrl: parsed.authorUrl,
+      authorEmail: parsed.authorEmail,
       license: parsed.license,
+      licenseSpdx: parsed.licenseSpdx,
+      licenseUrl: parsed.licenseUrl,
       version: parsed.version,
       category: parsed.category,
       tags: parsed.tags,
       clearTags: parsed.clearTags,
+      samples: parsed.samples,
+      clearSamples: parsed.clearSamples,
+      clearFields: parsed.clearFields,
+      width: parsed.width,
+      height: parsed.height,
       palette: parsed.palette,
     })
     const version = result.manifest.info?.version ?? '-'
@@ -1673,6 +1745,66 @@ function runMetaCli(argv: string[]): number {
   }
   catch (error) {
     reportContributeError('更新元数据失败', error)
+    return 1
+  }
+}
+
+function runEditCli(argv: string[]): number {
+  const parsed = parseEditArgs(argv)
+  if ('error' in parsed) {
+    console.error(parsed.error)
+    console.error(EDIT_USAGE)
+    return 2
+  }
+  if (parsed.help) {
+    console.log(EDIT_USAGE)
+    return 0
+  }
+  if (!parsed.prefix || !parsed.name) {
+    console.error('参数不足：需要 <prefix> <name>')
+    console.error(EDIT_USAGE)
+    return 2
+  }
+  const baseDir = defaultBaseDir()
+  const setsRoot = parsed.setsRoot
+    ? resolve(baseDir, parsed.setsRoot)
+    : DEFAULT_SETS_PATH
+  const derivedManifestPath = parsed.derivedManifestPath
+    ? resolve(baseDir, parsed.derivedManifestPath)
+    : undefined
+  try {
+    const result = editNamespaceEntry({
+      prefix: parsed.prefix,
+      name: parsed.name,
+      setsRoot,
+      patch: parsed.patch,
+      ...(derivedManifestPath !== undefined
+        ? { derivedManifestPath }
+        : {}),
+      updateDerived: parsed.updateDerived,
+      dryRun: parsed.dryRun,
+    })
+    if (parsed.json) {
+      console.log(JSON.stringify(result, null, 2))
+      return 0
+    }
+    const label = result.dryRun ? '[DRY-RUN]' : '[EDITED]'
+    const nameText = result.previousName === result.name
+      ? `${result.prefix}:${result.name}`
+      : `${result.prefix}:${result.previousName} -> ${result.prefix}:${result.name}`
+    console.log(`${label} ${nameText} (${result.kind}, changes: ${result.changes.join(', ') || '-'}, iconCount: ${result.iconCount}, aliasCount: ${result.aliasCount}, version: ${result.version ?? '-'})`)
+    if (result.updatedAliases.length > 0)
+      console.log(`  updated alias parents: ${result.updatedAliases.join(', ')}`)
+    if (result.updatedDerived)
+      console.log('  derived/lexicon references rewritten')
+    if (result.updatedLexicons.length > 0)
+      console.log(`  updated external lexicons: ${result.updatedLexicons.join(', ')}`)
+    if (result.lexiconUpdated)
+      console.log('  own lexicon glyph/refs migrated')
+    return 0
+  }
+  catch (error) {
+    reportContributeError('编辑条目失败', error)
     return 1
   }
 }
@@ -2138,7 +2270,7 @@ function parseRemoveArgs(argv: string[]): RemoveCliOptions | { error: string } {
 }
 
 function parseMetaArgs(argv: string[]): MetaCliOptions | { error: string } {
-  const options: MetaCliOptions = { clearTags: false, help: false }
+  const options: MetaCliOptions = { clearTags: false, clearSamples: false, help: false }
   const positionals: string[] = []
   let positionalOnly = false
   for (let i = 0; i < argv.length; i++) {
@@ -2155,6 +2287,10 @@ function parseMetaArgs(argv: string[]): MetaCliOptions | { error: string } {
       options.clearTags = true
       continue
     }
+    if (!positionalOnly && arg === '--clear-samples') {
+      options.clearSamples = true
+      continue
+    }
     if (!positionalOnly && arg === '--palette') {
       options.palette = true
       continue
@@ -2167,63 +2303,89 @@ function parseMetaArgs(argv: string[]): MetaCliOptions | { error: string } {
       options.palette = false
       continue
     }
-    if (!positionalOnly && (arg === '--sets' || arg.startsWith('--sets='))) {
+    const optionValue = (name: string): string | null | undefined => {
+      if (arg !== `--${name}` && !arg.startsWith(`--${name}=`))
+        return undefined
       const result = readOptionValue(arg, argv, i)
       if (result.error)
-        return { error: result.error }
+        return null
       i = result.nextIndex
-      options.setsRoot = result.value
+      return result.value
+    }
+    const value = optionValue('sets')
+    if (value !== undefined) {
+      if (value === null)
+        return { error: '--sets 需要一个参数值' }
+      options.setsRoot = value
       continue
     }
-    if (!positionalOnly && (arg === '--name' || arg.startsWith('--name='))) {
-      const result = readOptionValue(arg, argv, i)
-      if (result.error)
-        return { error: result.error }
-      i = result.nextIndex
-      options.name = result.value
-      continue
+    let matchedOption = false
+    for (const [flag, key] of [
+      ['name', 'name'],
+      ['author', 'author'],
+      ['author-url', 'authorUrl'],
+      ['author-email', 'authorEmail'],
+      ['license', 'license'],
+      ['license-spdx', 'licenseSpdx'],
+      ['license-url', 'licenseUrl'],
+      ['version', 'version'],
+      ['category', 'category'],
+    ] as const) {
+      const found = optionValue(flag)
+      if (found === undefined)
+        continue
+      if (found === null)
+        return { error: `--${flag} 需要一个参数值` }
+      const record = options as unknown as Record<string, unknown>
+      record[key] = found
+      matchedOption = true
+      break
     }
-    if (!positionalOnly && (arg === '--author' || arg.startsWith('--author='))) {
-      const result = readOptionValue(arg, argv, i)
-      if (result.error)
-        return { error: result.error }
-      i = result.nextIndex
-      options.author = result.value
+    if (matchedOption)
       continue
-    }
-    if (!positionalOnly && (arg === '--license' || arg.startsWith('--license='))) {
-      const result = readOptionValue(arg, argv, i)
-      if (result.error)
-        return { error: result.error }
-      i = result.nextIndex
-      options.license = result.value
-      continue
-    }
-    if (!positionalOnly && (arg === '--version' || arg.startsWith('--version='))) {
-      const result = readOptionValue(arg, argv, i)
-      if (result.error)
-        return { error: result.error }
-      i = result.nextIndex
-      options.version = result.value
-      continue
-    }
-    if (!positionalOnly && (arg === '--category' || arg.startsWith('--category='))) {
-      const result = readOptionValue(arg, argv, i)
-      if (result.error)
-        return { error: result.error }
-      i = result.nextIndex
-      options.category = result.value
-      continue
-    }
-    if (!positionalOnly && (arg === '--tag' || arg.startsWith('--tag='))) {
-      const result = readOptionValue(arg, argv, i)
-      if (result.error)
-        return { error: result.error }
-      i = result.nextIndex
+    const tag = optionValue('tag')
+    if (tag !== undefined) {
+      if (tag === null)
+        return { error: '--tag 需要一个参数值' }
       options.tags = options.tags ?? []
-      options.tags.push(result.value!)
+      options.tags.push(tag)
       continue
     }
+    const samples = optionValue('samples')
+    if (samples !== undefined) {
+      if (samples === null)
+        return { error: '--samples 需要一个参数值' }
+      options.samples = options.samples ?? []
+      for (const item of samples.split(','))
+        options.samples.push(item.trim())
+      continue
+    }
+    const clear = optionValue('clear')
+    if (clear !== undefined) {
+      if (clear === null)
+        return { error: '--clear 需要一个参数值' }
+      options.clearFields = clear.split(',').map(item => item.trim()).filter(Boolean)
+      continue
+    }
+    let matchedDimension = false
+    for (const [flag, key] of [
+      ['width', 'width'],
+      ['height', 'height'],
+    ] as const) {
+      const found = optionValue(flag)
+      if (found === undefined)
+        continue
+      if (found === null)
+        return { error: `--${flag} 需要一个参数值` }
+      const numeric = Number(found)
+      if (!Number.isFinite(numeric) || numeric <= 0)
+        return { error: `--${flag} 必须是大于 0 的数字` }
+      options[key] = numeric
+      matchedDimension = true
+      break
+    }
+    if (matchedDimension)
+      continue
     if (!positionalOnly && arg.startsWith('-'))
       return { error: `未知选项：${arg}` }
     positionals.push(arg)
@@ -2237,18 +2399,174 @@ function parseMetaArgs(argv: string[]): MetaCliOptions | { error: string } {
   options.prefix = positionals[0]
   if (options.clearTags && options.tags && options.tags.length > 0)
     return { error: '--clear-tags 不能与 --tag 同时使用' }
+  if (options.clearSamples && options.samples && options.samples.length > 0)
+    return { error: '--clear-samples 不能与 --samples 同时使用' }
   if (
     options.name === undefined
     && options.author === undefined
+    && options.authorUrl === undefined
+    && options.authorEmail === undefined
     && options.license === undefined
+    && options.licenseSpdx === undefined
+    && options.licenseUrl === undefined
     && options.version === undefined
     && options.category === undefined
     && options.tags === undefined
     && !options.clearTags
+    && options.samples === undefined
+    && !options.clearSamples
+    && options.clearFields === undefined
+    && options.width === undefined
+    && options.height === undefined
     && options.palette === undefined
   ) {
-    return { error: '至少指定一个要更新的字段（如 --name / --author / --tag / --palette）' }
+    return { error: '至少指定一个要更新的字段（如 --name / --author / --tag / --width）' }
   }
+  return options
+}
+
+function parseEditArgs(argv: string[]): EditCliOptions | { error: string } {
+  const options: EditCliOptions = {
+    patch: {},
+    updateDerived: false,
+    dryRun: false,
+    json: false,
+    help: false,
+  }
+  const positionals: string[] = []
+  let positionalOnly = false
+  const setBoolean = (key: 'hidden' | 'hFlip' | 'vFlip', value: boolean): void => {
+    if (options.patch[key] !== undefined)
+      return
+    options.patch[key] = value
+  }
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!
+    if (!positionalOnly && arg === '--') {
+      positionalOnly = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--help' || arg === '-h')) {
+      options.help = true
+      continue
+    }
+    if (!positionalOnly && arg === '--update-derived') {
+      options.updateDerived = true
+      continue
+    }
+    if (!positionalOnly && arg === '--dry-run') {
+      options.dryRun = true
+      continue
+    }
+    if (!positionalOnly && arg === '--json') {
+      options.json = true
+      continue
+    }
+    if (!positionalOnly && arg === '--hidden') {
+      setBoolean('hidden', true)
+      continue
+    }
+    if (!positionalOnly && arg === '--no-hidden') {
+      setBoolean('hidden', false)
+      continue
+    }
+    if (!positionalOnly && arg === '--h-flip') {
+      setBoolean('hFlip', true)
+      continue
+    }
+    if (!positionalOnly && arg === '--no-h-flip') {
+      setBoolean('hFlip', false)
+      continue
+    }
+    if (!positionalOnly && arg === '--v-flip') {
+      setBoolean('vFlip', true)
+      continue
+    }
+    if (!positionalOnly && arg === '--no-v-flip') {
+      setBoolean('vFlip', false)
+      continue
+    }
+    if (!positionalOnly && arg === '--reset-width') {
+      options.patch.width = null
+      continue
+    }
+    if (!positionalOnly && arg === '--reset-height') {
+      options.patch.height = null
+      continue
+    }
+    const optionValue = (name: string): string | null | undefined => {
+      if (arg !== `--${name}` && !arg.startsWith(`--${name}=`))
+        return undefined
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return null
+      i = result.nextIndex
+      return result.value
+    }
+    const sets = optionValue('sets')
+    if (sets !== undefined) {
+      if (sets === null)
+        return { error: '--sets 需要一个参数值' }
+      options.setsRoot = sets
+      continue
+    }
+    const derived = optionValue('derived')
+    if (derived !== undefined) {
+      if (derived === null)
+        return { error: '--derived 需要一个参数值' }
+      options.derivedManifestPath = derived
+      continue
+    }
+    const rename = optionValue('rename')
+    if (rename !== undefined) {
+      if (rename === null)
+        return { error: '--rename 需要一个参数值' }
+      options.patch.rename = rename
+      continue
+    }
+    const rotate = optionValue('rotate')
+    if (rotate !== undefined) {
+      if (rotate === null)
+        return { error: '--rotate 需要一个参数值' }
+      const numeric = Number(rotate)
+      if (!Number.isInteger(numeric) || numeric < 0 || numeric > 3)
+        return { error: '--rotate 必须是 0-3 的整数' }
+      options.patch.rotate = numeric
+      continue
+    }
+    let matchedDimension = false
+    for (const [flag, key] of [
+      ['width', 'width'],
+      ['height', 'height'],
+    ] as const) {
+      const found = optionValue(flag)
+      if (found === undefined)
+        continue
+      if (found === null)
+        return { error: `--${flag} 需要一个参数值` }
+      const numeric = Number(found)
+      if (!Number.isFinite(numeric) || numeric <= 0)
+        return { error: `--${flag} 必须是大于 0 的数字` }
+      options.patch[key] = numeric
+      matchedDimension = true
+      break
+    }
+    if (matchedDimension)
+      continue
+    if (!positionalOnly && arg.startsWith('-'))
+      return { error: `未知选项：${arg}` }
+    positionals.push(arg)
+  }
+  if (options.help)
+    return options
+  if (positionals.length < 2)
+    return { error: '参数不足：需要 <prefix> <name>' }
+  if (positionals.length > 2)
+    return { error: `多余的参数：${positionals.slice(2).join(' ')}` }
+  options.prefix = positionals[0]
+  options.name = positionals[1]
+  if (Object.keys(options.patch).length === 0)
+    return { error: '至少指定一个要更新的字段或 --rename' }
   return options
 }
 

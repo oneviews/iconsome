@@ -1448,3 +1448,221 @@ test('cli rename and delete handle dependency safety, dry-run and JSON output', 
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('cli meta supports extended fields and default dimensions', () => {
+  const root = mkdtempSync(join(tmpdir(), 'iconsome-cli-meta-ext-'))
+  try {
+    const setsRoot = join(root, 'sets')
+    assert.equal(runCli([
+      'init',
+      'acme',
+      '--sets',
+      setsRoot,
+      '--name',
+      'Acme',
+    ]).status, 0)
+    const svg = join(root, 'check.svg')
+    writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 2H22V22H2Z" fill="currentColor"/></svg>')
+    assert.equal(runCli([
+      'add',
+      'acme',
+      'check',
+      svg,
+      '--sets',
+      setsRoot,
+    ]).status, 0)
+
+    const meta = runCli([
+      'meta',
+      'acme',
+      '--sets',
+      setsRoot,
+      '--author',
+      'Alice',
+      '--author-url',
+      'https://example.com',
+      '--author-email',
+      'alice@example.com',
+      '--license',
+      'MIT',
+      '--license-spdx',
+      'MIT',
+      '--license-url',
+      'https://opensource.org/license/mit',
+      '--samples',
+      'one,two',
+      '--width',
+      '20',
+      '--height',
+      '20',
+      '--category',
+      'UI',
+    ])
+    assert.equal(meta.status, 0, meta.stderr)
+    let manifest = JSON.parse(readFileSync(join(setsRoot, 'acme', 'iconify.json'), 'utf8')) as IconifyJSON
+    assert.deepEqual(manifest.info?.author, { name: 'Alice', url: 'https://example.com', email: 'alice@example.com' })
+    assert.deepEqual(manifest.info?.license, { title: 'MIT', spdx: 'MIT', url: 'https://opensource.org/license/mit' })
+    assert.deepEqual(manifest.info?.samples, ['one', 'two'])
+    assert.equal(manifest.width, 20)
+    assert.equal(manifest.height, 20)
+    assert.equal(validateNamespaceDirectory(join(setsRoot, 'acme')).valid, true)
+
+    const cleared = runCli([
+      'meta',
+      'acme',
+      '--sets',
+      setsRoot,
+      '--clear',
+      'samples,category,author,license',
+    ])
+    assert.equal(cleared.status, 0, cleared.stderr)
+    manifest = JSON.parse(readFileSync(join(setsRoot, 'acme', 'iconify.json'), 'utf8')) as IconifyJSON
+    assert.equal(manifest.info?.samples, undefined)
+    assert.equal(manifest.info?.category, undefined)
+    assert.equal(manifest.info?.author, undefined)
+    assert.equal(manifest.info?.license, undefined)
+    assert.doesNotMatch(cleared.stdout + cleared.stderr, /unknown option/i)
+    assert.equal(runCli([
+      'meta',
+      'acme',
+      '--sets',
+      setsRoot,
+      '--width',
+      '0',
+    ]).status, 2)
+    assert.equal(runCli([
+      'meta',
+      'acme',
+      '--sets',
+      setsRoot,
+      '--clear',
+      'bogus',
+    ]).status, 1)
+  }
+  finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('cli edit updates metadata, renames with dependency safety and outputs JSON', () => {
+  const root = mkdtempSync(join(tmpdir(), 'iconsome-cli-edit-'))
+  try {
+    const setsRoot = join(root, 'sets')
+    assert.equal(runCli(['init', 'old', '--sets', setsRoot]).status, 0)
+    const svg = join(root, 'check.svg')
+    writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 2H22V22H2Z" fill="currentColor"/></svg>')
+    assert.equal(runCli([
+      'add',
+      'old',
+      'check',
+      svg,
+      '--sets',
+      setsRoot,
+    ]).status, 0)
+
+    const edited = runCli([
+      'edit',
+      'old',
+      'check',
+      '--sets',
+      setsRoot,
+      '--hidden',
+      '--rotate',
+      '1',
+      '--h-flip',
+      '--json',
+    ])
+    assert.equal(edited.status, 0, edited.stderr)
+    const editedJson = JSON.parse(edited.stdout) as { kind: string, changes: string[], name: string }
+    assert.equal(editedJson.kind, 'icon')
+    assert.equal(editedJson.name, 'check')
+    assert.deepEqual(editedJson.changes, ['hidden', 'hFlip', 'rotate'])
+    let manifest = JSON.parse(readFileSync(join(setsRoot, 'old', 'iconify.json'), 'utf8')) as IconifyJSON
+    assert.equal(manifest.icons.check?.hidden, true)
+    assert.equal(manifest.icons.check?.rotate, 1)
+    assert.equal(manifest.icons.check?.hFlip, true)
+
+    const derivedPath = join(root, 'derived', 'registry.json')
+    mkdirSync(join(root, 'derived'), { recursive: true })
+    writeFileSync(derivedPath, `${JSON.stringify({
+      glyphs: {
+        combo: {
+          expression: 'row(old:check)',
+          references: [
+            { reference: 'old:check' },
+          ],
+        },
+      },
+    }, null, 2)}\n`)
+    const blocked = runCli([
+      'edit',
+      'old',
+      'check',
+      '--rename',
+      'done',
+      '--sets',
+      setsRoot,
+      '--derived',
+      derivedPath,
+    ])
+    assert.equal(blocked.status, 1)
+    assert.match(blocked.stderr, /dependency-conflict/)
+
+    const dry = runCli([
+      'edit',
+      'old',
+      'check',
+      '--rename',
+      'done',
+      '--sets',
+      setsRoot,
+      '--derived',
+      derivedPath,
+      '--update-derived',
+      '--dry-run',
+      '--json',
+    ])
+    assert.equal(dry.status, 0, dry.stderr)
+    assert.equal((JSON.parse(dry.stdout) as { dryRun: boolean }).dryRun, true)
+    assert.equal(existsSync(join(setsRoot, 'old', 'icons', 'done.svg')), false)
+
+    const renamed = runCli([
+      'edit',
+      'old',
+      'check',
+      '--rename',
+      'done',
+      '--sets',
+      setsRoot,
+      '--derived',
+      derivedPath,
+      '--update-derived',
+      '--json',
+    ])
+    assert.equal(renamed.status, 0, renamed.stderr)
+    assert.equal((JSON.parse(renamed.stdout) as { updatedDerived: boolean }).updatedDerived, true)
+    manifest = JSON.parse(readFileSync(join(setsRoot, 'old', 'iconify.json'), 'utf8')) as IconifyJSON
+    assert.equal(Object.hasOwn(manifest.icons, 'check'), false)
+    assert.equal(Object.hasOwn(manifest.icons, 'done'), true)
+    assert.equal(JSON.parse(readFileSync(derivedPath, 'utf8')).glyphs.combo.expression, 'row(old:done)')
+    assert.equal(validateNamespaceDirectory(join(setsRoot, 'old')).valid, true)
+
+    const reset = runCli([
+      'edit',
+      'old',
+      'done',
+      '--sets',
+      setsRoot,
+      '--no-hidden',
+      '--reset-width',
+      '--json',
+    ])
+    assert.equal(reset.status, 0, reset.stderr)
+    assert.equal(runCli(['edit', '--help']).status, 0)
+    assert.equal(runCli(['edit', 'old']).status, 2)
+    assert.equal(runCli(['edit', 'old', 'done']).status, 2)
+  }
+  finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
