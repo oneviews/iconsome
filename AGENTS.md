@@ -32,14 +32,15 @@ iconsome/
 
 1. [README.md](README.md) — 项目概览、仓库结构、开发命令
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 能力边界、包职责、依赖方向
-3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M38）与当前队列
+3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M47）与当前队列
 4. [docs/PATH_COMPOSITION_PLAN.md](docs/PATH_COMPOSITION_PLAN.md) — Path-first 与造字组合语言改造计划（M22–M27）
 5. [docs/DRAW_PATH_POLISH_PLAN.md](docs/DRAW_PATH_POLISH_PLAN.md) — draw path-first 编辑器打磨计划（M28–M32）
 6. [docs/DRAW_EDITOR_UX_PLAN.md](docs/DRAW_EDITOR_UX_PLAN.md) — draw 编辑体验升级计划（M33–M36：双模式编辑、四区布局、移动步长、Google Material keylines）与 [docs/NUXT_UI_EVALUATION.md](docs/NUXT_UI_EVALUATION.md) — Nuxt UI 引入评估报告
 7. [docs/OUTLINE_CONTOUR_PLAN.md](docs/OUTLINE_CONTOUR_PLAN.md) — outline 轮廓化规范与 stroke-to-outline 计划（M39–M42）
-8. [CONTRIBUTING.md](CONTRIBUTING.md) — 分支、提交、PR、CI 与合并规范
-9. [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md) 与 [sets/README.md](sets/README.md) — 图标 / 命名空间规范
-10. 涉及包的 README：`packages/*/README.md`、`apps/*/README.md`
+8. [docs/NAMESPACE_CRUD_PLAN.md](docs/NAMESPACE_CRUD_PLAN.md) — 命名空间增删改查（CRUD）能力计划（M44–M47：纯内核/查询导出、写操作与依赖安全、站点工作台、闭环验证）
+9. [CONTRIBUTING.md](CONTRIBUTING.md) — 分支、提交、PR、CI 与合并规范
+10. [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md) 与 [sets/README.md](sets/README.md) — 图标 / 命名空间规范
+11. 涉及包的 README：`packages/*/README.md`、`apps/*/README.md`
 
 ## 常用命令
 
@@ -188,7 +189,22 @@ site     ──▶ iconify, lexicon, expression, ui
     - M42 资产迁移与仓库级轮廓校验（[#258](https://github.com/oneviews/iconsome/issues/258)）· ✅ 已完成
 - **当前 Todo 波次（已完成）**：标准轮廓图标替换（M43，Task [#261](https://github.com/oneviews/iconsome/issues/261)）
   - 替换 `sets/example`、`sets/interface`、`sets/brand` 全部 12 个图标为标准 24×24 闭合轮廓图标；`derived/registry.json`、`EXAMPLE_ICONIFY_JSON`、文档与测试同步更新。
-- **当前 Todo 队列**：暂无待推进项（M43 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 波次（进行中）**：命名空间增删改查（CRUD）能力与站点工作台（Epic [#264](https://github.com/oneviews/iconsome/issues/264)，计划见 [docs/NAMESPACE_CRUD_PLAN.md](docs/NAMESPACE_CRUD_PLAN.md)）
+  - 落盘命名空间 CRUD 计划与看板编排（[#265](https://github.com/oneviews/iconsome/issues/265)）· 随规划 PR 合并
+  - M44 命名空间纯内核与查询导出基座
+    - 命名空间纯内核与共享搜索模块（[#266](https://github.com/oneviews/iconsome/issues/266)）· ⏳ 待开始
+    - CLI 读取/导出与静态索引增强（[#268](https://github.com/oneviews/iconsome/issues/268)）· ⏳ 待开始
+    - 站点查询对齐 icones 与 URL 过滤（[#267](https://github.com/oneviews/iconsome/issues/267)）· ⏳ 待开始
+  - M45 命名空间写操作与依赖安全
+    - CLI 导入/克隆与批量图标导入（[#269](https://github.com/oneviews/iconsome/issues/269)）· ⏳ 待开始
+    - CLI 命名空间重命名/删除与依赖安全（[#270](https://github.com/oneviews/iconsome/issues/270)）· ⏳ 待开始
+    - CLI 图标元数据编辑与 meta 扩展（[#272](https://github.com/oneviews/iconsome/issues/272)）· ⏳ 待开始
+  - M46 站点命名空间工作台
+    - 站点本地命名空间存储与数据合并（[#273](https://github.com/oneviews/iconsome/issues/273)）· ⏳ 待开始
+    - 站点命名空间管理工作台 UI（[#274](https://github.com/oneviews/iconsome/issues/274)）· ⏳ 待开始
+  - M47 闭环文档与端到端验证
+    - 闭环文档、changeset 与端到端验证（[#275](https://github.com/oneviews/iconsome/issues/275)）· ⏳ 待开始
+- **当前 Todo 队列**：按上方命名空间 CRUD 波次顺序推进（M44 → M45 → M46 → M47）。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）
