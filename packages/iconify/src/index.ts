@@ -127,7 +127,6 @@ export type {
   OptimizeIconBodyResult,
   OptimizeIconOptions,
 } from './optimize.ts'
-
 export {
   findDuplicatePrefixes,
   findIconNameConflicts,
@@ -157,8 +156,22 @@ export type {
   IconifyJSON,
   NamespacePaths,
 } from './schema.ts'
+
 export { matchesSearchQuery, matchesSearchTokens, tokenizeSearchQuery } from './search.ts'
 export type { SearchToken } from './search.ts'
+export { addIconsBatch, cloneNamespace, importNamespace } from './transfer.ts'
+export type {
+  AddIconsBatchOptions,
+  AddIconsBatchResult,
+  BatchAddIconInput,
+  CloneNamespaceOptions,
+  CloneNamespaceResult,
+  ImportNamespaceOptions,
+  ImportNamespaceResult,
+  NamespaceImportConflict,
+  NamespaceImportMode,
+  NamespaceImportSourceKind,
+} from './transfer.ts'
 export {
   findDuplicateJsonKeys,
   validateIconifyData,

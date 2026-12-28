@@ -24,6 +24,9 @@ export type IconifyContributeErrorCode
     | 'source-not-found'
     | 'invalid-source'
     | 'invalid-meta'
+    | 'invalid-import'
+    | 'import-conflict'
+    | 'dependency-conflict'
     | 'build-failed'
 
 export class IconifyContributeError extends Error {
