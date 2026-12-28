@@ -4,6 +4,13 @@
 
 - 新增图标 / 新建命名空间的完整步骤与命令见 [图标与命名空间贡献指南](../docs/CONTRIBUTING-ICONS.md)。
 
+## 轮廓规范（本仓库）
+
+- 本仓库 `sets/` 采用 **outline 轮廓规范**：图标必须是闭合填充轮廓（`<path>` 复合路径、`fill="currentColor"` 或固定颜色），禁止 `stroke` / `stroke-*` 与 `fill="none"`；所有子路径以 `Z` 闭合。
+- 填充规则默认 `nonzero`：外轮廓顺时针、内孔逆时针（孔洞绕向相反）；不要依赖 `fill-rule="evenodd"`（发布前归一化为 `nonzero`）。
+- `pnpm validate:sets` 通过 `iconify validate --require-contours` 强制该策略（错误码：`stroke-not-allowed` / `fill-none-not-allowed` / `open-contour` / `fill-rule-not-allowed` / `contour-winding`）。
+- 从描边源图生成轮廓：draw 选中元素「轮廓化」或在导出 tab 开启「导出前轮廓化描边」、compose 检查器「轮廓化」或表达式 `outline(...)`、`@iconsome/svg` 的 `outlinePathStyle` / `expandStrokeToOutline`。
+
 ## 快速开始（贡献 CLI）
 
 ```sh
@@ -123,7 +130,7 @@ sets/example/
   "height": 24,
   "icons": {
     "check": {
-      "body": "<path d=\"M20 6 L9 17 L4 12\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/>"
+      "body": "<path d=\"…轮廓化后的闭合轮廓 d…\" fill=\"currentColor\"/>"
     }
   },
   "aliases": {
@@ -134,6 +141,6 @@ sets/example/
 
 ## 校验与构建
 
-- 校验：`pnpm validate:sets`（`iconify validate`）检查目录结构、命名、尺寸、重复项（JSON 重复键、icons/aliases 重名等）、空/非法 body、alias 引用与源文件规范化一致性，可独立在 CI 运行；用法与错误码见 [`packages/iconify/README.md`](../packages/iconify/README.md#校验iconify-validate)。
+- 校验：`pnpm validate:sets`（`iconify validate --require-contours`）检查目录结构、命名、尺寸、重复项（JSON 重复键、icons/aliases 重名等）、空/非法 body、alias 引用、源文件规范化一致性与轮廓规范，可独立在 CI 运行；用法与错误码见 [`packages/iconify/README.md`](../packages/iconify/README.md#校验iconify-validate)。
 - 构建：`pnpm build:sets` 生成 `dist/iconify/<prefix>/iconify.json`（可发布产物）与 `preview.json` / `index.json`（文档页预览数据）；`pnpm sync:sets` 同时将规范化结果（body、尺寸、`info.total` / `info.version`）写回源 `iconify.json`。规则与产物布局见 [`packages/iconify/README.md`](../packages/iconify/README.md#构建与预览iconify-build)。
 - 修改 `sets/**` 的 PR 会自动运行校验（#20）。

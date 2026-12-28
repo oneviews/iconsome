@@ -46,7 +46,7 @@
     "lint": "eslint .",
     "typecheck": "tsc -b --pretty false",
     "test": "node --test test/*.test.ts",
-    "validate": "node src/cli.ts",
+    "validate": "node src/cli.ts validate --require-contours",
     "build:sets": "node src/cli.ts build"
   },
   "dependencies": {

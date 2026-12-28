@@ -15,14 +15,23 @@ const SOLID_NAMESPACE: IconifyJSON = {
   },
 }
 
+const STROKE_NAMESPACE: IconifyJSON = {
+  prefix: 'stroke',
+  width: 24,
+  height: 24,
+  icons: {
+    line: { body: '<path d="M4 12 H20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
+  },
+}
+
 function createRegistry(): NamespaceRegistry {
-  return new NamespaceRegistry([EXAMPLE_ICONIFY_JSON, SOLID_NAMESPACE])
+  return new NamespaceRegistry([EXAMPLE_ICONIFY_JSON, SOLID_NAMESPACE, STROKE_NAMESPACE])
 }
 
 test('outlines selected stroked icon layers into inline contour layers with undo', () => {
   const registry = createRegistry()
   const state = new ComposeState({ width: 48, height: 48 })
-  state.addIcon('example:check', {
+  state.addIcon('stroke:line', {
     id: 'check',
     x: 4,
     y: 6,
@@ -64,7 +73,7 @@ test('outlines inline stroked layers and multiple selections', () => {
     width: 24,
     height: 24,
   }))
-  state.addIcon('example:check', { id: 'check', x: 8, y: 8 })
+  state.addIcon('stroke:line', { id: 'check', x: 8, y: 8 })
   state.select('line')
   state.select('check', { additive: true })
   const outlined = state.outlineSelected(registry)
@@ -87,7 +96,7 @@ test('returns null without modifying the document for no-stroke or locked layers
   assert.equal(serializeComposition(solidState.document), before)
 
   const lockedState = new ComposeState({ width: 48, height: 48 })
-  lockedState.addIcon('example:check', { id: 'check' })
+  lockedState.addIcon('stroke:line', { id: 'check' })
   lockedState.select('check')
   lockedState.updateSelectedLayerProperties({ locked: true })
   const lockedBefore = serializeComposition(lockedState.document)

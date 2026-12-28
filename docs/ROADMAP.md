@@ -340,7 +340,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. **outline 轮廓化规范与 stroke-to-outline**（Epic [#243](https://github.com/oneviews/iconsome/issues/243)，计划 [OUTLINE_CONTOUR_PLAN.md](OUTLINE_CONTOUR_PLAN.md)）· 🚧 进行中
+1. **outline 轮廓化规范与 stroke-to-outline**（Epic [#243](https://github.com/oneviews/iconsome/issues/243)，计划 [OUTLINE_CONTOUR_PLAN.md](OUTLINE_CONTOUR_PLAN.md)）· ✅ 已完成
    - 落盘 outline 轮廓化规范与计划（#244）· ✅ 已完成
    - M39 轮廓几何基座
      - M39 轮廓几何基座：下沉多边形内核与轮廓绕向模型（#246）· ✅ 已完成
@@ -349,7 +349,8 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
    - M41 编辑器与表达式接入
      - M41 expression outline() 算子与 compose 轮廓化入口（#252）· ✅ 已完成
      - M41 draw 轮廓化操作与导出选项（#253）· ✅ 已完成
-   - M42 资产迁移与校验 · ⏳ 待展开
+   - M42 资产迁移与校验
+     - M42 资产迁移与仓库级轮廓校验（#258）· ✅ 已完成
 2. **compose 输出与资产闭环增强**（Epic [#230](https://github.com/oneviews/iconsome/issues/230)）· ✅ 已完成
    - M37 compose 导出预设与 PNG 导出
      - compose 导出尺寸预设与 SVG 输出（#231）· ✅ 已完成
@@ -373,7 +374,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 > 已完成的 Path-first 与造字组合语言（Epic #172）M22–M27 见 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
-> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；draw 编辑体验升级（Epic #215）M33–M36 已全部完成；compose 输出与资产闭环增强（Epic #230）M37–M38 已全部完成。当前波次为 outline 轮廓化规范与 stroke-to-outline（Epic #243，M39–M42），计划见 [OUTLINE_CONTOUR_PLAN.md](OUTLINE_CONTOUR_PLAN.md)。
+> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；draw 编辑体验升级（Epic #215）M33–M36 已全部完成；compose 输出与资产闭环增强（Epic #230）M37–M38 已全部完成；outline 轮廓化规范与 stroke-to-outline（Epic #243）M39–M42 已全部完成。当前 Todo 队列暂无待推进方向（新方向须先建 issue 入 Todo 并经用户确认）。
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 
@@ -590,3 +591,15 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 - 文档、changeset、发布部署更新
 
 验收：draw 可轮廓化选中元素并撤销；导出选项生效且默认保持旧行为；`pnpm lint` / `typecheck` / `test` 通过。
+
+
+## M42 资产迁移与仓库级轮廓校验（Epic #243 / Task #258）· ✅ 已完成
+
+目标：把仓库内图标与派生字迁移为规范闭合轮廓资产，并在 `validate:sets` 固化仓库级轮廓策略。
+
+- 资产迁移：`sets/brand`（layers/mini/orbit）、`sets/example`（arrow-right/check）、`sets/interface`（home/search/settings/user）共 9 个描边图标经 `outlinePathStyle` 展开为闭合填充轮廓并清理 `stroke*` 属性；`pnpm sync:sets` 同步 `iconify.json`；`derived/registry.json` 重新求值 `heart-check` / `marked-arrow`（保留表达式与语义，更新依赖快照）
+- 仓库级校验：`@iconsome/iconify` validate 新增 `--require-contours`（错误码 `stroke-not-allowed` / `fill-none-not-allowed` / `open-contour` / `fill-rule-not-allowed` / `contour-winding`）；根 `pnpm validate:sets` 启用该策略；修复根 `sync:sets` 参数转发
+- 文档：`sets/README.md`、`docs/CONTRIBUTING-ICONS.md`、`packages/iconify/README.md` 更新轮廓规范与轮廓化流程
+- 验证：`pnpm validate:sets`（--require-contours）、`pnpm check:derived`、`pnpm metrics:icons` 预算、全仓 `lint` / `typecheck` / `test` / `smoke` 与站点/编辑器产物构建通过
+
+验收：`sets/` 与派生字无 stroke / fill none 依赖，闭合 nonzero 绕向；贡献检查强制轮廓策略；文档与变更记录更新。

@@ -26,8 +26,9 @@ const VALIDATE_USAGE = `用法：iconify validate [选项] [路径...]
 校验 Iconify 命名空间目录或 sets 根目录（默认：sets）。
 
 选项：
-  --json    以 JSON 输出校验结果
-  -h, --help  显示帮助
+  --json              以 JSON 输出校验结果
+  --require-contours  强制 outline 轮廓策略（禁止 stroke / fill none / 开放子路径 / evenodd / 绕向错误）
+  -h, --help          显示帮助
 
 退出码：
   0  校验通过
@@ -208,6 +209,7 @@ const USAGE = `用法：iconify validate [选项] [路径...]
 interface ValidateCliOptions {
   paths: string[]
   json: boolean
+  requireContours: boolean
   help: boolean
 }
 
@@ -341,12 +343,18 @@ function runValidateCli(argv: string[]): number {
       continue
     }
     if (existsSync(join(resolvedPath, ICONIFY_JSON_FILENAME))) {
-      const result = validateNamespaceDirectory(resolvedPath, { displayPath })
+      const result = validateNamespaceDirectory(resolvedPath, {
+        displayPath,
+        requireContours: parsed.requireContours,
+      })
       namespaces.push(result)
       issues.push(...result.issues)
     }
     else {
-      const result = validateSetsRoot(resolvedPath, { displayPath })
+      const result = validateSetsRoot(resolvedPath, {
+        displayPath,
+        requireContours: parsed.requireContours,
+      })
       namespaces.push(...result.namespaces)
       issues.push(...result.issues)
     }
@@ -1164,7 +1172,12 @@ function parseListArgs(argv: string[]): ListCliOptions | { error: string } {
 }
 
 function parseValidateArgs(argv: string[]): ValidateCliOptions | { error: string } {
-  const options: ValidateCliOptions = { paths: [], json: false, help: false }
+  const options: ValidateCliOptions = {
+    paths: [],
+    json: false,
+    requireContours: false,
+    help: false,
+  }
   let positionalOnly = false
   for (const arg of argv) {
     if (!positionalOnly && arg === '--') {
@@ -1177,6 +1190,10 @@ function parseValidateArgs(argv: string[]): ValidateCliOptions | { error: string
     }
     if (!positionalOnly && arg === '--json') {
       options.json = true
+      continue
+    }
+    if (!positionalOnly && arg === '--require-contours') {
+      options.requireContours = true
       continue
     }
     if (!positionalOnly && arg.startsWith('-'))

@@ -106,7 +106,7 @@ test('evaluates canonical path-only atoms and resolves aliases', () => {
   assert.equal(result.source, 'example:check')
   assert.equal(result.width, 24)
   assert.equal(result.height, 24)
-  assert.match(result.body, /^<path d="M20 6 L9 17 L4 12"/)
+  assert.match(result.body, /^<path d="[^"]+" fill="currentColor"\/>$/)
   assert.match(result.svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 24 24">/)
   assertPathOnlySvg(result)
   assert.equal(result.references.length, 1)
@@ -127,8 +127,8 @@ test('supports overlay, row, column and enclose layout operations', () => {
   assert.equal(overlay.width, 24)
   assert.equal(overlay.height, 24)
   assert.equal((overlay.body.match(/<path /g) ?? []).length, 2)
-  assert.match(overlay.body, /stroke="currentColor"/)
-  assert.match(overlay.body, /fill="currentColor"/)
+  assert.equal((overlay.body.match(/fill="currentColor"/g) ?? []).length, 2)
+  assert.equal(overlay.body.includes('stroke='), false)
   assertPathOnlySvg(overlay)
 
   const sized = evaluateExpression('overlay(example:check, interface:heart, align=top-left, width=32, height=32)', REAL_CONTEXT)
@@ -172,7 +172,7 @@ test('evaluates n-ary boolean operations with style propagation', () => {
   assert.match(styled.body, /opacity="0.5"/)
   assert.match(styled.body, /fill-rule="evenodd"/)
 
-  expectError(() => evaluateExpression('union(interface:home, interface:heart)', REAL_CONTEXT), 'stroke-only-boolean', /fill="none"/)
+  expectError(() => evaluateExpression('union(shapes:outline, shapes:a)', shapeContext()), 'stroke-only-boolean', /fill="none"/)
   expectError(() => evaluateExpression('intersect(shapes:a, shapes:outline)', shapeContext()), 'stroke-only-boolean')
   expectError(() => evaluateExpression('intersect(shapes:a, shapes:c)', shapeContext()), 'empty-result', /为空/)
 })
