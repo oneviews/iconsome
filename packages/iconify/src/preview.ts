@@ -1,3 +1,4 @@
+import type { CollectionEntry } from './collections.ts'
 import type { IconifyInfo, IconifyJSON } from './schema.ts'
 import { normalizedIconToSvg } from './normalize.ts'
 
@@ -27,16 +28,7 @@ export interface PreviewNamespace {
   aliases: PreviewAlias[]
 }
 
-export interface PreviewIndexEntry {
-  prefix: string
-  name: string
-  version: string | null
-  total: number
-  iconCount: number
-  aliasCount: number
-  width: number
-  height: number
-}
+export type PreviewIndexEntry = CollectionEntry
 
 export interface PreviewIndex {
   namespaces: PreviewIndexEntry[]

@@ -800,3 +800,213 @@ test('cli init supports width/height options and rejects invalid values', () => 
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('cli show reports namespace and entry details with JSON output', () => {
+  const namespace = runCli(['show', 'example', '--json'])
+  assert.equal(namespace.status, 0, namespace.stderr)
+  const parsedNamespace = JSON.parse(namespace.stdout) as {
+    kind: string
+    prefix: string
+    entries: Array<{ name: string, kind: string }>
+    dependencies: { derivedReferences: string[] }
+    validation: { valid: boolean }
+  }
+  assert.equal(parsedNamespace.kind, 'namespace')
+  assert.equal(parsedNamespace.prefix, 'example')
+  assert.equal(parsedNamespace.entries.some(entry => entry.name === 'tick' && entry.kind === 'alias'), true)
+  assert.equal(parsedNamespace.dependencies.derivedReferences.includes('example:check'), true)
+  assert.equal(parsedNamespace.validation.valid, true)
+
+  const entry = runCli(['show', 'example', 'check', '--json'])
+  assert.equal(entry.status, 0, entry.stderr)
+  const parsedEntry = JSON.parse(entry.stdout) as { kind: string, entryKind: string, reference: string, aliases: string[] }
+  assert.equal(parsedEntry.kind, 'entry')
+  assert.equal(parsedEntry.entryKind, 'icon')
+  assert.equal(parsedEntry.reference, 'example:check')
+  assert.deepEqual(parsedEntry.aliases, ['tick'])
+
+  const text = runCli(['show', 'example'])
+  assert.equal(text.status, 0, text.stderr)
+  assert.match(text.stdout, /\[SHOW\] example — Example/)
+  const missing = runCli(['show', 'ghost'])
+  assert.equal(missing.status, 1)
+  assert.match(missing.stderr, /查看命名空间失败/)
+  assert.equal(runCli(['show', '--help']).status, 0)
+  assert.equal(runCli(['show']).status, 2)
+  assert.equal(runCli(['show', 'example', 'check', 'extra']).status, 2)
+})
+
+test('cli search supports query syntax, filters, limits and JSON output', () => {
+  const result = runCli([
+    'search',
+    'example',
+    '--kind',
+    'icons',
+    '--json',
+  ])
+  assert.equal(result.status, 0, result.stderr)
+  const parsed = JSON.parse(result.stdout) as {
+    query: string
+    total: number
+    entries: Array<{ reference: string, kind: string }>
+  }
+  assert.equal(parsed.query, 'example')
+  assert.equal(parsed.entries.some(entry => entry.reference === 'example:check' && entry.kind === 'icon'), true)
+  assert.equal(parsed.entries.every(entry => entry.kind === 'icon'), true)
+
+  const alias = runCli(['search', 'example tick', '--json'])
+  assert.equal(alias.status, 0, alias.stderr)
+  const parsedAlias = JSON.parse(alias.stdout) as { entries: Array<{ reference: string, kind: string, parent?: string }> }
+  assert.deepEqual(parsedAlias.entries.map(entry => entry.reference), ['example:tick'])
+  assert.equal(parsedAlias.entries[0]?.parent, 'check')
+
+  const filtered = runCli([
+    'search',
+    '--category',
+    'Interface',
+    '--kind',
+    'aliases',
+    '--json',
+  ])
+  assert.equal(filtered.status, 0, filtered.stderr)
+  const parsedFiltered = JSON.parse(filtered.stdout) as { entries: Array<{ reference: string }> }
+  assert.ok(parsedFiltered.entries.length > 0)
+  assert.equal(parsedFiltered.entries.every(entry => entry.reference.startsWith('interface:')), true)
+
+  const palette = runCli(['search', '--palette', '--json'])
+  assert.equal(palette.status, 0, palette.stderr)
+  const parsedPalette = JSON.parse(palette.stdout) as { entries: Array<{ reference: string }> }
+  assert.ok(parsedPalette.entries.length > 0)
+  assert.equal(parsedPalette.entries.every(entry => entry.reference.startsWith('brand:')), true)
+
+  const limited = runCli([
+    'search',
+    'example',
+    '--limit',
+    '1',
+    '--json',
+  ])
+  assert.equal(limited.status, 0, limited.stderr)
+  const parsedLimited = JSON.parse(limited.stdout) as { total: number, entries: unknown[] }
+  assert.equal(parsedLimited.entries.length, 1)
+  assert.ok(parsedLimited.total > 1)
+
+  const text = runCli(['search', 'example:check'])
+  assert.equal(text.status, 0, text.stderr)
+  assert.match(text.stdout, /example:check/)
+
+  const empty = runCli(['search', 'no-such-icon-xyz'])
+  assert.equal(empty.status, 0, empty.stderr)
+  assert.match(empty.stdout, /没有匹配的图标/)
+  assert.equal(runCli(['search', '--kind', 'bad']).status, 2)
+  assert.equal(runCli(['search', '--limit', '-1']).status, 2)
+  assert.equal(runCli(['search', '--help']).status, 0)
+})
+
+test('cli export writes stdout JSON, files and bundle directories', () => {
+  const stdout = runCli(['export', 'example'])
+  assert.equal(stdout.status, 0, stdout.stderr)
+  const artifact = JSON.parse(stdout.stdout) as IconifyJSON
+  assert.equal(artifact.prefix, 'example')
+  assert.deepEqual(validateIconifyData(artifact, { expectedPrefix: 'example' }), [])
+
+  const root = mkdtempSync(join(tmpdir(), 'iconsome-cli-export-'))
+  try {
+    const outFile = join(root, 'out', 'example.iconify.json')
+    const fileResult = runCli([
+      'export',
+      'example',
+      '--out',
+      outFile,
+      '--json',
+    ])
+    assert.equal(fileResult.status, 0, fileResult.stderr)
+    const summary = JSON.parse(fileResult.stdout) as { mode: string, out: string, iconCount: number, aliasCount: number }
+    assert.equal(summary.mode, 'json')
+    assert.equal(summary.out, outFile)
+    assert.equal(summary.iconCount, 2)
+    assert.equal(summary.aliasCount, 1)
+    assert.deepEqual(JSON.parse(readFileSync(outFile, 'utf8')), artifact)
+
+    const bundleDir = join(root, 'bundle')
+    const bundle = runCli([
+      'export',
+      'interface',
+      '--bundle',
+      '--out',
+      bundleDir,
+      '--with-lexicon',
+      '--json',
+    ])
+    assert.equal(bundle.status, 0, bundle.stderr)
+    const bundleSummary = JSON.parse(bundle.stdout) as { mode: string, files: string[] }
+    assert.equal(bundleSummary.mode, 'bundle')
+    const bundledArtifact = JSON.parse(readFileSync(join(bundleDir, 'iconify.json'), 'utf8')) as IconifyJSON
+    assert.equal(bundledArtifact.prefix, 'interface')
+    assert.equal(existsSync(join(bundleDir, 'icons', 'heart.svg')), true)
+    assert.equal(existsSync(join(bundleDir, 'lexicon.json')), true)
+    assert.ok(bundleSummary.files.length >= 3)
+  }
+  finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+
+  const missing = runCli(['export', 'ghost'])
+  assert.equal(missing.status, 1)
+  assert.equal(runCli(['export']).status, 2)
+  assert.equal(runCli(['export', '--help']).status, 0)
+})
+
+test('cli list supports metadata filters, kind filtering and sorting', () => {
+  const queried = runCli(['list', '--query', 'demo', '--json'])
+  assert.equal(queried.status, 0, queried.stderr)
+  const parsedQuery = JSON.parse(queried.stdout) as { namespaces: Array<{ prefix: string }> }
+  assert.deepEqual(parsedQuery.namespaces.map(namespace => namespace.prefix), ['example'])
+
+  const category = runCli([
+    'list',
+    '--category',
+    'brand',
+    '--json',
+  ])
+  assert.equal(category.status, 0, category.stderr)
+  assert.deepEqual((JSON.parse(category.stdout) as { namespaces: Array<{ prefix: string }> }).namespaces.map(ns => ns.prefix), ['brand'])
+
+  const palette = runCli(['list', '--palette', '--json'])
+  assert.equal(palette.status, 0, palette.stderr)
+  assert.deepEqual((JSON.parse(palette.stdout) as { namespaces: Array<{ prefix: string }> }).namespaces.map(ns => ns.prefix), ['brand'])
+
+  const sorted = runCli(['list', '--sort', 'icons', '--json'])
+  assert.equal(sorted.status, 0, sorted.stderr)
+  const sortedNamespaces = (JSON.parse(sorted.stdout) as { namespaces: Array<{ prefix: string, iconCount: number }> }).namespaces
+  assert.equal(sortedNamespaces[0]?.prefix, 'interface')
+  for (let i = 1; i < sortedNamespaces.length; i++)
+    assert.ok(sortedNamespaces[i - 1]!.iconCount >= sortedNamespaces[i]!.iconCount)
+
+  const iconsOnly = runCli([
+    'list',
+    'example',
+    '--kind',
+    'icons',
+    '--json',
+  ])
+  assert.equal(iconsOnly.status, 0, iconsOnly.stderr)
+  const parsedIcons = JSON.parse(iconsOnly.stdout) as { namespaces: Array<{ icons: string[], aliases: unknown[] }> }
+  assert.deepEqual(parsedIcons.namespaces[0]?.icons, ['arrow-right', 'check'])
+  assert.deepEqual(parsedIcons.namespaces[0]?.aliases, [])
+
+  const aliasesOnly = runCli([
+    'list',
+    'example',
+    '--kind',
+    'aliases',
+    '--json',
+  ])
+  assert.equal(aliasesOnly.status, 0, aliasesOnly.stderr)
+  const parsedAliases = JSON.parse(aliasesOnly.stdout) as { namespaces: Array<{ icons: string[], aliases: unknown[] }> }
+  assert.deepEqual(parsedAliases.namespaces[0]?.icons, [])
+  assert.equal(parsedAliases.namespaces[0]?.aliases.length, 1)
+
+  assert.equal(runCli(['list', '--kind', 'bad']).status, 2)
+  assert.equal(runCli(['list', '--sort', 'bad']).status, 2)
+})

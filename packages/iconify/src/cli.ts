@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import type { BuiltNamespace } from './build.ts'
 import type { NamespaceValidationResult, ValidationIssue } from './validate.ts'
-import { existsSync, statSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { buildNamespace, buildSetsRoot, IconifyBuildError, writeBuiltNamespaces } from './build.ts'
@@ -16,7 +16,9 @@ import {
   upsertIconAlias,
 } from './contribute.ts'
 import { readDerivedManifestFile, writeDerivedNamespace } from './derived.ts'
+import { exportNamespace, inspectNamespace, searchNamespaceEntries } from './inspect.ts'
 import { ICONIFY_JSON_FILENAME } from './schema.ts'
+import { matchesSearchTokens, tokenizeSearchQuery } from './search.ts'
 import { validateNamespaceDirectory, validateSetsRoot } from './validate.ts'
 
 const DEFAULT_SETS_PATH = fileURLToPath(new URL('../../../sets', import.meta.url))
@@ -131,13 +133,76 @@ const LIST_USAGE = `用法：iconify list [prefix] [选项]
 列出 sets 根目录下命名空间概览；指定 prefix 时列出该命名空间的图标与别名。
 
 选项：
-  --sets <dir>  sets 根目录（默认：sets）
-  --json        以 JSON 输出
-  -h, --help    显示帮助
+  --sets <dir>        sets 根目录（默认：sets）
+  --query <text>      按命名空间元数据搜索（prefix/name/分类/标签/作者；支持 fzf-lite 语法）
+  --kind <kind>       指定 prefix 时筛选条目：all | icons | aliases（默认 all）
+  --category <cat>    按分类精确筛选（大小写不敏感）
+  --tag <tag>         按标签精确筛选（大小写不敏感）
+  --palette           仅保留多色命名空间（info.palette 为 true / "only"）
+  --sort <field>      排序：prefix | name | icons | aliases | total（默认 prefix；计数降序）
+  --json              以 JSON 输出
+  -h, --help          显示帮助
 
 退出码：
   0  成功
   1  读取失败（sets/命名空间/清单不存在或无效）
+  2  参数错误
+`
+
+const SHOW_USAGE = `用法：iconify show <prefix> [name] [选项]
+
+查看命名空间详情，或指定 name 查看一个图标/别名详情（含依赖引用、lexicon 与校验状态）。
+
+选项：
+  --sets <dir>        sets 根目录（默认：sets）
+  --derived <file>    derived 清单路径（默认：<sets 同级>/derived/registry.json）
+  --require-contours  校验时启用 outline 轮廓策略
+  --json              以 JSON 输出
+  -h, --help          显示帮助
+
+退出码：
+  0  成功
+  1  读取失败（命名空间/条目不存在或清单无效）
+  2  参数错误
+`
+
+const SEARCH_USAGE = `用法：iconify search [query] [选项]
+
+跨命名空间搜索图标与别名（共享搜索语法：空格 AND、- / ! 排除、双引号短语、| OR、^ 前缀、$ 后缀）。
+
+选项：
+  --sets <dir>        sets 根目录（默认：sets）
+  --namespace <p>     限定命名空间 prefix
+  --kind <kind>       all | icons | aliases（默认 all）
+  --category <cat>    按命名空间分类精确筛选（大小写不敏感）
+  --tag <tag>         按命名空间标签精确筛选（大小写不敏感）
+  --palette           仅保留多色命名空间（info.palette 为 true / "only"）
+  --hidden            仅返回隐藏条目
+  --limit <n>         最多返回 n 条（不截断 total 计数）
+  --json              以 JSON 输出
+  -h, --help          显示帮助
+
+退出码：
+  0  成功
+  1  读取失败
+  2  参数错误
+`
+
+const EXPORT_USAGE = `用法：iconify export <prefix> [选项]
+
+导出命名空间为标准 Iconify JSON（默认输出到 stdout），或 --bundle 导出含图标源文件的目录。
+
+选项：
+  --sets <dir>        sets 根目录（默认：sets）
+  --out <path>        输出文件（默认 stdout）或 --bundle 输出目录（默认：dist/iconify/<prefix>）
+  --bundle            输出目录：iconify.json + icons/<name>.svg（+ 可选 lexicon.json）
+  --with-lexicon      同时导出 lexicon.json（存在时）
+  --json              以 JSON 输出导出摘要（不输出完整 artifact）
+  -h, --help          显示帮助
+
+退出码：
+  0  导出成功
+  1  导出失败（命名空间/清单不存在或构建校验失败）
   2  参数错误
 `
 
@@ -190,6 +255,9 @@ const USAGE = `用法：iconify validate [选项] [路径...]
       iconify remove <prefix> <name> [选项]
       iconify meta <prefix> [选项]
       iconify list [prefix] [选项]
+      iconify show <prefix> [name] [选项]
+      iconify search [query] [选项]
+      iconify export <prefix> [选项]
       iconify derived <manifest-file> [选项]
 
 可用命令：
@@ -201,6 +269,9 @@ const USAGE = `用法：iconify validate [选项] [路径...]
   remove    移除图标或别名（详见 iconify remove --help）
   meta      更新命名空间 info 元数据（详见 iconify meta --help）
   list      列出命名空间与条目（详见 iconify list --help）
+  show      查看命名空间或条目详情（详见 iconify show --help）
+  search    跨命名空间搜索图标与别名（详见 iconify search --help）
+  export    导出标准 Iconify JSON 或 bundle 目录（详见 iconify export --help）
   derived   从派生字清单导出标准 Iconify 命名空间（详见 iconify derived --help）
 
 退出码：0 成功；1 校验/构建/贡献命令失败或路径不存在；2 参数错误
@@ -282,6 +353,46 @@ interface MetaCliOptions {
 interface ListCliOptions {
   prefix?: string
   setsRoot?: string
+  query?: string
+  kind: 'all' | 'icons' | 'aliases'
+  category?: string
+  tag?: string
+  palette: boolean
+  sort: 'prefix' | 'name' | 'icons' | 'aliases' | 'total'
+  json: boolean
+  help: boolean
+}
+
+interface ShowCliOptions {
+  prefix?: string
+  name?: string
+  setsRoot?: string
+  derivedManifestPath?: string
+  requireContours: boolean
+  json: boolean
+  help: boolean
+}
+
+interface SearchCliOptions {
+  query: string
+  setsRoot?: string
+  namespace?: string
+  kind: 'all' | 'icons' | 'aliases'
+  category?: string
+  tag?: string
+  palette: boolean
+  hidden: boolean
+  limit?: number
+  json: boolean
+  help: boolean
+}
+
+interface ExportCliOptions {
+  prefix?: string
+  setsRoot?: string
+  out?: string
+  bundle: boolean
+  withLexicon: boolean
   json: boolean
   help: boolean
 }
@@ -302,6 +413,12 @@ export function runCli(argv: string[]): number {
     return runMetaCli(rest)
   if (first === 'list')
     return runListCli(rest)
+  if (first === 'show')
+    return runShowCli(rest)
+  if (first === 'search')
+    return runSearchCli(rest)
+  if (first === 'export')
+    return runExportCli(rest)
   if (first === 'validate')
     return runValidateCli(rest)
   if (first === 'derived')
@@ -421,7 +538,7 @@ function runBuildCli(argv: string[]): number {
     }
 
     const outDir = resolve(baseDir, parsed.outDir ?? 'dist/iconify')
-    const written = writeBuiltNamespaces(built, { outDir, writeSources: parsed.write })
+    const written = writeBuiltNamespaces(built, { outDir, writeSources: parsed.write, source: 'builtin' })
     const relativeOut = relative(baseDir, outDir)
     const outDisplay = relativeOut && !relativeOut.startsWith('..')
       ? relativeOut.replace(/\\/g, '/')
@@ -865,19 +982,45 @@ function runListCli(argv: string[]): number {
     ? resolve(baseDir, parsed.setsRoot)
     : DEFAULT_SETS_PATH
   try {
-    const listings = listNamespaces({
+    const tokens = tokenizeSearchQuery(parsed.query ?? '')
+    let listings = listNamespaces({
       setsRoot,
       prefix: parsed.prefix,
     })
+    const categoryFilter = parsed.category?.trim().toLowerCase()
+    const tagFilter = parsed.tag?.trim().toLowerCase()
+    listings = listings.filter((listing) => {
+      if (categoryFilter && (listing.category ?? '').trim().toLowerCase() !== categoryFilter)
+        return false
+      if (tagFilter && !listing.tags.some(tag => tag.trim().toLowerCase() === tagFilter))
+        return false
+      if (parsed.palette && !(listing.palette === true || listing.palette === 'only'))
+        return false
+      if (tokens.length === 0)
+        return true
+      const haystack = [
+        listing.prefix,
+        listing.name,
+        listing.category ?? '',
+        listing.tags.join(' '),
+        listing.authors.join(' '),
+      ].join(' ').toLowerCase()
+      return matchesSearchTokens(haystack, tokens)
+    })
+    listings.sort((a, b) => compareListListings(a, b, parsed.sort))
+
+    const visibleListings = parsed.prefix !== undefined
+      ? listings.map(listing => filterListingByKind(listing, parsed.kind))
+      : listings
     if (parsed.json) {
-      console.log(JSON.stringify({ namespaces: listings }, null, 2))
+      console.log(JSON.stringify({ namespaces: visibleListings }, null, 2))
       return 0
     }
-    if (listings.length === 0) {
+    if (visibleListings.length === 0) {
       console.log(`未找到命名空间（${displayCliPath(setsRoot, baseDir)}）`)
       return 0
     }
-    for (const listing of listings) {
+    for (const listing of visibleListings) {
       console.log(`[LIST] ${listing.prefix} — ${listing.name} (icons: ${listing.iconCount}, aliases: ${listing.aliasCount}, version: ${listing.version ?? '-'})`)
       if (parsed.prefix !== undefined) {
         for (const icon of listing.icons)
@@ -890,6 +1033,270 @@ function runListCli(argv: string[]): number {
   }
   catch (error) {
     reportContributeError('列出命名空间失败', error)
+    return 1
+  }
+}
+
+function compareListListings(
+  a: { prefix: string, name: string, iconCount: number, aliasCount: number, total: number },
+  b: { prefix: string, name: string, iconCount: number, aliasCount: number, total: number },
+  sort: ListCliOptions['sort'],
+): number {
+  if (sort === 'name') {
+    const byName = a.name.localeCompare(b.name)
+    return byName !== 0
+      ? byName
+      : a.prefix.localeCompare(b.prefix)
+  }
+  if (sort === 'icons')
+    return b.iconCount - a.iconCount || a.prefix.localeCompare(b.prefix)
+  if (sort === 'aliases')
+    return b.aliasCount - a.aliasCount || a.prefix.localeCompare(b.prefix)
+  if (sort === 'total')
+    return b.total - a.total || a.prefix.localeCompare(b.prefix)
+  return a.prefix.localeCompare(b.prefix)
+}
+
+function filterListingByKind(
+  listing: ReturnType<typeof listNamespaces>[number],
+  kind: 'all' | 'icons' | 'aliases',
+): ReturnType<typeof listNamespaces>[number] {
+  if (kind === 'all')
+    return listing
+  if (kind === 'icons')
+    return { ...listing, aliases: [] }
+  return { ...listing, icons: [] }
+}
+
+function runShowCli(argv: string[]): number {
+  const parsed = parseShowArgs(argv)
+  if ('error' in parsed) {
+    console.error(parsed.error)
+    console.error(SHOW_USAGE)
+    return 2
+  }
+  if (parsed.help) {
+    console.log(SHOW_USAGE)
+    return 0
+  }
+  if (!parsed.prefix) {
+    console.error('缺少命名空间 prefix')
+    console.error(SHOW_USAGE)
+    return 2
+  }
+  const baseDir = defaultBaseDir()
+  const setsRoot = parsed.setsRoot
+    ? resolve(baseDir, parsed.setsRoot)
+    : DEFAULT_SETS_PATH
+  const derivedManifestPath = parsed.derivedManifestPath
+    ? resolve(baseDir, parsed.derivedManifestPath)
+    : undefined
+  try {
+    const result = inspectNamespace({
+      prefix: parsed.prefix,
+      name: parsed.name,
+      setsRoot,
+      displayPath: parsed.prefix,
+      derivedManifestPath,
+      requireContours: parsed.requireContours,
+    })
+    if (parsed.json) {
+      console.log(JSON.stringify(result, null, 2))
+      return 0
+    }
+    if (result.kind === 'entry') {
+      console.log(`[SHOW] ${result.reference} (${result.entryKind}, ${result.width}×${result.height}${result.hidden ? ', hidden' : ''})`)
+      if (result.parent)
+        console.log(`  parent: ${result.parent}`)
+      if (result.aliases.length > 0)
+        console.log(`  aliases: ${result.aliases.join(', ')}`)
+      console.log(`  manifest: ${displayCliPath(result.manifestPath, baseDir)}`)
+      if (result.sourcePath)
+        console.log(`  source: ${displayCliPath(result.sourcePath, baseDir)}`)
+      console.log(`  lexicon: ${result.lexicon.present
+        ? displayCliPath(result.lexicon.path ?? '', baseDir)
+        : '-'}`)
+      console.log(`  derived refs: ${result.dependencies.derivedReferences.length > 0
+        ? result.dependencies.derivedReferences.join(', ')
+        : '-'}`)
+      console.log(`  lexicon refs: ${result.dependencies.lexiconReferences.length > 0
+        ? result.dependencies.lexiconReferences.join(', ')
+        : '-'}`)
+      console.log(`  validation: ${result.validation.valid
+        ? 'valid'
+        : `invalid (${result.validation.issues.length})`}`)
+      return 0
+    }
+    console.log(`[SHOW] ${result.prefix} — ${result.name} (version: ${result.version ?? '-'}, icons: ${result.iconCount}, aliases: ${result.aliasCount}, size: ${result.width}×${result.height})`)
+    console.log(`  directory: ${displayCliPath(result.directory, baseDir)}`)
+    console.log(`  lexicon: ${result.lexicon.present
+      ? displayCliPath(result.lexicon.path ?? '', baseDir)
+      : '-'}`)
+    console.log(`  derived refs: ${result.dependencies.derivedReferences.length > 0
+      ? result.dependencies.derivedReferences.join(', ')
+      : '-'}`)
+    console.log(`  lexicon refs: ${result.dependencies.lexiconReferences.length > 0
+      ? result.dependencies.lexiconReferences.join(', ')
+      : '-'}`)
+    console.log(`  validation: ${result.validation.valid
+      ? 'valid'
+      : `invalid (${result.validation.issues.length})`}`)
+    for (const entry of result.entries) {
+      console.log(`  ${entry.name}${entry.kind === 'alias'
+        ? ` -> ${entry.parent} (alias)`
+        : ''} (${entry.width}×${entry.height}${entry.hidden ? ', hidden' : ''})`)
+    }
+    return 0
+  }
+  catch (error) {
+    console.error(`查看命名空间失败：${errorMessage(error)}`)
+    return 1
+  }
+}
+
+function runSearchCli(argv: string[]): number {
+  const parsed = parseSearchArgs(argv)
+  if ('error' in parsed) {
+    console.error(parsed.error)
+    console.error(SEARCH_USAGE)
+    return 2
+  }
+  if (parsed.help) {
+    console.log(SEARCH_USAGE)
+    return 0
+  }
+  const baseDir = defaultBaseDir()
+  const setsRoot = parsed.setsRoot
+    ? resolve(baseDir, parsed.setsRoot)
+    : DEFAULT_SETS_PATH
+  try {
+    const result = searchNamespaceEntries({
+      setsRoot,
+      query: parsed.query,
+      namespace: parsed.namespace,
+      kind: parsed.kind,
+      category: parsed.category,
+      tag: parsed.tag,
+      ...(parsed.palette
+        ? { palette: true }
+        : {}),
+      ...(parsed.hidden
+        ? { hidden: true }
+        : {}),
+      ...(parsed.limit !== undefined
+        ? { limit: parsed.limit }
+        : {}),
+    })
+    if (parsed.json) {
+      console.log(JSON.stringify(result, null, 2))
+      return 0
+    }
+    if (result.entries.length === 0) {
+      console.log(`没有匹配的图标（total: ${result.total}）`)
+      return 0
+    }
+    for (const entry of result.entries) {
+      console.log(`${entry.reference}${entry.kind === 'alias'
+        ? ` -> ${entry.parent} (alias)`
+        : ''}${entry.hidden ? ' (hidden)' : ''}`)
+    }
+    console.log(`匹配 ${result.entries.length} / ${result.total} 个条目`)
+    return 0
+  }
+  catch (error) {
+    console.error(`搜索失败：${errorMessage(error)}`)
+    return 1
+  }
+}
+
+function runExportCli(argv: string[]): number {
+  const parsed = parseExportArgs(argv)
+  if ('error' in parsed) {
+    console.error(parsed.error)
+    console.error(EXPORT_USAGE)
+    return 2
+  }
+  if (parsed.help) {
+    console.log(EXPORT_USAGE)
+    return 0
+  }
+  if (!parsed.prefix) {
+    console.error('缺少命名空间 prefix')
+    console.error(EXPORT_USAGE)
+    return 2
+  }
+  const baseDir = defaultBaseDir()
+  const setsRoot = parsed.setsRoot
+    ? resolve(baseDir, parsed.setsRoot)
+    : DEFAULT_SETS_PATH
+  try {
+    const result = exportNamespace({
+      prefix: parsed.prefix,
+      setsRoot,
+      displayPath: parsed.prefix,
+      withLexicon: parsed.withLexicon,
+    })
+    if (parsed.bundle) {
+      const outDir = resolve(baseDir, parsed.out ?? join('dist', 'iconify', parsed.prefix))
+      mkdirSync(outDir, { recursive: true })
+      const iconifyPath = join(outDir, 'iconify.json')
+      writeFileSync(iconifyPath, result.iconifyJson)
+      const iconsDirectory = join(outDir, 'icons')
+      mkdirSync(iconsDirectory, { recursive: true })
+      for (const [fileName, content] of Object.entries(result.sourceFiles))
+        writeFileSync(join(iconsDirectory, fileName), content)
+      const files = [
+        iconifyPath,
+        ...Object.keys(result.sourceFiles).map(name => join(iconsDirectory, name)),
+      ]
+      if (result.lexiconJson !== null) {
+        const lexiconPath = join(outDir, 'lexicon.json')
+        writeFileSync(lexiconPath, result.lexiconJson)
+        files.push(lexiconPath)
+      }
+      if (parsed.json) {
+        console.log(JSON.stringify({
+          prefix: result.prefix,
+          mode: 'bundle',
+          out: outDir,
+          iconCount: Object.keys(result.artifact.icons).length,
+          aliasCount: Object.keys(result.artifact.aliases ?? {}).length,
+          files,
+        }, null, 2))
+        return 0
+      }
+      console.log(`[EXPORT] ${result.prefix} bundle -> ${displayCliPath(outDir, baseDir)} (icons: ${Object.keys(result.artifact.icons).length}, files: ${files.length})`)
+      return 0
+    }
+    if (parsed.out === undefined && !parsed.json) {
+      console.log(result.iconifyJson.trimEnd())
+      return 0
+    }
+    let outPath: string | null = null
+    if (parsed.out !== undefined) {
+      outPath = resolve(baseDir, parsed.out)
+      mkdirSync(dirname(outPath), { recursive: true })
+      writeFileSync(outPath, result.iconifyJson)
+    }
+    if (parsed.json) {
+      console.log(JSON.stringify({
+        prefix: result.prefix,
+        mode: 'json',
+        out: outPath,
+        iconCount: Object.keys(result.artifact.icons).length,
+        aliasCount: Object.keys(result.artifact.aliases ?? {}).length,
+        version: result.artifact.info?.version ?? null,
+        files: outPath
+          ? [outPath]
+          : [],
+      }, null, 2))
+      return 0
+    }
+    console.log(`[EXPORT] ${result.prefix} -> ${displayCliPath(outPath!, baseDir)} (icons: ${Object.keys(result.artifact.icons).length}, aliases: ${Object.keys(result.artifact.aliases ?? {}).length})`)
+    return 0
+  }
+  catch (error) {
+    console.error(`导出失败：${errorMessage(error)}`)
     return 1
   }
 }
@@ -1134,7 +1541,13 @@ function parseMetaArgs(argv: string[]): MetaCliOptions | { error: string } {
 }
 
 function parseListArgs(argv: string[]): ListCliOptions | { error: string } {
-  const options: ListCliOptions = { json: false, help: false }
+  const options: ListCliOptions = {
+    kind: 'all',
+    palette: false,
+    sort: 'prefix',
+    json: false,
+    help: false,
+  }
   const positionals: string[] = []
   let positionalOnly = false
   for (let i = 0; i < argv.length; i++) {
@@ -1151,6 +1564,10 @@ function parseListArgs(argv: string[]): ListCliOptions | { error: string } {
       options.json = true
       continue
     }
+    if (!positionalOnly && arg === '--palette') {
+      options.palette = true
+      continue
+    }
     if (!positionalOnly && (arg === '--sets' || arg.startsWith('--sets='))) {
       const result = readOptionValue(arg, argv, i)
       if (result.error)
@@ -1159,12 +1576,268 @@ function parseListArgs(argv: string[]): ListCliOptions | { error: string } {
       options.setsRoot = result.value
       continue
     }
+    if (!positionalOnly && (arg === '--query' || arg.startsWith('--query='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.query = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--kind' || arg.startsWith('--kind='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      if (result.value !== 'all' && result.value !== 'icons' && result.value !== 'aliases')
+        return { error: '--kind 只能是 all | icons | aliases' }
+      options.kind = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--category' || arg.startsWith('--category='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.category = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--tag' || arg.startsWith('--tag='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.tag = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--sort' || arg.startsWith('--sort='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      if (result.value !== 'prefix' && result.value !== 'name' && result.value !== 'icons' && result.value !== 'aliases' && result.value !== 'total')
+        return { error: '--sort 只能是 prefix | name | icons | aliases | total' }
+      options.sort = result.value
+      continue
+    }
     if (!positionalOnly && arg.startsWith('-'))
       return { error: `未知选项：${arg}` }
     positionals.push(arg)
   }
   if (options.help)
     return options
+  if (positionals.length > 1)
+    return { error: `多余的参数：${positionals.slice(1).join(' ')}` }
+  options.prefix = positionals[0]
+  return options
+}
+
+function parseShowArgs(argv: string[]): ShowCliOptions | { error: string } {
+  const options: ShowCliOptions = { requireContours: false, json: false, help: false }
+  const positionals: string[] = []
+  let positionalOnly = false
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!
+    if (!positionalOnly && arg === '--') {
+      positionalOnly = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--help' || arg === '-h')) {
+      options.help = true
+      continue
+    }
+    if (!positionalOnly && arg === '--json') {
+      options.json = true
+      continue
+    }
+    if (!positionalOnly && arg === '--require-contours') {
+      options.requireContours = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--sets' || arg.startsWith('--sets='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.setsRoot = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--derived' || arg.startsWith('--derived='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.derivedManifestPath = result.value
+      continue
+    }
+    if (!positionalOnly && arg.startsWith('-'))
+      return { error: `未知选项：${arg}` }
+    positionals.push(arg)
+  }
+  if (options.help)
+    return options
+  if (positionals.length < 1)
+    return { error: '缺少命名空间 prefix' }
+  if (positionals.length > 2)
+    return { error: `多余的参数：${positionals.slice(2).join(' ')}` }
+  options.prefix = positionals[0]
+  options.name = positionals[1]
+  return options
+}
+
+function parseSearchArgs(argv: string[]): SearchCliOptions | { error: string } {
+  const options: SearchCliOptions = {
+    query: '',
+    kind: 'all',
+    palette: false,
+    hidden: false,
+    json: false,
+    help: false,
+  }
+  const positionals: string[] = []
+  let positionalOnly = false
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!
+    if (!positionalOnly && arg === '--') {
+      positionalOnly = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--help' || arg === '-h')) {
+      options.help = true
+      continue
+    }
+    if (!positionalOnly && arg === '--json') {
+      options.json = true
+      continue
+    }
+    if (!positionalOnly && arg === '--palette') {
+      options.palette = true
+      continue
+    }
+    if (!positionalOnly && arg === '--hidden') {
+      options.hidden = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--sets' || arg.startsWith('--sets='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.setsRoot = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--namespace' || arg.startsWith('--namespace='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.namespace = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--kind' || arg.startsWith('--kind='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      if (result.value !== 'all' && result.value !== 'icons' && result.value !== 'aliases')
+        return { error: '--kind 只能是 all | icons | aliases' }
+      options.kind = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--category' || arg.startsWith('--category='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.category = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--tag' || arg.startsWith('--tag='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.tag = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--limit' || arg.startsWith('--limit='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      const value = Number(result.value)
+      if (!Number.isInteger(value) || value < 0)
+        return { error: `--limit 必须是非负整数，收到 "${result.value}"` }
+      options.limit = value
+      continue
+    }
+    if (!positionalOnly && arg.startsWith('-'))
+      return { error: `未知选项：${arg}` }
+    positionals.push(arg)
+  }
+  if (options.help)
+    return options
+  if (positionals.length > 1)
+    return { error: `多余的参数：${positionals.slice(1).join(' ')}` }
+  options.query = positionals[0] ?? ''
+  return options
+}
+
+function parseExportArgs(argv: string[]): ExportCliOptions | { error: string } {
+  const options: ExportCliOptions = {
+    bundle: false,
+    withLexicon: false,
+    json: false,
+    help: false,
+  }
+  const positionals: string[] = []
+  let positionalOnly = false
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!
+    if (!positionalOnly && arg === '--') {
+      positionalOnly = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--help' || arg === '-h')) {
+      options.help = true
+      continue
+    }
+    if (!positionalOnly && arg === '--json') {
+      options.json = true
+      continue
+    }
+    if (!positionalOnly && arg === '--bundle') {
+      options.bundle = true
+      continue
+    }
+    if (!positionalOnly && arg === '--with-lexicon') {
+      options.withLexicon = true
+      continue
+    }
+    if (!positionalOnly && (arg === '--sets' || arg.startsWith('--sets='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.setsRoot = result.value
+      continue
+    }
+    if (!positionalOnly && (arg === '--out' || arg.startsWith('--out='))) {
+      const result = readOptionValue(arg, argv, i)
+      if (result.error)
+        return { error: result.error }
+      i = result.nextIndex
+      options.out = result.value
+      continue
+    }
+    if (!positionalOnly && arg.startsWith('-'))
+      return { error: `未知选项：${arg}` }
+    positionals.push(arg)
+  }
+  if (options.help)
+    return options
+  if (positionals.length < 1)
+    return { error: '缺少命名空间 prefix' }
   if (positionals.length > 1)
     return { error: `多余的参数：${positionals.slice(1).join(' ')}` }
   options.prefix = positionals[0]

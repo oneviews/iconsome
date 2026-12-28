@@ -17,6 +17,8 @@ export type {
   WriteBuildOptions,
   WrittenBuild,
 } from './build.ts'
+export { createCollectionEntry, createCollectionsIndex } from './collections.ts'
+export type { CollectionEntry, CollectionLicense, CollectionsIndex, CollectionSource, CreateCollectionEntryOptions } from './collections.ts'
 export {
   addIconToNamespace,
   createNamespaceScaffold,
@@ -42,6 +44,7 @@ export type {
   RemoveFromNamespaceOptions,
   RemoveFromNamespaceResult,
 } from './contribute.ts'
+
 export {
   buildDerivedNamespace,
   DERIVED_MANIFEST_FORMAT,
@@ -56,8 +59,20 @@ export type {
   DerivedManifestGlyphInput,
   DerivedManifestInput,
 } from './derived.ts'
-
 export { EXAMPLE_ICONIFY_JSON } from './example.ts'
+export { exportNamespace, inspectNamespace, searchNamespaceEntries } from './inspect.ts'
+
+export type {
+  ExportedNamespace,
+  ExportNamespaceOptions,
+  InspectNamespaceOptions,
+  NamespaceDependencies,
+  NamespaceEntryInspection,
+  NamespaceInspection,
+  NamespaceSearchEntry,
+  NamespaceSearchOptions,
+  NamespaceSearchResult,
+} from './inspect.ts'
 export { ICONIFY_DEPENDS_ON, ICONIFY_PACKAGE_NAME } from './meta.ts'
 
 export {
@@ -90,7 +105,6 @@ export type {
   UpsertNamespaceAliasOptions,
   UpsertNamespaceAliasResult,
 } from './namespace.ts'
-
 export { IconNormalizeError, normalizedIconToSvg, normalizeIconSvg } from './normalize.ts'
 export type { IconNormalizeErrorCode, NormalizedIcon } from './normalize.ts'
 export {

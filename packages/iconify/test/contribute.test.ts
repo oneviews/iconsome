@@ -622,6 +622,10 @@ test('listNamespaces summarizes namespaces and optional entries', () => {
       version: manifest.info?.version ?? null,
       width: 24,
       height: 24,
+      category: null,
+      tags: [],
+      palette: false,
+      authors: [],
       icons: ['circle'],
       aliases: [
         { name: 'tick', parent: 'circle' },

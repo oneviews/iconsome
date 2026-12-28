@@ -100,6 +100,10 @@ export interface NamespaceListing {
   version: string | null
   width: number
   height: number
+  category: string | null
+  tags: string[]
+  palette: boolean | 'only' | null
+  authors: string[]
   icons: string[]
   aliases: NamespaceListingAlias[]
   iconCount: number
@@ -646,6 +650,25 @@ function readNamespaceListing(prefix: string, directory: string, manifestPath: s
       : ''
     return { name: aliasName, parent }
   })
+  const tags = Array.isArray(info?.tags)
+    ? [
+        ...new Set(info.tags.map(tag => typeof tag === 'string'
+          ? tag.trim()
+          : '').filter(Boolean)),
+      ]
+    : []
+  const authorsRaw = info?.author === undefined
+    ? []
+    : Array.isArray(info.author)
+      ? info.author
+      : [info.author]
+  const authors = [
+    ...new Set(authorsRaw
+      .map(author => isRecord(author) && typeof author.name === 'string'
+        ? author.name.trim()
+        : '')
+      .filter(Boolean)),
+  ]
   return {
     prefix,
     directory,
@@ -657,6 +680,14 @@ function readNamespaceListing(prefix: string, directory: string, manifestPath: s
     height: typeof manifestData.height === 'number'
       ? manifestData.height
       : 0,
+    category: typeof info?.category === 'string' && info.category.trim() !== ''
+      ? info.category.trim()
+      : null,
+    tags,
+    palette: info?.palette === true || info?.palette === false || info?.palette === 'only'
+      ? info.palette
+      : null,
+    authors,
     icons,
     aliases,
     iconCount: icons.length,
