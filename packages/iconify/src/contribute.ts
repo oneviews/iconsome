@@ -121,12 +121,24 @@ export interface NamespaceMetaOptions {
   /** Display name in `info.name`. */
   name?: string
   author?: string
+  authorUrl?: string
+  authorEmail?: string
   license?: string
+  licenseSpdx?: string
+  licenseUrl?: string
   version?: string
   category?: string
   /** Replace `info.tags`; pass an empty array (or `clearTags`) to remove tags. */
   tags?: string[]
   clearTags?: boolean
+  /** Replace `info.samples` (comma separated in CLI). */
+  samples?: string[]
+  clearSamples?: boolean
+  /** Clear metadata fields: tags / samples / category / author / license / version. */
+  clearFields?: string[]
+  /** Default namespace width/height (affects source merge and icon size overrides). */
+  width?: number
+  height?: number
   /** `true` / `false` / `'only'` palette marker. */
   palette?: boolean | 'only'
 }
@@ -272,6 +284,34 @@ export function updateNamespaceMeta(options: NamespaceMetaOptions): NamespaceMet
     ? { ...manifestData.info }
     : {}
   const changes: string[] = []
+  const clearFields = new Set(options.clearFields ?? [])
+  const allowedClearFields = [
+    'tags',
+    'samples',
+    'category',
+    'author',
+    'license',
+    'version',
+  ]
+  for (const field of clearFields) {
+    if (!allowedClearFields.includes(field))
+      throw new IconifyContributeError('invalid-meta', `不支持清空字段 "${field}"（可选：${allowedClearFields.join(' / ')}）`, manifestPath)
+  }
+
+  if (clearFields.has('tags'))
+    delete info.tags
+  if (clearFields.has('samples'))
+    delete info.samples
+  if (clearFields.has('category'))
+    delete info.category
+  if (clearFields.has('author'))
+    delete info.author
+  if (clearFields.has('license'))
+    delete info.license
+  if (clearFields.has('version'))
+    delete info.version
+  if (clearFields.size > 0)
+    changes.push(...[...clearFields])
 
   if (options.name !== undefined) {
     const value = normalizeMetaText(options.name, 'name', manifestPath)
@@ -280,12 +320,40 @@ export function updateNamespaceMeta(options: NamespaceMetaOptions): NamespaceMet
   }
   if (options.author !== undefined) {
     const value = normalizeMetaText(options.author, 'author', manifestPath)
-    info.author = { name: value }
+    const existing = isRecord(info.author)
+      ? info.author
+      : {}
+    info.author = { ...existing, name: value }
+    changes.push('author')
+  }
+  if (options.authorUrl !== undefined || options.authorEmail !== undefined) {
+    if (!isRecord(info.author))
+      throw new IconifyContributeError('invalid-meta', '设置 authorUrl / authorEmail 前需要已有 author 或同时提供 --author', manifestPath)
+    const author = { ...info.author }
+    if (options.authorUrl !== undefined)
+      author.url = normalizeMetaText(options.authorUrl, 'authorUrl', manifestPath)
+    if (options.authorEmail !== undefined)
+      author.email = normalizeMetaText(options.authorEmail, 'authorEmail', manifestPath)
+    info.author = author
     changes.push('author')
   }
   if (options.license !== undefined) {
     const value = normalizeMetaText(options.license, 'license', manifestPath)
-    info.license = { title: value, spdx: value }
+    const existing = isRecord(info.license)
+      ? info.license
+      : {}
+    info.license = { ...existing, title: value, spdx: value }
+    changes.push('license')
+  }
+  if (options.licenseSpdx !== undefined || options.licenseUrl !== undefined) {
+    if (!isRecord(info.license))
+      throw new IconifyContributeError('invalid-meta', '设置 licenseSpdx / licenseUrl 前需要已有 license 或同时提供 --license', manifestPath)
+    const license = { ...info.license }
+    if (options.licenseSpdx !== undefined)
+      license.spdx = normalizeMetaText(options.licenseSpdx, 'licenseSpdx', manifestPath)
+    if (options.licenseUrl !== undefined)
+      license.url = normalizeMetaText(options.licenseUrl, 'licenseUrl', manifestPath)
+    info.license = license
     changes.push('license')
   }
   if (options.version !== undefined) {
@@ -317,6 +385,34 @@ export function updateNamespaceMeta(options: NamespaceMetaOptions): NamespaceMet
       delete info.tags
     changes.push('tags')
   }
+  if (options.samples !== undefined || options.clearSamples) {
+    const samples: string[] = []
+    if (!options.clearSamples) {
+      for (const rawSample of options.samples ?? []) {
+        const sample = rawSample.trim()
+        if (!sample)
+          throw new IconifyContributeError('invalid-meta', 'samples 不能包含空字符串', manifestPath)
+        samples.push(sample)
+      }
+    }
+    if (samples.length > 0)
+      info.samples = samples
+    else
+      delete info.samples
+    changes.push('samples')
+  }
+  if (options.width !== undefined) {
+    if (typeof options.width !== 'number' || !Number.isFinite(options.width) || options.width <= 0)
+      throw new IconifyContributeError('invalid-meta', 'width 必须是大于 0 的数字', manifestPath)
+    manifestData.width = options.width
+    changes.push('width')
+  }
+  if (options.height !== undefined) {
+    if (typeof options.height !== 'number' || !Number.isFinite(options.height) || options.height <= 0)
+      throw new IconifyContributeError('invalid-meta', 'height 必须是大于 0 的数字', manifestPath)
+    manifestData.height = options.height
+    changes.push('height')
+  }
   if (options.palette !== undefined) {
     if (typeof options.palette !== 'boolean' && options.palette !== 'only')
       throw new IconifyContributeError('invalid-meta', 'palette 只能是 boolean 或 "only"', manifestPath)
@@ -336,7 +432,9 @@ export function updateNamespaceMeta(options: NamespaceMetaOptions): NamespaceMet
     directory,
     manifestPath,
     manifest,
-    changes,
+    changes: [
+      ...new Set(changes),
+    ],
     updated: true,
   }
 }

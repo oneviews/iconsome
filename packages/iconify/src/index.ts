@@ -59,9 +59,11 @@ export type {
   DerivedManifestGlyphInput,
   DerivedManifestInput,
 } from './derived.ts'
+export { editNamespaceEntry } from './edit.ts'
+export type { EditNamespaceEntryOptions, EditNamespaceEntryResult } from './edit.ts'
+
 export { EXAMPLE_ICONIFY_JSON } from './example.ts'
 export { exportNamespace, inspectNamespace, searchNamespaceEntries } from './inspect.ts'
-
 export type {
   ExportedNamespace,
   ExportNamespaceOptions,
