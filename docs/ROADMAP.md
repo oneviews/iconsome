@@ -343,7 +343,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 1. **compose 输出与资产闭环增强**（Epic [#230](https://github.com/oneviews/iconsome/issues/230)）· 🚧 进行中
    - M37 compose 导出预设与 PNG 导出
      - compose 导出尺寸预设与 SVG 输出（#231）· ✅ 已完成
-     - compose PNG 导出与剪贴板交付（#232）· ⏳ 待实现
+     - compose PNG 导出与剪贴板交付（#232）· ✅ 已完成
    - M38 派生字资产导入导出闭环 · ⏳ 待展开
 2. **draw 编辑体验升级**（Epic [#215](https://github.com/oneviews/iconsome/issues/215)，计划 [DRAW_EDITOR_UX_PLAN.md](DRAW_EDITOR_UX_PLAN.md)，评估 [NUXT_UI_EVALUATION.md](NUXT_UI_EVALUATION.md)）· ✅ 已完成
    - 落盘计划与 Nuxt UI 评估（#216）· 随规划 PR 合并
@@ -505,15 +505,18 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 验收：24/32/48/64 精确缩放；非正方形居中；内容下层不拦截指针；子层开关与偏好生效；深浅主题可读；keylines 不加入吸附目标且 M35 行为保持；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
 
-## M37 compose 导出预设与 PNG 导出（Epic #230 / Task #231、#232）· 🚧 进行中
+## M37 compose 导出预设与 PNG 导出（Epic #230 / Task #231、#232）· ✅ 已完成
 
-目标：让 compose 输出按图标尺寸预设交付，先补齐 SVG 导出/复制预设与文件名规范，再补齐 PNG 光栅化导出与剪贴板交付。
+目标：让 compose 输出按图标尺寸预设交付，补齐 SVG 导出/复制预设与文件名规范，并补齐 PNG 光栅化导出与剪贴板交付。
 
 - 导出尺寸预设与 SVG 输出（#231）· ✅ 已完成
   - `file.ts`：`ExportSizePreset` / `EXPORT_SIZE_PRESETS`（`original` / `16` / `24` / `32` / `48` / `64`）、`computeExportPixelSize`（按 `max(width, height)` 等比适配到 N×N 盒，保留纵横比，如 48×24 → 24×12）、`exportCompositionSvg(composition, registry, { sizePreset })`（仅改根 `width`/`height`，`viewBox` 与世界坐标不变；`original` 输出与既有结果完全一致）、`suggestSvgFileName(name, sizePreset)`（预设追加 `-<size>` 后缀）
   - 工具栏新增「导出尺寸」选择器，导出 SVG 与复制 SVG 源码同步使用当前预设；复制提示标注尺寸
   - 单测覆盖预设缩放、纵横比、文件名与向后兼容
-- compose PNG 导出与剪贴板交付（#232）· ⏳ 待实现
+- compose PNG 导出与剪贴板交付（#232）· ✅ 已完成
+  - `file.ts` 新增 `computeExportRasterSize`（圆整像素尺寸，每边至少 1px）与 `suggestPngFileName`；`png-export.ts` 复用同一合成 SVG 与尺寸预设，以浏览器原生 `Image` + `Canvas` + `toBlob` 光栅化为透明背景 PNG（`PngExportError` 错误码：空组合 / 画布不可用 / 光栅化失败 / 编码失败）
+  - 工具栏新增「导出 PNG」（下载 `name[-size].png`）与「复制 PNG」（写入剪贴板 `image/png`，不支持 `ClipboardItem` 时提示明确错误）；空组合与失败提示错误且不修改文档/撤销栈
+  - 单测覆盖像素尺寸（含非正方形 48×32 → 16×11）、文件名、空组合错误与 SVG 预设一致
 - 文档、changeset、发布部署更新
 
-验收：导出 SVG/复制源码语义与旧行为兼容；预设缩放与文件名符合约定；`pnpm lint` / `typecheck` / `test` 通过。
+验收：导出 SVG/复制源码语义与旧行为兼容；预设缩放与文件名符合约定；PNG 尺寸等于预设（original 为画布宽高）且透明背景；空组合不产生导出；`pnpm lint` / `typecheck` / `test` 通过。
