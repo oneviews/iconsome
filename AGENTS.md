@@ -162,10 +162,12 @@ site     ──▶ iconify, lexicon, expression, ui
   - M33 draw 双模式编辑（整体 / 节点）（[#217](https://github.com/oneviews/iconsome/issues/217)）· ✅ 已完成
   - M34 draw 编辑器四区布局重构（[#218](https://github.com/oneviews/iconsome/issues/218)）· ✅ 已完成
   - M35 draw 移动步长与吸附偏好（[#219](https://github.com/oneviews/iconsome/issues/219)）· ✅ 已完成
-  - M36 draw Google Material keylines 辅助线（[#220](https://github.com/oneviews/iconsome/issues/220)）
+  - M36 draw Google Material keylines 辅助线（[#220](https://github.com/oneviews/iconsome/issues/220)）· ✅ 已完成
+  - draw 编辑体验升级 M33–M36 全部完成（Epic #215 已关闭）。
   - 已采用默认决策（M33 起）：空白拖拽改为框选（`Space`/中键平移）；`V` 整体 / `A` 节点 / `Enter` 与双击进入节点模式 / `Esc` 逐级退出（节点选择 → 节点模式 → 整体选择）；节点模式强制单路径，锁定/隐藏/撤销/文档切换自动回整体模式。
-  - 已确认要求：拆分整体/节点双模式；移动最小单位默认 0.25（预设 0.125/0.25/0.5/0.75/1 + 自定义）；辅助线采用 Google Material keylines；上下左右四区布局；Nuxt UI 评估结论当前阶段不引入（不引入 Vue/Tailwind/Nuxt）。
+  - 已确认要求：拆分整体/节点双模式；移动最小单位默认 0.25（预设 0.125/0.25/0.5/0.75/1 + 自定义）；辅助线采用 Google Material keylines（24 基准几何、min(w,h)/24 居中、仅视觉不参与吸附、子层可开关）；上下左右四区布局；Nuxt UI 评估结论当前阶段不引入（不引入 Vue/Tailwind/Nuxt）。
   - 待用户确认的默认决策（空白拖拽改框选、V/A 快捷键、步长量化语义、非正方形 keyline 居中、Nuxt UI 不引入等）见 `docs/DRAW_EDITOR_UX_PLAN.md`「待确认决策」。
+- **当前 Todo 队列**：暂无待推进项（draw 编辑体验升级 M33–M36 完成后全部波次收官；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）

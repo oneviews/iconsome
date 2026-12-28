@@ -1,6 +1,6 @@
 # draw 编辑体验升级计划（M33–M36）
 
-状态：M33–M35 已完成，M36 待按 Todo 队列实施
+状态：M33–M36 已全部完成，draw 编辑体验升级（Epic #215）收官
 关联 Epic：[Epic #215 draw 编辑体验升级：双模式、画布环境与四区布局](https://github.com/oneviews/iconsome/issues/215)
 规划任务：[Task #216 落盘 draw 编辑体验计划与 Nuxt UI 评估](https://github.com/oneviews/iconsome/issues/216)
 相关评估：[Nuxt UI 引入评估报告](NUXT_UI_EVALUATION.md)
@@ -433,7 +433,7 @@ const originY = viewBox.minY + (viewBox.height - base * 24) / 2
 | M33 draw 双模式编辑（整体 / 节点）（✅ 已完成） | [#217](https://github.com/oneviews/iconsome/issues/217) | Part A：模式状态机、快捷键、指针路由、叠加层/视觉、面板门控、边界与测试 | 模式互斥且行为可预测；节点模式无变换手柄；V/A/Enter/Esc/双击切换正确；纯函数单测 + 浏览器验证；smoke 全绿 | — |
 | M34 draw 编辑器四区布局重构（✅ 已完成） | [#218](https://github.com/oneviews/iconsome/issues/218) | Part B3：TopBar、Left rail + Left dock、Canvas/Tool options、Inspector tabs、StatusBar、toast、响应式与 a11y、模块拆分 | 1440/1280/1024/768 布局稳定无重叠；旧 8 区块与功能迁移无遗漏；模式/步长/辅助线有明确容器；深浅主题与焦点可见性一致 | M33（模式入口/面板上下文） |
 | M35 draw 移动步长与吸附偏好（✅ 已完成） | [#219](https://github.com/oneviews/iconsome/issues/219) | Part B1：`editor-prefs`、step 预设/自定义、拖拽/微移/落点量化、网格解耦、状态栏选择器、持久化 | 默认 0.25；预设/自定义生效并持久化；Shift 10×；Alt 自由；参考线优先；控制柄/旋转缩放不变；单测 + 浏览器验证 | M34（状态栏与偏好容器） |
-| M36 draw Google Material keylines 辅助线 | [#220](https://github.com/oneviews/iconsome/issues/220) | Part B2：`keylines` 纯几何、24 基准形状与缩放、图层/视觉/子层开关、偏好持久化、替换旧 guides | 24/32/48/64 精确缩放；非正方形居中；内容下层不拦截指针；子层开关与偏好生效；深浅主题可读；单测 + 浏览器验证 | M34（状态栏开关）、M35（偏好模块） |
+| M36 draw Google Material keylines 辅助线（✅ 已完成） | [#220](https://github.com/oneviews/iconsome/issues/220) | Part B2：`keylines` 纯几何、24 基准形状与缩放、图层/视觉/子层开关、偏好持久化、替换旧 guides | 24/32/48/64 精确缩放；非正方形居中；内容下层不拦截指针；子层开关与偏好生效；深浅主题可读；单测 + 浏览器验证 | M34（状态栏开关）、M35（偏好模块） |
 
 ### M33 完成记录（随 PR 落盘）
 
@@ -462,6 +462,13 @@ const originY = viewBox.minY + (viewBox.height - base * 24) / 2
 - draw 交互：方向键 = 1× 步长、`Shift+方向键` = 10× 步长（整体移动元素 / 节点模式移动选中锚点）；元素拖拽与锚点拖拽位移按步长量化后在阈值内应用参考线/节点吸附目标（吸附优先并显示参考线）；`Alt` 拖拽临时关闭步长与参考线（4 位精度自由移动）；控制柄保持自由、`Alt` 断镜像；旋转/缩放不受影响；绘制工具落点（矩形/椭圆/线段/钢笔/折线）按步长量化（`Alt` 自由），钢笔 `Shift` 角度约束保留，手绘保持自由拟合（#219）。
 - 状态栏：新增 `步长` 预设下拉 + 「自定义…」数字输入（Enter/失焦提交，非法输入回退并 toast 提示，当前自定义值回显），与偏好读写联动；修复网格按钮隐藏状态与吸附解耦（#219）。
 - 测试与验证：draw 测试 113 项（新增/更新 `editor-prefs` 步长用例、`canvas-coords` 步长量化用例）；浏览器验证默认 0.25、预设 1 与自定义 0.2/非法值、方向键/Shift 步长、隐藏网格仍按步长、元素拖拽 20px 量化 0.5、`Alt` 拖拽 0.6202 自由、参考线吸附优先（居中到 12）、锚点拖拽量化与 Alt 自由、矩形落点量化、刷新后偏好恢复；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
+
+### M36 完成记录（随 PR 落盘）
+
+- 新增 `apps/draw/src/keylines.ts` 纯几何模块：`computeMaterialKeylines(viewBox)` 按 24×24 基准计算 live area `(2,2) 20×20`、square `(3,3) 18×18`、circle `(12,12) r=10`、vertical rectangle `(4,2) 16×20`、horizontal rectangle `(2,4) 20×16` 与中心十字；非 24 viewBox 用 `base = min(w,h)/24` 缩放并把 24 基准方框居中（16/32/48/64 精确缩放，非正方形/非零原点居中，非法或过小尺寸返回 `null`）；新增 `keylines.test.ts` 覆盖 24/16/32/48/64/50×24/24×50/非零原点/非法尺寸（#220）。
+- 渲染：辅助线层移入画布 `world` 内、位于网格之上/内容之下（`keyline-layer`，`pointer-events: none`）；live area 淡蓝半透明填充 + 虚线边界，square 实线、circle 虚线、vertical/horizontal rectangle 点划线分色，中心线虚线；统一 1px 屏幕线宽（`vector-effect: non-scaling-stroke`）与 CSS 变量深浅主题配色；替换 M30 简单辅助线（2 单位安全框 + 圆 + 十字）；缩放/平移/文档 viewBox 变化实时重绘（#220）。
+- 偏好与状态栏：`editor-prefs` 新增 `showKeylines` + `keylineLayers { liveArea, shapes, centerLines }`（默认全开，兼容迁移旧 `guidesVisible`），持久化到 `iconsome-draw-prefs-v1`；状态栏「辅助线」主开关 + `▾` 子层菜单（可用区与留白 / Keyline 形状 / 中心线，复选框，弹层在状态栏上方并随视口定位，支持外部点击/Esc 关闭、焦点管理与 ARIA 状态）；keylines 仅视觉参考、不加入吸附目标，M35 步长与参考线吸附保持不变（#220）。
+- 测试与验证：draw 测试 118 项（新增 keylines 4 项、editor-prefs keyline 偏好与迁移用例）；浏览器验证默认 24 基准几何与层序（内容下层、`pointer-events: none`、不拦截点击/选择）、16/32/48/64 与 50×24/非零原点几何、主开关与子层开关/持久化、缩放与 Space 平移下 `non-scaling-stroke` 1px 与几何稳定、深浅主题配色、菜单在 1440/1280/1024/768/600/414 视口内定位且无横向溢出；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
 
 执行顺序：**M33 → M34 → M35 → M36**；同一时刻只推进一个里程碑。M34 是视觉容器重构，M35/M36 依赖其状态栏/偏好模块，M35 先于 M36 共享 `editor-prefs` 扩展。
 
@@ -493,4 +500,4 @@ const originY = viewBox.minY + (viewBox.height - base * 24) / 2
 5. **布局与默认开合**：TopBar + Left rail/Left dock（元素/图标库）+ Canvas + Inspector（属性/文档/导出）+ StatusBar 四区布局；≥1280 左坞默认展开，900–1279 默认收起/抽屉，<900 左右面板作为覆盖抽屉；面板开合与 tab 持久化。
 6. **Nuxt UI 决策**：按评估报告当前阶段不引入 Nuxt UI / Nuxt；M33–M36 使用原生 TypeScript + Vite 自研模块化 UI；未来按复评触发条件重新评估。
 
-M33 已按上述默认决策完成；其余默认值可按需确认或调整后继续按 M34 → M36 顺序推进。
+M33–M36 已按上述默认决策全部完成；draw 编辑体验升级（Epic #215）收官。

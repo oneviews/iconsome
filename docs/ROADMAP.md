@@ -345,7 +345,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
    - M33 draw 双模式编辑（整体 / 节点）（#217）· ✅ 已完成
    - M34 draw 编辑器四区布局重构（#218）· ✅ 已完成
    - M35 draw 移动步长与吸附偏好（#219）· ✅ 已完成
-   - M36 draw Google Material keylines 辅助线（#220）
+   - M36 draw Google Material keylines 辅助线（#220）· ✅ 已完成
 2. **draw path-first 编辑器打磨**（Epic [#197](https://github.com/oneviews/iconsome/issues/197)，计划 [DRAW_PATH_POLISH_PLAN.md](DRAW_PATH_POLISH_PLAN.md)）· ✅ 已完成
    - 落盘计划与看板编排（#203）· ✅ 已完成
    - M28 draw 编辑内核与 path 真相（#198）· ✅ 已完成
@@ -356,11 +356,11 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 > 已完成的 Path-first 与造字组合语言（Epic #172）M22–M27 见 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
-> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；当前方向为 draw 编辑体验升级（Epic #215，M33–M36），M33–M35 已完成，M36 待推进。
+> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；draw 编辑体验升级（Epic #215）M33–M36 也已全部完成。当前 Todo 队列暂无待推进方向（新方向须先建 issue 入 Todo 并经用户确认）。
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 
-## 进行中方向：draw 编辑体验升级（Epic #215，M33–M36）
+## 已完成方向：draw 编辑体验升级（Epic #215，M33–M36）
 
 方向：在 M28–M32 path-first 打磨基础上，把整体操作与节点/控制点操作拆成两种显式编辑模式，重构画布环境（移动最小单位默认 0.25、Google Material keylines 辅助线、上/左/右/下四区布局），并完成 Nuxt UI 引入评估（结论：当前阶段不引入）。计划、设计细节与待确认决策见 [docs/DRAW_EDITOR_UX_PLAN.md](DRAW_EDITOR_UX_PLAN.md)，评估报告见 [docs/NUXT_UI_EVALUATION.md](NUXT_UI_EVALUATION.md)。
 
@@ -368,7 +368,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 - M33 draw 双模式编辑（整体 / 节点）（#217）· ✅ 已完成
 - M34 draw 编辑器四区布局重构（#218）· ✅ 已完成
 - M35 draw 移动步长与吸附偏好（#219）· ✅ 已完成
-- M36 draw Google Material keylines 辅助线（#220）
+- M36 draw Google Material keylines 辅助线（#220）· ✅ 已完成
 
 ## 暂缓方向（非 Todo）
 
@@ -487,3 +487,15 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 - 文档、changeset、发布部署更新
 
 验收：默认步长 0.25；预设与自定义切换即时生效并持久化；参考线吸附与 Alt 自由移动符合设计；网格显示/隐藏不再改变吸附单位；控制柄/旋转缩放保持原语义；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。
+
+## M36 draw Google Material keylines 辅助线（Epic #215 / Task #220）· ✅ 已完成
+
+目标：以 Google Material Design 24×24 图标 keylines 规范替换 M30 的简单辅助线，并把辅助线层置于内容下方、支持子层开关与偏好持久化。
+
+- `keylines.ts` + `keylines.test.ts`：`computeMaterialKeylines(viewBox)` 计算 24 基准 live area `(2,2) 20×20`、square `(3,3) 18×18`、circle `(12,12) r=10`、vertical `(4,2) 16×20`、horizontal `(2,4) 20×16`、中心十字；非 24 viewBox 按 `min(w,h)/24` 缩放并居中（16/32/48/64 精确缩放，非正方形 50×24/24×50 与非零原点居中，非法尺寸返回 `null`）；单测覆盖 24/16/32/48/64/非正方形/非零原点/非法尺寸（#220）
+- 渲染：`keyline-layer` 位于 `world` 内（网格之上、内容之下），全部 `pointer-events: none`；live area 淡蓝填充 + 虚线边界，square 实线、circle 虚线、vertical/horizontal rectangle 点划线分色，中心线虚线；1px 屏幕线宽（`vector-effect: non-scaling-stroke`）与 CSS 变量深浅主题配色；替换旧 2 单位安全框/圆/十字；缩放/平移与 viewBox 变化实时重绘（#220）
+- 偏好与状态栏：`editor-prefs.ts` 新增 `showKeylines` + `keylineLayers { liveArea, shapes, centerLines }`（默认全开，兼容旧 `guidesVisible`）；状态栏「辅助线」主开关 + `▾` 子层菜单（可用区与留白 / Keyline 形状 / 中心线），弹层固定于状态栏上方并随视口定位，支持外部点击/Esc 关闭与焦点管理；偏好写入 `iconsome-draw-prefs-v1`；keylines 不参与吸附（#220）
+- 测试：draw 测试 118 项（新增 keylines 4 项、editor-prefs keyline 偏好与迁移用例）；浏览器验证层序/几何/`pointer-events`、16–64 与非正方形 viewBox、主子层开关与持久化、缩放与 Space 平移、深浅主题、1440–414 视口菜单定位且无横向溢出（#220）
+- 文档、changeset、发布部署更新
+
+验收：24/32/48/64 精确缩放；非正方形居中；内容下层不拦截指针；子层开关与偏好生效；深浅主题可读；keylines 不加入吸附目标且 M35 行为保持；`pnpm lint` / `typecheck` / `test` / `smoke` 全绿。

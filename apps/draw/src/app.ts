@@ -2,7 +2,7 @@ import type { ArcParametersUpdate, BBox, GuideBox, NodeAlignMode, PathCommand, P
 import type { SiteThemePreference, ThemeStorageLike } from '@iconsome/ui'
 import type { FileHandleLike } from './browser-files.ts'
 import type { EditMode, NodeModeTarget } from './edit-mode.ts'
-import type { DockTab, EditorPrefsStorageLike, InspectorTab } from './editor-prefs.ts'
+import type { DockTab, EditorPrefsStorageLike, InspectorTab, KeylineLayers } from './editor-prefs.ts'
 import type { ElementMetaMap } from './element-meta.ts'
 import type { DrawStylePreset, DrawTool, ElementReorderDirection, ShapeDragTool } from './elements.ts'
 import type { ExportAnalysisOptions, SvgExportAnalysis, SvgExportGzipMetrics } from './export-analysis.ts'
@@ -83,7 +83,7 @@ import {
   resolveModeShortcut,
   resolveNodeModeEntry,
 } from './edit-mode.ts'
-import { DEFAULT_MOVE_STEP, loadEditorPreferences, MOVE_STEP_PRESETS, normalizeMoveStep, saveEditorPreferences } from './editor-prefs.ts'
+import { DEFAULT_KEYLINE_LAYERS, DEFAULT_MOVE_STEP, loadEditorPreferences, MOVE_STEP_PRESETS, normalizeMoveStep, saveEditorPreferences } from './editor-prefs.ts'
 import {
   captureMetaByElement,
   cloneSvgElement,
@@ -118,6 +118,7 @@ import {
   undoHistory,
 } from './history.ts'
 import { filterIconCatalog, namespaceIconPath, parseIconCatalog } from './icon-browser.ts'
+import { computeMaterialKeylines } from './keylines.ts'
 import {
   findInsertableSegment,
   getPathAnchorNodes,
@@ -282,7 +283,9 @@ export class DrawApp {
   private readonly modeBadgeEl: HTMLElement
   private readonly canvasHelpEl: HTMLElement
   private readonly gridButtonEl: HTMLButtonElement
-  private readonly guidesButtonEl: HTMLButtonElement
+  private readonly keylinesButtonEl: HTMLButtonElement
+  private readonly keylineMenuEl: HTMLElement
+  private readonly keylineMenuTriggerEl: HTMLButtonElement
   private readonly drawStyleEl: HTMLSelectElement
   private readonly previewStripEl: HTMLElement
   private readonly previewDarkEl: HTMLInputElement
@@ -318,7 +321,7 @@ export class DrawApp {
   private worldGroupEl: SVGGElement | null = null
   private selectionLayerEl: SVGGElement | null = null
   private nodeOverlayEl: SVGGElement | null = null
-  private guidesLayerEl: SVGGElement | null = null
+  private keylineLayerEl: SVGGElement | null = null
   private snapGuidesLayerEl: SVGGElement | null = null
   private transformOverlayEl: SVGGElement | null = null
   private activeNodeIndex: number | null = null
@@ -345,7 +348,8 @@ export class DrawApp {
   private editMode: EditMode = 'object'
   private activeTool: DrawTool = 'select'
   private drawStyle: DrawStylePreset = DEFAULT_DRAW_STYLE_PRESET
-  private guidesVisible = true
+  private showKeylines = true
+  private keylineLayers: KeylineLayers = { ...DEFAULT_KEYLINE_LAYERS }
   private penDraft: PenDraftState | null = null
   private freehandDrag: FreehandDragState | null = null
   private nodeDrag: NodeDragState | null = null
@@ -370,7 +374,8 @@ export class DrawApp {
     this.inspectorOpen = preferences.inspectorOpen
     this.dockTab = preferences.dockTab
     this.inspectorTab = preferences.inspectorTab
-    this.guidesVisible = preferences.guidesVisible
+    this.showKeylines = preferences.showKeylines
+    this.keylineLayers = { ...preferences.keylineLayers }
     this.moveStep = preferences.moveStep
     this.view = createViewState(preferences.showGrid)
     this.docNameEl = this.query('[data-role="doc-name"]')
@@ -397,7 +402,9 @@ export class DrawApp {
     this.modeBadgeEl = this.query('[data-role="mode-badge"]')
     this.canvasHelpEl = this.query('[data-role="canvas-help"]')
     this.gridButtonEl = this.query<HTMLButtonElement>('[data-view-action="toggle-grid"]')
-    this.guidesButtonEl = this.query<HTMLButtonElement>('[data-view-action="toggle-guides"]')
+    this.keylinesButtonEl = this.query<HTMLButtonElement>('[data-view-action="toggle-keylines"]')
+    this.keylineMenuEl = this.query<HTMLElement>('[data-role="keyline-menu"]')
+    this.keylineMenuTriggerEl = this.query<HTMLButtonElement>('[data-action="toggle-keyline-menu"]')
     this.drawStyleEl = this.query<HTMLSelectElement>('[data-role="draw-style"]')
     this.previewStripEl = this.query<HTMLElement>('[data-role="preview-strip"]')
     this.previewDarkEl = this.query<HTMLInputElement>('[data-role="preview-dark"]')
@@ -450,6 +457,8 @@ export class DrawApp {
     }
     for (const button of root.querySelectorAll<HTMLButtonElement>('[data-inspector-tab]'))
       button.addEventListener('click', () => this.setInspectorTab(parseInspectorTab(button.dataset.inspectorTab)))
+    for (const input of root.querySelectorAll<HTMLInputElement>('[data-keyline-layer]'))
+      input.addEventListener('change', () => this.handleKeylineLayerChange(input))
     this.root.addEventListener('keydown', this.handleTablistKeyDown)
     this.moveStepSelectEl.addEventListener('change', () => this.handleMoveStepSelect())
     this.moveStepCustomEl.addEventListener('change', () => this.handleMoveStepCustomChange())
@@ -511,14 +520,13 @@ export class DrawApp {
     })
     this.iconBrowserListEl.addEventListener('click', event => void this.handleIconBrowserClick(event))
     document.addEventListener('click', (event) => {
-      if (this.exportMenuEl.hidden)
-        return
       const target = event.target instanceof Element
         ? event.target
         : null
-      if (target?.closest('.export-menu-wrap'))
-        return
-      this.closeExportMenu()
+      if (!this.exportMenuEl.hidden && !target?.closest('.export-menu-wrap'))
+        this.closeExportMenu()
+      if (!this.keylineMenuEl.hidden && !target?.closest('.keyline-menu-wrap'))
+        this.closeKeylineMenu()
     })
     this.themeToggleEl.addEventListener('click', () => {
       this.themePreference = nextSiteThemePreference(this.themePreference)
@@ -532,7 +540,7 @@ export class DrawApp {
 
     this.applyLayoutState()
     this.syncMoveStepUi()
-    this.syncGuidesButton()
+    this.syncKeylinesUi()
     this.updateToolUi()
     this.applyTheme()
 
@@ -705,6 +713,9 @@ export class DrawApp {
         break
       case 'toggle-export-menu':
         this.toggleExportMenu()
+        break
+      case 'toggle-keyline-menu':
+        this.toggleKeylineMenu()
         break
       case 'open-export-tab':
         this.closeExportMenu()
@@ -1121,10 +1132,10 @@ export class DrawApp {
         this.applyViewTransform()
         this.persistEditorPreferences()
         break
-      case 'toggle-guides':
-        this.guidesVisible = !this.guidesVisible
-        this.syncGuidesButton()
-        this.renderGuides()
+      case 'toggle-keylines':
+        this.showKeylines = !this.showKeylines
+        this.syncKeylinesUi()
+        this.renderKeylines()
         this.persistEditorPreferences()
         break
     }
@@ -1584,6 +1595,12 @@ export class DrawApp {
       this.exportMenuTriggerEl.focus()
       return
     }
+    if (!this.keylineMenuEl.hidden && event.key === 'Escape') {
+      event.preventDefault()
+      this.closeKeylineMenu()
+      this.keylineMenuTriggerEl.focus()
+      return
+    }
 
     const target = event.target instanceof HTMLElement
       ? event.target
@@ -1822,6 +1839,8 @@ export class DrawApp {
       this.view = resizeView(this.view, this.stageSize, next, this.currentViewBox)
       this.stageSize = next
     }
+    if (!this.keylineMenuEl.hidden)
+      this.positionKeylineMenu()
     this.applyViewTransform()
   }
 
@@ -2138,7 +2157,8 @@ export class DrawApp {
       inspectorOpen: this.inspectorOpen,
       inspectorTab: this.inspectorTab,
       showGrid: this.view.showGrid,
-      guidesVisible: this.guidesVisible,
+      showKeylines: this.showKeylines,
+      keylineLayers: { ...this.keylineLayers },
       moveStep: this.moveStep,
     }, readEditorStorage())
   }
@@ -2188,9 +2208,54 @@ export class DrawApp {
     }
   }
 
-  private syncGuidesButton(): void {
-    this.guidesButtonEl.classList.toggle('is-active', this.guidesVisible)
-    this.guidesButtonEl.setAttribute('aria-pressed', String(this.guidesVisible))
+  private syncKeylinesUi(): void {
+    this.keylinesButtonEl.classList.toggle('is-active', this.showKeylines)
+    this.keylinesButtonEl.setAttribute('aria-pressed', String(this.showKeylines))
+    for (const input of this.root.querySelectorAll<HTMLInputElement>('[data-keyline-layer]')) {
+      const layer = input.dataset.keylineLayer
+      if (layer === 'liveArea' || layer === 'shapes' || layer === 'centerLines')
+        input.checked = this.keylineLayers[layer]
+    }
+  }
+
+  private handleKeylineLayerChange(input: HTMLInputElement): void {
+    const layer = input.dataset.keylineLayer
+    if (layer !== 'liveArea' && layer !== 'shapes' && layer !== 'centerLines')
+      return
+    this.keylineLayers = {
+      ...this.keylineLayers,
+      [layer]: input.checked,
+    }
+    this.renderKeylines()
+    this.persistEditorPreferences()
+  }
+
+  private toggleKeylineMenu(): void {
+    this.setKeylineMenuOpen(Boolean(this.keylineMenuEl.hidden))
+  }
+
+  private closeKeylineMenu(): void {
+    if (!this.keylineMenuEl.hidden)
+      this.setKeylineMenuOpen(false)
+  }
+
+  private setKeylineMenuOpen(open: boolean): void {
+    if (open)
+      this.closeExportMenu()
+    this.keylineMenuEl.hidden = !open
+    this.keylineMenuTriggerEl.setAttribute('aria-expanded', String(open))
+    if (open) {
+      this.positionKeylineMenu()
+      this.keylineMenuEl.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus()
+    }
+  }
+
+  private positionKeylineMenu(): void {
+    const triggerRect = this.keylineMenuTriggerEl.getBoundingClientRect()
+    const menuWidth = this.keylineMenuEl.offsetWidth || 176
+    const maxRight = Math.max(8, window.innerWidth - menuWidth - 8)
+    const right = Math.min(Math.max(window.innerWidth - triggerRect.right, 8), maxRight)
+    this.keylineMenuEl.style.right = `${right}px`
   }
 
   private toggleExportMenu(): void {
@@ -2203,6 +2268,8 @@ export class DrawApp {
   }
 
   private setExportMenuOpen(open: boolean): void {
+    if (open)
+      this.closeKeylineMenu()
     this.exportMenuEl.hidden = !open
     this.exportMenuTriggerEl.setAttribute('aria-expanded', String(open))
     if (open)
@@ -2602,6 +2669,14 @@ export class DrawApp {
     gridLayer.append(minorRect, majorRect)
     world.append(gridLayer)
 
+    const keylineLayer = createSvgElement('g')
+    keylineLayer.setAttribute('class', 'keyline-layer')
+    keylineLayer.setAttribute('data-role', 'keylines')
+    keylineLayer.setAttribute('pointer-events', 'none')
+    keylineLayer.setAttribute('aria-hidden', 'true')
+    this.keylineLayerEl = keylineLayer
+    world.append(keylineLayer)
+
     const content = createSvgElement('g')
     content.setAttribute('class', 'icon-content')
     const rootTransform = getAttribute(this.rootElement, 'transform')
@@ -2620,11 +2695,6 @@ export class DrawApp {
     world.append(selectionLayer)
 
     svg.append(world)
-
-    const guidesLayer = createSvgElement('g')
-    guidesLayer.setAttribute('class', 'guides-layer')
-    this.guidesLayerEl = guidesLayer
-    svg.append(guidesLayer)
 
     const snapGuidesLayer = createSvgElement('g')
     snapGuidesLayer.setAttribute('class', 'snap-guides-layer')
@@ -3978,43 +4048,66 @@ export class DrawApp {
     strip.innerHTML = PREVIEW_SIZES.map(size => `<div class="preview-item" data-preview-size="${size}" title="${size}px 预览"><div class="preview-svg">${svg}</div><span class="preview-label">${size}</span></div>`).join('')
   }
 
-  private renderGuides(): void {
-    const layer = this.guidesLayerEl
+  private renderKeylines(): void {
+    const layer = this.keylineLayerEl
     if (!layer)
       return
     layer.replaceChildren()
-    if (!this.guidesVisible)
+    if (!this.showKeylines)
       return
-    const viewBox = this.currentViewBox
-    const inset = Math.min(viewBox.width, viewBox.height) * (2 / 24)
-    const width = viewBox.width - inset * 2
-    const height = viewBox.height - inset * 2
-    if (width <= 0 || height <= 0)
+    const keylines = computeMaterialKeylines(this.currentViewBox)
+    if (!keylines)
       return
-    const topLeft = this.worldToScreen(viewBox.minX + inset, viewBox.minY + inset)
-    const bottomRight = this.worldToScreen(viewBox.minX + inset + width, viewBox.minY + inset + height)
-    const center = this.worldToScreen(viewBox.minX + viewBox.width / 2, viewBox.minY + viewBox.height / 2)
-    const safe = createSvgElement('rect')
-    safe.setAttribute('class', 'guide-safe')
-    setRectGeometry(safe, topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y)
-    const circle = createSvgElement('circle')
-    circle.setAttribute('class', 'guide-circle')
-    circle.setAttribute('cx', String(center.x))
-    circle.setAttribute('cy', String(center.y))
-    circle.setAttribute('r', String((Math.min(width, height) / 2) * this.view.zoom))
-    const vertical = createSvgElement('line')
-    vertical.setAttribute('class', 'guide-cross')
-    vertical.setAttribute('x1', String(center.x))
-    vertical.setAttribute('x2', String(center.x))
-    vertical.setAttribute('y1', String(topLeft.y))
-    vertical.setAttribute('y2', String(bottomRight.y))
-    const horizontal = createSvgElement('line')
-    horizontal.setAttribute('class', 'guide-cross')
-    horizontal.setAttribute('x1', String(topLeft.x))
-    horizontal.setAttribute('x2', String(bottomRight.x))
-    horizontal.setAttribute('y1', String(center.y))
-    horizontal.setAttribute('y2', String(center.y))
-    layer.append(safe, circle, vertical, horizontal)
+    const markNonScaling = (element: SVGElement): SVGElement => {
+      element.setAttribute('vector-effect', 'non-scaling-stroke')
+      return element
+    }
+    const appendRect = (parent: SVGElement, rect: { x: number, y: number, width: number, height: number }, className: string): void => {
+      const element = createSvgElement('rect')
+      element.setAttribute('class', className)
+      setRectGeometry(element, rect.x, rect.y, rect.width, rect.height)
+      markNonScaling(element)
+      parent.append(element)
+    }
+    const appendLine = (parent: SVGElement, x1: number, y1: number, x2: number, y2: number, className: string): void => {
+      const element = createSvgElement('line')
+      element.setAttribute('class', className)
+      element.setAttribute('x1', String(x1))
+      element.setAttribute('y1', String(y1))
+      element.setAttribute('x2', String(x2))
+      element.setAttribute('y2', String(y2))
+      markNonScaling(element)
+      parent.append(element)
+    }
+
+    if (this.keylineLayers.liveArea) {
+      const liveAreaLayer = createSvgElement('g')
+      liveAreaLayer.setAttribute('class', 'keyline-live-area-layer')
+      appendRect(liveAreaLayer, keylines.liveArea, 'keyline-live-area')
+      layer.append(liveAreaLayer)
+    }
+    if (this.keylineLayers.shapes) {
+      const shapesLayer = createSvgElement('g')
+      shapesLayer.setAttribute('class', 'keyline-shapes-layer')
+      appendRect(shapesLayer, keylines.square, 'keyline-shape keyline-square')
+      const circle = createSvgElement('circle')
+      circle.setAttribute('class', 'keyline-shape keyline-circle')
+      circle.setAttribute('cx', String(keylines.circle.cx))
+      circle.setAttribute('cy', String(keylines.circle.cy))
+      circle.setAttribute('r', String(keylines.circle.r))
+      markNonScaling(circle)
+      shapesLayer.append(circle)
+      appendRect(shapesLayer, keylines.verticalRect, 'keyline-shape keyline-vertical-rect')
+      appendRect(shapesLayer, keylines.horizontalRect, 'keyline-shape keyline-horizontal-rect')
+      layer.append(shapesLayer)
+    }
+    if (this.keylineLayers.centerLines) {
+      const centerLayer = createSvgElement('g')
+      centerLayer.setAttribute('class', 'keyline-center-layer')
+      appendLine(centerLayer, keylines.centerLines.vertical.x, keylines.centerLines.vertical.y1, keylines.centerLines.vertical.x, keylines.centerLines.vertical.y2, 'keyline-center-line')
+      appendLine(centerLayer, keylines.centerLines.horizontal.x1, keylines.centerLines.horizontal.y, keylines.centerLines.horizontal.x2, keylines.centerLines.horizontal.y, 'keyline-center-line')
+      layer.append(centerLayer)
+    }
   }
 
   private createDraftPreview(): SVGElement {
@@ -5062,7 +5155,7 @@ export class DrawApp {
     const gridStrokeWidth = 1 / this.view.zoom
     for (const line of this.viewportSvg.querySelectorAll('.grid-minor-line, .grid-major-line'))
       line.setAttribute('stroke-width', String(gridStrokeWidth))
-    this.renderGuides()
+    this.renderKeylines()
     this.renderNodeOverlay()
     this.renderTransformOverlay(this.transformPreviewDocument ?? this.state.document)
   }
