@@ -62,6 +62,8 @@ export interface SiteData {
 }
 
 export type SiteIconKind = 'all' | 'icons' | 'aliases'
+export type SitePaletteFilter = '' | 'palette' | 'mono' | 'only'
+export type SiteNamespaceSort = 'name' | 'icons' | 'aliases' | 'total'
 
 /** Built derived glyphs have static `/icons/<prefix>/<name>.svg` assets; locally saved derived glyphs do not. */
 export function canOpenIconInDraw(icon: Pick<SiteIcon, 'derived'>): boolean {
@@ -75,6 +77,10 @@ export interface SiteSearchOptions {
   category?: string
   /** Restrict results to namespaces containing this tag (case-insensitive). */
   tag?: string
+  /** Restrict results by namespace palette marker. */
+  palette?: SitePaletteFilter
+  /** Restrict results to namespaces with this license id/title (case-insensitive). */
+  license?: string
   /** Restrict results to canonical icons or aliases. */
   kind?: SiteIconKind
 }
@@ -84,6 +90,8 @@ export interface SiteNamespaceFilterOptions {
   query?: string
   category?: string
   tag?: string
+  palette?: SitePaletteFilter
+  license?: string
 }
 
 /** Aggregates namespace preview data into deterministic site data. */
@@ -141,18 +149,38 @@ export function listSiteTags(data: SiteData): string[] {
   return [...tags].sort(compareStrings)
 }
 
+export function listSiteLicenses(data: SiteData): string[] {
+  const licenses = new Set<string>()
+  for (const namespace of data.namespaces) {
+    for (const license of namespaceLicenseLabels(namespace))
+      licenses.add(license)
+  }
+  return [...licenses].sort(compareStrings)
+}
+
+export function sortSiteNamespaces(
+  namespaces: SiteNamespace[],
+  sort: SiteNamespaceSort = 'name',
+): SiteNamespace[] {
+  return [...namespaces].sort((a, b) => {
+    if (sort === 'icons')
+      return b.iconCount - a.iconCount || compareStrings(a.name.toLowerCase(), b.name.toLowerCase()) || compareStrings(a.prefix, b.prefix)
+    if (sort === 'aliases')
+      return b.aliasCount - a.aliasCount || compareStrings(a.name.toLowerCase(), b.name.toLowerCase()) || compareStrings(a.prefix, b.prefix)
+    if (sort === 'total')
+      return b.entries.length - a.entries.length || compareStrings(a.name.toLowerCase(), b.name.toLowerCase()) || compareStrings(a.prefix, b.prefix)
+    return compareStrings(a.name.toLowerCase(), b.name.toLowerCase()) || compareStrings(a.prefix, b.prefix)
+  })
+}
+
 /** Filters namespaces by metadata query, category and tag. */
 export function filterSiteNamespaces(
   data: SiteData,
   options: SiteNamespaceFilterOptions = {},
 ): SiteNamespace[] {
   const tokens = tokenizeSiteSearch(options.query ?? '')
-  const category = normalizeFilterValue(options.category)
-  const tag = normalizeFilterValue(options.tag)
   return data.namespaces.filter((namespace) => {
-    if (category && normalizeFilterValue(namespace.category) !== category)
-      return false
-    if (tag && !namespace.tags.some(item => normalizeFilterValue(item) === tag))
+    if (!matchesNamespaceFilters(namespace, options))
       return false
     if (tokens.length === 0)
       return true
@@ -172,16 +200,12 @@ export function searchSiteIcons(
   options: SiteSearchOptions = {},
 ): SiteIcon[] {
   const tokens = tokenizeSiteSearch(query)
-  const category = normalizeFilterValue(options.category)
-  const tag = normalizeFilterValue(options.tag)
   const kind = options.kind ?? 'all'
   const results: SiteIcon[] = []
   for (const namespace of data.namespaces) {
     if (options.namespace !== undefined && namespace.prefix !== options.namespace)
       continue
-    if (category && normalizeFilterValue(namespace.category) !== category)
-      continue
-    if (tag && !namespace.tags.some(item => normalizeFilterValue(item) === tag))
+    if (!matchesNamespaceFilters(namespace, options))
       continue
     const metadataHaystack = namespaceHaystack(namespace)
     for (const entry of namespace.entries) {
@@ -270,6 +294,51 @@ function buildNamespace(
     iconCount: icons.length,
     aliasCount: aliases.length,
   }
+}
+
+function matchesNamespaceFilters(
+  namespace: SiteNamespace,
+  options: Pick<SiteNamespaceFilterOptions, 'category' | 'tag' | 'palette' | 'license'>,
+): boolean {
+  const category = normalizeFilterValue(options.category)
+  if (category && normalizeFilterValue(namespace.category) !== category)
+    return false
+  const tag = normalizeFilterValue(options.tag)
+  if (tag && !namespace.tags.some(item => normalizeFilterValue(item) === tag))
+    return false
+  const palette = options.palette ?? ''
+  if (palette) {
+    const value = namespace.info.palette
+    const isPalette = value === true || value === 'only'
+    if (palette === 'palette' && !isPalette)
+      return false
+    if (palette === 'mono' && isPalette)
+      return false
+    if (palette === 'only' && value !== 'only')
+      return false
+  }
+  const license = normalizeFilterValue(options.license)
+  if (license && !namespaceLicenseLabels(namespace).some(item => normalizeFilterValue(item) === license))
+    return false
+  return true
+}
+
+function namespaceLicenseLabels(namespace: SiteNamespace): string[] {
+  const raw = namespace.info.license
+  const list = Array.isArray(raw)
+    ? raw
+    : raw
+      ? [raw]
+      : []
+  const labels: string[] = []
+  for (const license of list) {
+    for (const value of [license.spdx, license.title]) {
+      const trimmed = value?.trim()
+      if (trimmed && !labels.includes(trimmed))
+        labels.push(trimmed)
+    }
+  }
+  return labels
 }
 
 function namespaceHaystack(namespace: SiteNamespace): string {

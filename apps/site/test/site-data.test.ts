@@ -9,8 +9,10 @@ import {
   findNamespace,
   findSiteIcon,
   listSiteCategories,
+  listSiteLicenses,
   listSiteTags,
   searchSiteIcons,
+  sortSiteNamespaces,
   tokenizeSiteSearch,
 } from '../src/site-data.ts'
 
@@ -367,4 +369,53 @@ test('merges derived glyph metadata, expressions and derived search', () => {
     },
   })
   assert.equal(canOpenIconInDraw(findSiteIcon(localData, 'derived:heart-check')!), false)
+})
+
+test('supports palette/license filters and namespace sorting', () => {
+  const colored: PreviewNamespace = {
+    ...OTHER_NAMESPACE,
+    prefix: 'colored',
+    name: 'Colored',
+    info: {
+      ...OTHER_NAMESPACE.info,
+      palette: true,
+      license: { title: 'CC0', spdx: 'CC0-1.0' },
+    },
+  }
+  const data = buildSiteData([OTHER_NAMESPACE, EXAMPLE_NAMESPACE, colored])
+  assert.deepEqual(listSiteLicenses(data), ['CC0', 'CC0-1.0', 'MIT'])
+
+  assert.deepEqual(
+    filterSiteNamespaces(data, { palette: 'palette' }).map(namespace => namespace.prefix),
+    ['colored'],
+  )
+  assert.deepEqual(
+    filterSiteNamespaces(data, { palette: 'mono' }).map(namespace => namespace.prefix),
+    ['colored', 'example', 'other'].filter(prefix => prefix !== 'colored'),
+  )
+  assert.deepEqual(
+    filterSiteNamespaces(data, { license: 'cc0-1.0' }).map(namespace => namespace.prefix),
+    ['colored'],
+  )
+  assert.deepEqual(
+    searchSiteIcons(data, '', { palette: 'palette' }).map(icon => icon.reference),
+    ['colored:dot', 'colored:point'],
+  )
+  assert.deepEqual(
+    searchSiteIcons(data, '', { license: 'MIT' }).map(icon => icon.reference),
+    [
+      'example:arrow-right',
+      'example:check',
+      'example:tick',
+      'other:dot',
+      'other:point',
+    ],
+  )
+
+  const byName = sortSiteNamespaces(data.namespaces, 'name').map(namespace => namespace.prefix)
+  assert.deepEqual(byName, ['colored', 'example', 'other'])
+  const byIcons = sortSiteNamespaces(data.namespaces, 'icons')
+  assert.equal(byIcons[0]?.prefix, 'example')
+  const byTotal = sortSiteNamespaces(data.namespaces, 'total')
+  assert.equal(byTotal[0]?.prefix, 'example')
 })

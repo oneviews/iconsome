@@ -4,7 +4,7 @@ import type { NamespaceLexicon } from '@iconsome/lexicon'
 import type { Plugin } from 'vite'
 import { fileURLToPath } from 'node:url'
 import { loadDerivedRuntime } from '@iconsome/expression/derived-node'
-import { buildSetsRoot, DEFAULT_NAMESPACE_BUDGET, normalizedIconToSvg, optimizeIconArtifact } from '@iconsome/iconify'
+import { buildSetsRoot, createCollectionEntry, DEFAULT_NAMESPACE_BUDGET, normalizedIconToSvg, optimizeIconArtifact } from '@iconsome/iconify'
 import { loadSetsLexicons } from '@iconsome/lexicon/node'
 import { defineConfig } from 'vite'
 import { buildIconAssetPath, buildNamespaceAssetPath } from './src/assets.ts'
@@ -130,6 +130,7 @@ function buildOptimizedSets(setsDirectory: string): OptimizedSets {
       prefix: item.prefix,
       artifact: item.artifact,
       preview: item.preview,
+      source: 'builtin' as const,
     })),
     ...(derivedRuntime
       ? [
@@ -137,6 +138,7 @@ function buildOptimizedSets(setsDirectory: string): OptimizedSets {
             prefix: derivedRuntime.artifact.prefix,
             artifact: derivedRuntime.artifact,
             preview: derivedRuntime.preview,
+            source: 'derived' as const,
           },
         ]
       : []),
@@ -187,6 +189,12 @@ function buildOptimizedSets(setsDirectory: string): OptimizedSets {
     bodyBrotliBefore: 0,
     bodyBrotliAfter: 0,
   })
+  const collections = sources.map(item => createCollectionEntry(item.artifact, {
+    source: item.source,
+    width: item.preview.width,
+    height: item.preview.height,
+  }))
+  files.set('icons/collections.json', `${JSON.stringify({ collections }, null, 2)}\n`)
   files.set(METRICS_ASSET_PATH, `${JSON.stringify({
     generator: '@iconsome/site build (optimized delivery assets)',
     boundaries: DEFAULT_NAMESPACE_BUDGET,

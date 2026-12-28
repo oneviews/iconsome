@@ -9,8 +9,9 @@ M4 **命名空间静态预览与文档站点**：将 `sets/` 中各命名空间�
 
 - **统一门户**：顶栏与首页提供「单图标编辑器 `/draw/`」「组合编辑器 `/compose/`」入口，三应用共享应用切换导航与 `iconsome-site-theme` 主题偏好。
 - **首页**（`#/`）：站点统计、命名空间卡片（prefix / 版本 / 图标与别名数量 / 默认尺寸 / 作者与许可 / 标签 + 前 6 个图标预览）；无搜索/筛选时展示命名空间卡片，输入搜索或选择分类/标签筛选后展示过滤后的图标集合与结果统计。
-- **搜索与筛选**：全局与页内搜索覆盖 `prefix:name`、图标名、别名、规范名、语义义项/多语言标签/角色/锚点/语义 tags 以及命名空间名称/分类/标签/作者；支持 `-词` 排除与 `"短语"` 精确片段；首页可按分类、标签筛选并一键清除，命名空间页可按集合类型（全部 / 图标 / 别名）筛选。
-- **全部图标集合页**（`#/icons`）：独立的全站图标集合浏览页，支持全局搜索、分类/标签筛选、全部/图标/别名类型筛选与实时数量统计；顶栏「全部图标」导航直达。
+- **搜索与筛选**：全局与页内搜索覆盖 `prefix:name`、图标名、别名、规范名、语义义项/多语言标签/角色/锚点/语义 tags 以及命名空间名称/分类/标签/作者；复用 `@iconsome/iconify/search` 共享语法（空格 AND、`-`/`!` 排除、双引号短语、`|` OR、`^` 前缀、`$` 后缀）；首页与集合页支持分类、标签、palette（多色/单色/纯多色）、license 筛选与一键清除，首页支持按名称/图标数/别名数/条目总数排序，命名空间页可按集合类型（全部 / 图标 / 别名）筛选。
+- **全部图标集合页**（`#/icons`）：独立的全站图标集合浏览页，支持全局搜索、分类/标签/palette/license 筛选、全部/图标/别名类型筛选与实时数量统计；顶栏「全部图标」导航直达。
+- **URL 查询状态**：hash 路由支持 `?s=&kind=&category=&tag=&palette=&license=&sort=` 查询参数（如 `#/icons?s=home&kind=icons&palette=palette`、`#/example?s=check&kind=aliases`、`#/?sort=icons`），筛选/搜索/排序变更同步回 hash，刷新与分享可恢复；非法参数安全忽略，旧深链保持兼容。
 - **命名空间页**（`#/<prefix>`）：命名空间元信息与标签、页内图标搜索、图标网格（含别名、隐藏标记），支持直接通过 URL hash 访问；打开/关闭图标详情弹窗时保留同一视图的搜索与筛选状态。
 - **主题**：顶栏主题按钮在「跟随系统 / 浅色 / 深色」之间循环，`data-theme` 与 `color-scheme` 驱动全套 CSS 变量（含弹窗、卡片、筛选、标签与提示），偏好写入 `localStorage`（`iconsome-site-theme`），系统模式会随 `prefers-color-scheme` 变化实时切换。
 - **图标深链**：`#/<prefix>/<icon-name>` 直接打开对应图标详情弹窗（命名空间页作为背景）；关闭弹窗（按钮/遮罩/`Esc`）同步回到 `#/<prefix>`；非法或不存在的图标段回退到命名空间视图。
@@ -18,7 +19,7 @@ M4 **命名空间静态预览与文档站点**：将 `sets/` 中各命名空间�
 - **语义展示**：若存在 `sets/<prefix>/lexicon.json` 或派生字清单中的语义记录，图标详情弹窗展示语义义项（多语言标签）、角色、锚点与相关项；别名继承规范字形语义。
 - **派生字与表达式**：构建期加载 `derived/registry.json` 生成 `derived` 命名空间、预览、语义与表达式元数据；详情弹窗展示派生表达式（过期时提示 stale），提供「复制表达式」「复制表达式链接」（`compose/?expr=...`）、造字工作台入口与 built derived 的「在 Draw 中编辑」入口（`draw/?icon=derived:name`）；同源读取 Compose 保存在 `localStorage` 的本地派生字（`local` 命名空间）并合并预览/语义/表达式元数据，本地派生字仅提供 Compose 入口。
 - **图标详情弹窗**：SVG 预览支持预览尺寸切换（16 / 24 / 32 / 48 / 64 px，写入 `localStorage` 的 `iconsome-site-preview-size`，背景随明暗主题变量适配）、`prefix:name` 引用、尺寸 / 隐藏 / 别名说明、SVG 源码预览；可一键复制引用、图标深链、Iconify 用法（`<span class="iconify" data-icon="prefix:name"></span>`）、SVG 资源链接、HTML 片段（含 `data-width` / `data-height` / `aria-hidden`）、JSON 描述（reference/name/body/width/height 及别名/隐藏信息）、SVG 源码或 body，并可下载 SVG 与命名空间 JSON，带复制结果提示。
-- **静态资源直链**：站点构建时为每个图标/别名输出 `icons/<prefix>/<name>.svg` 独立 SVG，为每个命名空间（含 `derived`）输出 `icons/<prefix>/iconify.json` 完整清单，并输出 `icons/metrics.json` 压缩预算报告；开发服务器提供相同路径（不存在返回 404），可直接用于 `<img>`、下载或外部引用。
+- **静态资源直链**：站点构建时为每个图标/别名输出 `icons/<prefix>/<name>.svg` 独立 SVG，为每个命名空间（含 `derived`）输出 `icons/<prefix>/iconify.json` 完整清单，并输出 `/icons/collections.json` 集合索引（含 `source: builtin | derived`、category/tags/palette/author/license 等）与 `icons/metrics.json` 压缩预算报告；开发服务器提供相同路径（不存在返回 404），可直接用于 `<img>`、下载或外部引用。
 - **键盘快捷键**：`/` 聚焦当前视图搜索框并全选（在输入控件内不触发）；`Esc` 关闭图标弹窗。
 - **可访问性**：顶部提供「跳到主要内容」跳过链接；导航使用 `aria-current="page"` 标记当前视图；结果统计区使用 `role="status"` / `aria-live="polite"`；图标弹窗通过 `aria-labelledby` 关联标题并在打开时聚焦关闭按钮；全站提供可见 `:focus-visible` 焦点环并遵循 `prefers-reduced-motion`。
 - **数据来源**：开发与构建时通过 Vite 插件调用 `@iconsome/iconify` 的 `buildSetsRoot` 与 `@iconsome/expression/derived-node` 读取 `sets/<prefix>/iconify.json` 与 `derived/registry.json` 生成 `preview`/`lexicons`/`derived` 数据，经 `virtual:iconsome-preview` 注入浏览器；开发服务器监听 `sets/` 与派生字清单变更并自动刷新。
