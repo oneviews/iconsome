@@ -72,3 +72,12 @@ pnpm --filter @iconsome/site preview  # 预览构建产物
 - 图谱交互完整化：关系模式（All/Semantic/Visual）、层级 2–5、fisheye 强度滑杆（0–1.4 简化径向透镜）、Search-only、历史前进/后退（最近 30 次）、节点详情面板（引用/类型/分数/深度/详情按钮）、键盘 `Backspace`/`Alt+→`/`0`/`Escape`。
 - 邻域计算增加展开次数上限（默认 24 个节点展开），层级 5 节点仍受 96 上限控制；实测 2789 图标关系引擎初始化约 36ms、首次相关查询约 20ms、命中缓存约 0.02ms，图谱邻域构建约 90–130ms（热缓存）。
 - 移动端/深浅主题与 reduced-motion 复核：375px 无横向溢出、触控点击重根正常、HUD/检查器不遮挡；懒加载 `graph` chunk 约 13KB（gzip 4.8KB），首页入口 JS 约 145KB（gzip 42KB）。
+
+
+## M58 站点全宽布局与 Carbon 图标页复刻（摘要）
+
+- `#/`、`#/icons`、`#/manage` 的 `.site-main` 改为全宽布局（`width: 100%; max-width: none`），保留响应式内边距；1440/375 宽度下无横向溢出。
+- `#/icons` 复刻 icones.js.org Carbon 集合页：仅展示可见图标（2644 个）的干净网格，默认隐藏名称与细节，hover / focus-visible 才显示名称 tooltip；保留关联图标悬停高亮与点击详情。
+- 新增可选 `sets/<prefix>/collection.json`（`iconsome-collection-metadata` v1）并在构建期输出 `icons/<prefix>/collection.json`，页面进入集合路由时懒加载；`src/collection-metadata.ts` 负责校验、分类索引与 `-filled` 后缀变体解析。
+- 分类筛选（多选，空选为全部）：Actions 636、Brand 70、Enterprise 391、Organization 927、Person 95、Planning 336、Tools 189；变体筛选（多选）：Regular 2495、Filled 149；`category` / `variant` 写入 URL 查询并支持清除筛选与激活筛选 chips。
+- 集合页仍保留搜索（名称/引用）、清除筛选与结果计数；旧 `kind` 查询参数向后兼容。

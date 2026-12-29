@@ -11,7 +11,8 @@ import { buildSetsRoot, createCollectionEntry, DEFAULT_NAMESPACE_BUDGET, normali
 import { buildRelationIndex } from '@iconsome/iconify/relation-descriptor'
 import { loadSetsLexicons } from '@iconsome/lexicon/node'
 import { defineConfig } from 'vite'
-import { buildIconAssetPath, buildNamespaceAssetPath, buildRelationAssetPath } from './src/assets.ts'
+import { buildCollectionAssetPath, buildIconAssetPath, buildNamespaceAssetPath, buildRelationAssetPath } from './src/assets.ts'
+import { parseCollectionMetadata } from './src/collection-metadata.ts'
 import { createSiteMetadataPreview } from './src/site-data.ts'
 
 const VIRTUAL_MODULE_ID = 'virtual:iconsome-preview'
@@ -146,6 +147,25 @@ function loadRelationMetadata(setsDirectory: string, prefix: string): RelationKe
   return metadata
 }
 
+function loadCollectionMetadata(setsDirectory: string, prefix: string): ReturnType<typeof parseCollectionMetadata> {
+  const file = join(setsDirectory, prefix, 'collection.json')
+  if (!existsSync(file))
+    return null
+  let data: unknown
+  try {
+    data = JSON.parse(readFileSync(file, 'utf8'))
+  }
+  catch (error) {
+    throw new Error(`无法解析 sets/${prefix}/collection.json：${error instanceof Error
+      ? error.message
+      : String(error)}`)
+  }
+  const metadata = parseCollectionMetadata(data, prefix)
+  if (!metadata)
+    throw new Error(`sets/${prefix}/collection.json 格式无效`)
+  return metadata
+}
+
 function buildOptimizedSets(setsDirectory: string): OptimizedSets {
   const built = buildSetsRoot(setsDirectory, { displayPath: 'sets' })
   const baseNamespaces = built.map(item => item.artifact)
@@ -203,6 +223,9 @@ function buildOptimizedSets(setsDirectory: string): OptimizedSets {
     const relationMetadata = loadRelationMetadata(setsDirectory, item.prefix)
     const relationIndex = buildRelationIndex(item.prefix, preview, relationMetadata)
     files.set(buildRelationAssetPath(item.prefix), `${JSON.stringify(relationIndex)}\n`)
+    const collectionMetadata = loadCollectionMetadata(setsDirectory, item.prefix)
+    if (collectionMetadata)
+      files.set(buildCollectionAssetPath(item.prefix), `${JSON.stringify(collectionMetadata)}\n`)
     const iconsByName = new Map(preview.icons.map(icon => [icon.name, icon]))
     for (const icon of preview.icons)
       files.set(buildIconAssetPath(item.prefix, icon.name), `${icon.svg}\n`)

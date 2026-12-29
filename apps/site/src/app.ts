@@ -2,6 +2,7 @@ import type { PreviewNamespace } from '@iconsome/iconify/preview'
 import type { RelationIndex } from '@iconsome/iconify/relation-types'
 import type { IconifyAlias, IconifyIcon, IconifyInfo, IconifyJSON } from '@iconsome/iconify/schema'
 import type { GlyphSemantics, NamespaceLexicon } from '@iconsome/lexicon'
+import type { CollectionIndex } from './collection-metadata.ts'
 import type { GraphViewHandle } from './graph.ts'
 import type { LocalNamespaceRecord, LocalNamespacesStorage } from './local-namespaces.ts'
 import type { RelationEngine } from './relations.ts'
@@ -20,6 +21,7 @@ import {
 } from '@iconsome/iconify/namespace'
 import { applySiteThemeToDocument, mountWorkbenchNav } from '@iconsome/ui'
 import {
+  buildCollectionAssetPath,
   buildComposeEditorPath,
   buildDrawEditorPath,
   buildIconAssetPath,
@@ -29,6 +31,7 @@ import {
   buildRelationAssetPath,
   resolveSiteAssetUrl,
 } from './assets.ts'
+import { buildCollectionIndex, parseCollectionMetadata, resolveCollectionVariant } from './collection-metadata.ts'
 import {
   createLocalNamespaceRecord,
   previewsFromLocalRecords,
@@ -239,6 +242,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   let homeSort: SiteNamespaceSort = 'name'
   let collectionQuery = ''
   let collectionCategory = ''
+  let collectionVariant = ''
   let collectionTag = ''
   let collectionPalette: SitePaletteFilter = ''
   let collectionLicense = ''
@@ -253,6 +257,9 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   let toastTimer: number | undefined
   let confirmCallback: (() => void) | null = null
   const relationEngineCache = new Map<string, Promise<RelationEngine | null>>()
+  const collectionIndexes = new Map<string, CollectionIndex>()
+  const collectionMetadataLoaded = new Set<string>()
+  const collectionMetadataPending = new Map<string, Promise<void>>()
   let relatedHoverTimer: number | undefined
   let relatedHoverReference: string | null = null
   let relatedGeneration = 0
@@ -376,6 +383,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       query.view ?? '',
       query.kind ?? '',
       query.category ?? '',
+      query.variant ?? '',
       query.tag ?? '',
       query.palette ?? '',
       query.license ?? '',
@@ -413,6 +421,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     else if (next.view === 'collection') {
       collectionQuery = query.s ?? ''
       collectionCategory = query.category ?? ''
+      collectionVariant = query.variant ?? ''
       collectionTag = query.tag ?? ''
       collectionPalette = (query.palette ?? '') as SitePaletteFilter
       collectionLicense = query.license ?? ''
@@ -453,6 +462,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         query.kind = collectionKind
       if (collectionCategory)
         query.category = collectionCategory
+      if (collectionVariant)
+        query.variant = collectionVariant
       if (collectionTag)
         query.tag = collectionTag
       if (collectionPalette)
@@ -805,6 +816,112 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     })
   }
 
+  function loadCollectionMetadata(prefix: string): Promise<void> {
+    if (collectionMetadataLoaded.has(prefix))
+      return Promise.resolve()
+    const pending = collectionMetadataPending.get(prefix)
+    if (pending)
+      return pending
+    const task = fetch(resolveSiteAssetUrl(window.location.href, buildCollectionAssetPath(prefix)), {
+      headers: { Accept: 'application/json' },
+    }).then(async (response) => {
+      if (!response.ok)
+        return null
+      const data = await response.json() as unknown
+      return parseCollectionMetadata(data, prefix)
+    }).catch(() => null).then((metadata) => {
+      collectionIndexes.set(prefix, buildCollectionIndex(metadata))
+      collectionMetadataLoaded.add(prefix)
+    }).finally(() => {
+      collectionMetadataPending.delete(prefix)
+    })
+    collectionMetadataPending.set(prefix, task)
+    return task
+  }
+
+  function splitCollectionFilter(value: string): string[] {
+    return [
+      ...new Set(value.split(',').map(item => item.trim()).filter(Boolean)),
+    ]
+  }
+
+  function selectedCollectionCategories(): string[] {
+    return splitCollectionFilter(collectionCategory)
+  }
+
+  function selectedCollectionVariants(): string[] {
+    return splitCollectionFilter(collectionVariant)
+  }
+
+  function setCollectionFilterValue(scope: 'category' | 'variant', values: string[]): void {
+    const joined = [
+      ...new Set(values),
+    ].join(',')
+    if (scope === 'category')
+      collectionCategory = joined
+    else
+      collectionVariant = joined
+  }
+
+  function toggleCollectionFilterValue(scope: 'category' | 'variant', value: string): void {
+    if (value === '') {
+      setCollectionFilterValue(scope, [])
+      return
+    }
+    const current = scope === 'category'
+      ? selectedCollectionCategories()
+      : selectedCollectionVariants()
+    const next = current.includes(value)
+      ? current.filter(item => item !== value)
+      : [...current, value]
+    setCollectionFilterValue(scope, next)
+  }
+
+  function collectionTaxonomy(): {
+    categories: Array<{ name: string, count: number }>
+    variants: Array<{ name: string, count: number }>
+  } {
+    const categoryCounts = new Map<string, number>()
+    const variantCounts = new Map<string, number>()
+    const variantOrder: string[] = []
+    for (const namespace of data.namespaces) {
+      const index = collectionIndexes.get(namespace.prefix)
+      if (!index)
+        continue
+      for (const [name, list] of Object.entries(index.categories))
+        categoryCounts.set(name, (categoryCounts.get(name) ?? 0) + list.length)
+      for (const name of index.variantNames) {
+        if (!variantOrder.includes(name))
+          variantOrder.push(name)
+      }
+      for (const icon of namespace.icons) {
+        if (icon.hidden)
+          continue
+        const variant = resolveCollectionVariant(icon.name, index.variants)
+        if (variant)
+          variantCounts.set(variant, (variantCounts.get(variant) ?? 0) + 1)
+      }
+    }
+    return {
+      categories: [
+        ...categoryCounts.entries(),
+      ]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([name, count]) => ({ name, count })),
+      variants: variantOrder.map(name => ({ name, count: variantCounts.get(name) ?? 0 })),
+    }
+  }
+
+  function collectionIconTaxonomy(icon: SiteIcon): { categories: string[], variant: string | null } {
+    const index = collectionIndexes.get(icon.namespace)
+    if (!index)
+      return { categories: [], variant: null }
+    return {
+      categories: index.categoryByIcon.get(icon.canonicalName) ?? [],
+      variant: resolveCollectionVariant(icon.canonicalName, index.variants),
+    }
+  }
+
   function renderRoute(): void {
     const generation = ++loadGeneration
     const next = parseSiteHash(window.location.hash)
@@ -835,6 +952,31 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
           renderLoadError(error)
       })
       return
+    }
+    if (route.view === 'collection') {
+      const missingMetadata = data.namespaces
+        .filter(namespace => namespace.source !== 'local' && !collectionMetadataLoaded.has(namespace.prefix))
+        .map(namespace => namespace.prefix)
+      if (missingMetadata.length > 0) {
+        if (loadingKey === nextKey)
+          return
+        loadingKey = nextKey
+        renderedViewKey = null
+        closeDialogWithoutSync()
+        renderLoading(next)
+        document.title = '正在加载 · iconsome site'
+        void Promise.all(missingMetadata.map(prefix => loadCollectionMetadata(prefix))).then(() => {
+          if (generation !== loadGeneration)
+            return
+          loadingKey = null
+          renderedViewKey = null
+          renderRoute()
+        }).catch((error: unknown) => {
+          if (generation === loadGeneration)
+            renderLoadError(error)
+        })
+        return
+      }
     }
     loadingKey = null
     clearRelatedHighlight()
@@ -1460,7 +1602,9 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
           : '仅别名')
       }
       if (collectionCategory)
-        addChip('category', '分类', collectionCategory)
+        addChip('category', '分类', selectedCollectionCategories().join('、'))
+      if (collectionVariant)
+        addChip('variant', '变体', selectedCollectionVariants().join('、'))
       if (collectionTag)
         addChip('tag', '标签', collectionTag)
       if (collectionPalette)
@@ -1663,77 +1807,62 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   }
 
   function renderCollectionFilters(): string {
-    const categories = listSiteCategories(data)
-    const tags = listSiteTags(data)
-    const licenses = listSiteLicenses(data)
+    const taxonomy = collectionTaxonomy()
+    const activeCategories = selectedCollectionCategories()
+    const activeVariants = selectedCollectionVariants()
     const active = collectionFiltersActive()
-    return `<div class="filter-bar" data-role="collection-filters">
-      <label class="filter-field">
-        <span>分类</span>
-        <select data-filter="collection-category" aria-label="按分类筛选全部图标">
-          <option value="">全部分类</option>
-          ${categories.map(category => `<option value="${escapeHtml(category)}"${category === collectionCategory
-            ? ' selected'
-            : ''}>${escapeHtml(category)}</option>`).join('')}
-        </select>
-      </label>
-      <label class="filter-field">
-        <span>标签</span>
-        <select data-filter="collection-tag" aria-label="按标签筛选全部图标">
-          <option value="">全部标签</option>
-          ${tags.map(tag => `<option value="${escapeHtml(tag)}"${tag === collectionTag
-            ? ' selected'
-            : ''}>${escapeHtml(tag)}</option>`).join('')}
-        </select>
-      </label>
-      <label class="filter-field">
-        <span>色彩</span>
-        <select data-filter="collection-palette" aria-label="按 palette 筛选全部图标">${renderPaletteOptions(collectionPalette)}</select>
-      </label>
-      <label class="filter-field">
-        <span>许可</span>
-        <select data-filter="collection-license" aria-label="按许可筛选全部图标">
-          <option value="">全部许可</option>
-          ${licenses.map(license => `<option value="${escapeHtml(license)}"${license === collectionLicense
-            ? ' selected'
-            : ''}>${escapeHtml(license)}</option>`).join('')}
-        </select>
-      </label>
-      <button type="button" class="mini-button" data-action="clear-collection-filters"${active
-        ? ''
-        : ' disabled'}>清除筛选</button>
+    return `<div class="collection-filters" data-role="collection-filters">
+      <div class="collection-filter-row" role="group" aria-label="按分类筛选">
+        <span class="collection-filter-label">分类</span>
+        <div class="filter-pills">
+          <button type="button" class="filter-pill" data-collection-category="" aria-pressed="${activeCategories.length === 0}">全部</button>
+          ${taxonomy.categories.map(item => `<button type="button" class="filter-pill" data-collection-category="${escapeHtml(item.name)}" aria-pressed="${activeCategories.includes(item.name)}">${escapeHtml(item.name)}<span class="filter-pill-count">${item.count}</span></button>`).join('')}
+        </div>
+      </div>
+      ${taxonomy.variants.length > 0
+        ? `<div class="collection-filter-row" role="group" aria-label="按变体筛选">
+        <span class="collection-filter-label">变体</span>
+        <div class="filter-pills">
+          <button type="button" class="filter-pill" data-collection-variant="" aria-pressed="${activeVariants.length === 0}">全部</button>
+          ${taxonomy.variants.map(item => `<button type="button" class="filter-pill" data-collection-variant="${escapeHtml(item.name)}" aria-pressed="${activeVariants.includes(item.name)}">${escapeHtml(item.name)}<span class="filter-pill-count">${item.count}</span></button>`).join('')}
+        </div>
+      </div>`
+        : ''}
+      <div class="collection-filter-actions">
+        <button type="button" class="mini-button" data-action="clear-collection-filters"${active
+          ? ''
+          : ' disabled'}>清除筛选</button>
+      </div>
     </div>`
   }
 
   function collectionFiltersActive(): boolean {
-    return collectionQuery.trim() !== '' || collectionCategory !== '' || collectionTag !== '' || collectionPalette !== '' || collectionLicense !== ''
+    return collectionQuery.trim() !== '' || collectionCategory !== '' || collectionVariant !== '' || collectionKind !== 'all' || collectionTag !== '' || collectionPalette !== '' || collectionLicense !== ''
   }
 
   function renderCollectionView(): void {
     if (data.namespaces.length === 0) {
-      view.innerHTML = `<section class="hero">
+      view.innerHTML = `<section class="collection-header">
         <nav class="breadcrumb"><a href="#/">← 所有命名空间</a></nav>
-        <h1>全部图标</h1>
+        <div class="collection-heading"><h1>全部图标</h1></div>
         <p class="empty-hint">还没有可浏览的图标。</p>
       </section>`
       return
     }
-    view.innerHTML = `<section class="hero">
-      <nav class="breadcrumb"><a href="#/">← 所有命名空间</a></nav>
-      <h1>全部图标</h1>
-      <p class="hero-lead">浏览全部命名空间的图标与别名，可按分类/标签筛选或输入关键词搜索。</p>
-      <div class="search-box">
-        <input type="search" class="ui-input" data-role="site-search" value="${escapeHtml(collectionQuery)}" placeholder="搜索全部图标（名称 / 别名 / prefix / 分类 / 标签；支持 -排除与 \"短语\"）" aria-label="搜索全部图标" autocomplete="off" />
+    view.innerHTML = `<section class="collection-header">
+      <div class="collection-heading">
+        <div class="collection-title-row">
+          <nav class="breadcrumb"><a href="#/">← 所有命名空间</a></nav>
+          <h1>全部图标</h1>
+        </div>
+        <div class="results-meta" data-role="results-meta" role="status" aria-live="polite"></div>
+      </div>
+      <div class="search-box collection-search">
+        <input type="search" class="ui-input" data-role="site-search" value="${escapeHtml(collectionQuery)}" placeholder="搜索全部图标（名称 / 引用；支持 -排除与 "短语"）" aria-label="搜索全部图标" autocomplete="off" />
       </div>
       ${renderCollectionFilters()}
       <div data-role="collection-chips"></div>
-      <div class="collection-toolbar" data-role="collection-kind-filters" role="group" aria-label="图标类型筛选">
-        <button type="button" class="filter-chip" data-collection-kind="all" aria-pressed="false">全部</button>
-        <button type="button" class="filter-chip" data-collection-kind="icons" aria-pressed="false">图标</button>
-        <button type="button" class="filter-chip" data-collection-kind="aliases" aria-pressed="false">别名</button>
-      </div>
     </section>
-    <div class="results-meta" data-role="results-meta" role="status" aria-live="polite"></div>
     <div data-role="collection-results"></div>`
     refreshCollectionResults()
   }
@@ -1742,65 +1871,53 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     const clearButton = view.querySelector<HTMLButtonElement>('[data-action="clear-collection-filters"]')
     if (clearButton)
       clearButton.disabled = !collectionFiltersActive()
-    const categorySelect = view.querySelector<HTMLSelectElement>('[data-filter="collection-category"]')
-    if (categorySelect && categorySelect.value !== collectionCategory)
-      categorySelect.value = collectionCategory
-    const tagSelect = view.querySelector<HTMLSelectElement>('[data-filter="collection-tag"]')
-    if (tagSelect && tagSelect.value !== collectionTag)
-      tagSelect.value = collectionTag
-    const paletteSelect = view.querySelector<HTMLSelectElement>('[data-filter="collection-palette"]')
-    if (paletteSelect && paletteSelect.value !== collectionPalette)
-      paletteSelect.value = collectionPalette
-    const licenseSelect = view.querySelector<HTMLSelectElement>('[data-filter="collection-license"]')
-    if (licenseSelect && licenseSelect.value !== collectionLicense)
-      licenseSelect.value = collectionLicense
-
-    const allFiltered = searchSiteIcons(data, collectionQuery, {
-      category: collectionCategory || undefined,
-      tag: collectionTag || undefined,
-      palette: collectionPalette || undefined,
-      license: collectionLicense || undefined,
-    })
-    const iconCount = allFiltered.filter(icon => !icon.isAlias).length
-    const aliasCount = allFiltered.length - iconCount
-    const results = collectionKind === 'all'
-      ? allFiltered
-      : allFiltered.filter(icon => collectionKind === 'aliases'
-          ? icon.isAlias
-          : !icon.isAlias)
-
-    const kindCounts: Record<SiteIconKind, number> = {
-      all: allFiltered.length,
-      icons: iconCount,
-      aliases: aliasCount,
+    const activeCategories = selectedCollectionCategories()
+    const activeVariants = selectedCollectionVariants()
+    for (const button of view.querySelectorAll<HTMLButtonElement>('[data-collection-category]')) {
+      const value = button.getAttribute('data-collection-category') ?? ''
+      button.setAttribute('aria-pressed', String(value === ''
+        ? activeCategories.length === 0
+        : activeCategories.includes(value)))
     }
-    for (const button of view.querySelectorAll<HTMLButtonElement>('[data-collection-kind]')) {
-      const kind = button.getAttribute('data-collection-kind')
-      if (kind !== 'all' && kind !== 'icons' && kind !== 'aliases')
-        continue
-      const labels: Record<SiteIconKind, string> = {
-        all: '全部',
-        icons: '图标',
-        aliases: '别名',
+    for (const button of view.querySelectorAll<HTMLButtonElement>('[data-collection-variant]')) {
+      const value = button.getAttribute('data-collection-variant') ?? ''
+      button.setAttribute('aria-pressed', String(value === ''
+        ? activeVariants.length === 0
+        : activeVariants.includes(value)))
+    }
+
+    const baseResults = searchSiteIcons(data, collectionQuery, {})
+    const visibleBase = baseResults.filter(icon => collectionKind === 'aliases'
+      ? icon.isAlias && !icon.hidden
+      : !icon.isAlias && !icon.hidden)
+    const results = visibleBase.filter((icon) => {
+      if (activeCategories.length > 0) {
+        const categories = collectionIconTaxonomy(icon).categories
+        if (!activeCategories.some(category => categories.includes(category)))
+          return false
       }
-      button.textContent = `${labels[kind]} (${kindCounts[kind]})`
-      button.setAttribute('aria-pressed', String(kind === collectionKind))
-    }
-
+      if (activeVariants.length > 0) {
+        const variant = collectionIconTaxonomy(icon).variant
+        if (!variant || !activeVariants.includes(variant))
+          return false
+      }
+      return true
+    })
+    const totalBase = data.namespaces.reduce((sum, namespace) => sum + namespace.entries.filter(icon => collectionKind === 'aliases'
+      ? icon.isAlias && !icon.hidden
+      : !icon.isAlias && !icon.hidden).length, 0)
     const meta = view.querySelector<HTMLElement>('[data-role="results-meta"]')
     if (meta) {
-      const active = collectionFiltersActive() || collectionKind !== 'all'
-      const total = iconCount + aliasCount
-      meta.textContent = active
-        ? `匹配 ${results.length} / ${total} 个图标（${iconCount} 图标 + ${aliasCount} 别名）`
-        : `共 ${data.iconCount + data.aliasCount} 个条目（${data.iconCount} 图标 + ${data.aliasCount} 别名 · ${data.namespaces.length} 个命名空间）`
+      meta.textContent = collectionFiltersActive()
+        ? `匹配 ${results.length} / ${totalBase} 个图标`
+        : `共 ${results.length} 个图标`
     }
     const chips = view.querySelector<HTMLElement>('[data-role="collection-chips"]')
     if (chips)
       chips.innerHTML = renderActiveFilterChips('collection')
     const container = view.querySelector<HTMLElement>('[data-role="collection-results"]')
     if (container)
-      container.innerHTML = renderIconGrid(results, true)
+      container.innerHTML = renderIconGrid(results, true, true)
   }
 
   function renderNamespaceView(namespace: SiteNamespace): void {
@@ -1898,14 +2015,28 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       container.innerHTML = renderIconGrid(results, false)
   }
 
-  function renderIconGrid(icons: SiteIcon[], showNamespace: boolean): string {
+  function renderIconGrid(icons: SiteIcon[], showNamespace: boolean, clean = false): string {
     if (icons.length === 0) {
       return `<div class="ui-empty" role="status"><strong>没有匹配的图标</strong><span>可以调整搜索词或清除筛选条件后重试。</span></div>`
     }
-    return `<div class="icon-grid">${icons.map(icon => renderIconTile(icon, showNamespace)).join('')}</div>`
+    return `<div class="icon-grid${clean ? ' icon-grid--clean' : ''}">${icons.map(icon => renderIconTile(icon, showNamespace, clean)).join('')}</div>`
   }
 
-  function renderIconTile(icon: SiteIcon, showNamespace: boolean): string {
+  function renderIconTile(icon: SiteIcon, showNamespace: boolean, clean = false): string {
+    if (clean) {
+      const taxonomy = collectionIconTaxonomy(icon)
+      const detailParts = [
+        ...taxonomy.categories,
+        taxonomy.variant ?? '',
+      ].filter(Boolean)
+      const label = `${icon.reference}${detailParts.length > 0
+        ? ` · ${detailParts.join(' · ')}`
+        : ''}`
+      return `<button type="button" class="icon-tile icon-tile--clean" data-reference="${escapeHtml(icon.reference)}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">
+      <span class="icon-preview" aria-hidden="true">${icon.svg}</span>
+      <span class="icon-tile-tooltip" aria-hidden="true">${escapeHtml(icon.name)}</span>
+    </button>`
+    }
     const badges: string[] = []
     if (icon.isAlias)
       badges.push(`<span class="badge alias" title="别名 → ${escapeHtml(icon.canonicalName)}">别名</span>`)
@@ -2406,6 +2537,9 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         else if (key === 'category') {
           collectionCategory = ''
         }
+        else if (key === 'variant') {
+          collectionVariant = ''
+        }
         else if (key === 'tag') {
           collectionTag = ''
         }
@@ -2436,12 +2570,28 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     if (action === 'clear-collection-filters') {
       collectionQuery = ''
       collectionCategory = ''
+      collectionVariant = ''
+      collectionKind = 'all'
       collectionTag = ''
       collectionPalette = ''
       collectionLicense = ''
       const searchInput = view.querySelector<HTMLInputElement>('[data-role="site-search"]')
       if (searchInput)
         searchInput.value = ''
+      refreshResults()
+      syncRouteQuery()
+      return
+    }
+    const categoryButton = target?.closest<HTMLElement>('[data-collection-category]')
+    if (categoryButton) {
+      toggleCollectionFilterValue('category', categoryButton.getAttribute('data-collection-category') ?? '')
+      refreshResults()
+      syncRouteQuery()
+      return
+    }
+    const variantButton = target?.closest<HTMLElement>('[data-collection-variant]')
+    if (variantButton) {
+      toggleCollectionFilterValue('variant', variantButton.getAttribute('data-collection-variant') ?? '')
       refreshResults()
       syncRouteQuery()
       return

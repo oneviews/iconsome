@@ -15,6 +15,11 @@ export function buildRelationAssetPath(prefix: string): string {
   return `${SITE_ASSETS_DIRECTORY}/${encodeURIComponent(prefix)}/relations.json`
 }
 
+/** Relative URL path to the optional collection taxonomy metadata artifact. */
+export function buildCollectionAssetPath(prefix: string): string {
+  return `${SITE_ASSETS_DIRECTORY}/${encodeURIComponent(prefix)}/collection.json`
+}
+
 export function buildIconDownloadName(prefix: string, name: string): string {
   return `${prefix}-${name}.svg`
 }
