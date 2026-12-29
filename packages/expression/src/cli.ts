@@ -38,8 +38,8 @@ const USAGE = `用法：expr eval <expression> [选项]
   -h, --help         显示帮助
 
 示例：
-  expr eval 'overlay(example:check, interface:heart)'
-  expr derive heart-check 'row(example:check, interface:heart, gap=2)'
+  expr eval 'overlay(one:checkmark, one:favorite)'
+  expr derive heart-check 'row(one:checkmark, one:favorite, gap=2)'
   expr derive --check
 
 退出码：0 成功；1 求值/注册/校验失败；2 参数错误
@@ -59,6 +59,7 @@ interface DeriveCliOptions {
   expression: string | null
   sets: string
   manifest: string
+  manifestExplicit: boolean
   prefix: string
   semantics: string | null
   overwrite: boolean
@@ -127,6 +128,7 @@ function parseDeriveArgs(argv: string[]): DeriveCliOptions | { error: string } |
     expression: null,
     sets: 'sets',
     manifest: 'derived/registry.json',
+    manifestExplicit: false,
     prefix: DEFAULT_DERIVED_PREFIX,
     semantics: null,
     overwrite: false,
@@ -154,14 +156,19 @@ function parseDeriveArgs(argv: string[]): DeriveCliOptions | { error: string } |
       const value = argv[++index]
       if (!value)
         return { error: `${arg} 缺少参数` }
-      if (arg === '--sets')
+      if (arg === '--sets') {
         options.sets = value
-      else if (arg === '--manifest')
+      }
+      else if (arg === '--manifest') {
         options.manifest = value
-      else if (arg === '--prefix')
+        options.manifestExplicit = true
+      }
+      else if (arg === '--prefix') {
         options.prefix = value
-      else
+      }
+      else {
         options.semantics = value
+      }
       continue
     }
     if (arg.startsWith('--'))
@@ -321,7 +328,7 @@ function runDerive(argv: string[]): number {
   const manifestPath = resolve(parsed.manifest)
   try {
     if (parsed.check)
-      return checkDerivedManifest(manifestPath, loaded.namespaces, loaded.lexicons, parsed.json)
+      return checkDerivedManifest(manifestPath, loaded.namespaces, loaded.lexicons, parsed.json, parsed.manifestExplicit)
     const registry = existsSync(manifestPath)
       ? loadDerivedRegistryFile(manifestPath)
       : new DerivedRegistry(parsed.prefix)
@@ -373,8 +380,16 @@ function checkDerivedManifest(
   namespaces: ReturnType<typeof buildSetsRoot>[number]['artifact'][],
   lexicons: ReturnType<typeof loadSetsLexicons>,
   json: boolean,
+  explicit: boolean,
 ): number {
   if (!existsSync(manifestPath)) {
+    if (!explicit) {
+      if (json)
+        process.stdout.write(`${JSON.stringify({ valid: true, reports: [] })}\n`)
+      else
+        process.stdout.write('派生字清单不存在，跳过校验（0 个派生字）\n')
+      return 0
+    }
     process.stderr.write(`派生字清单不存在：${manifestPath}\n`)
     return 1
   }

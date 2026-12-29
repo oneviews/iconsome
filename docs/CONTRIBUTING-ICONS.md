@@ -39,8 +39,8 @@ CLI 会自动完成规范化与清单同步，推荐优先使用（手动流程�
 ```sh
 # 1) 在已有命名空间新增图标
 git switch main && git pull --ff-only
-git switch -c feat/example-frame
-pnpm iconify add example frame path/to/frame.svg
+git switch -c feat/acme-frame
+pnpm iconify add acme frame path/to/frame.svg
 pnpm validate:sets
 pnpm --filter @iconsome/site dev   # 可选：本地预览新图标
 
@@ -80,16 +80,16 @@ pnpm iconify meta acme --name "Acme Pro" --category Interface --tag ui --palette
 
 ## 场景一：在已有命名空间新增图标
 
-以 `sets/example` 新增 `frame` 为例：
+以 `sets/acme`（新建命名空间）新增 `frame` 为例：
 
 1. 从最新 `main` 拉分支：
 
    ```sh
    git switch main && git pull --ff-only
-   git switch -c feat/example-frame
+   git switch -c feat/acme-frame
    ```
 
-2. 新建源文件 `sets/example/icons/frame.svg`（也可直接运行 `pnpm iconify add example frame path/to/frame.svg`，然后跳到第 4 步）。图标名使用小写字母、数字与单个连字符（`^[a-z0-9]+(?:-[a-z0-9]+)*$`，1–64 字符）：
+2. 新建源文件 `sets/acme/icons/frame.svg`（也可直接运行 `pnpm iconify add acme frame path/to/frame.svg`，然后跳到第 4 步）。图标名使用小写字母、数字与单个连字符（`^[a-z0-9]+(?:-[a-z0-9]+)*$`，1–64 字符）：
 
    ```svg
    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
@@ -118,7 +118,7 @@ pnpm iconify meta acme --name "Acme Pro" --category Interface --tag ui --palette
 
    ```sh
    pnpm validate:sets
-   pnpm build:sets   # 可选：检查 dist/iconify/example/preview.json
+   pnpm build:sets   # 可选：检查 dist/iconify/acme/preview.json
    pnpm --filter @iconsome/site dev    # 可选：启动本地站点预览新图标（sets/ 变更自动刷新）
    pnpm --filter @iconsome/site build  # 可选：生成纯静态站点到 apps/site/dist/
    ```
@@ -126,16 +126,16 @@ pnpm iconify meta acme --name "Acme Pro" --category Interface --tag ui --palette
 5. 提交并开 PR：
 
    ```sh
-   git add sets/example/icons/frame.svg sets/example/iconify.json
-   git commit -m "feat(iconify): add example:frame icon"
-   git push -u origin feat/example-frame
+   git add sets/acme/icons/frame.svg sets/acme/iconify.json
+   git commit -m "feat(iconify): add acme:frame icon"
+   git push -u origin feat/acme-frame
    ```
 
-   PR 标题示例：`feat(iconify): add example:frame icon`，正文使用 PR 模板并写 `Closes #<issue 号>`。
+   PR 标题示例：`feat(iconify): add acme:frame icon`，正文使用 PR 模板并写 `Closes #<issue 号>`。
 
 ### 需要别名（alias）或图标元数据时
 
-- 别名不创建 `.svg` 文件：在 `sets/example/iconify.json` 的 `aliases` 中增加条目，`parent` 必须是同命名空间 `icons` 中存在的图标名；再运行 `pnpm sync:sets`：
+- 别名不创建 `.svg` 文件：在 `sets/acme/iconify.json` 的 `aliases` 中增加条目，`parent` 必须是同命名空间 `icons` 中存在的图标名；再运行 `pnpm sync:sets`：
 
   ```json
   {

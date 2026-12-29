@@ -24,7 +24,7 @@ const issues = validateNamespaceLexicon(data, {
   validGlyphs: new Set(['heart', 'home']),
 })
 const lexicons = loadSetsLexicons('sets')
-const semantics = semanticsForReference(lexicons, 'interface:heart')
+const semantics = semanticsForReference(lexicons, 'acme:heart')
 // semantics.senses / roles / anchors / related / searchText
 ```
 

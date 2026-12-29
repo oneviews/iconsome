@@ -32,7 +32,7 @@ iconsome/
 
 1. [README.md](README.md) — 项目概览、仓库结构、开发命令
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 能力边界、包职责、依赖方向
-3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M52）与当前队列
+3. [docs/ROADMAP.md](docs/ROADMAP.md) — 里程碑（M0–M53）与当前队列
 4. [docs/PATH_COMPOSITION_PLAN.md](docs/PATH_COMPOSITION_PLAN.md) — Path-first 与造字组合语言改造计划（M22–M27）
 5. [docs/DRAW_PATH_POLISH_PLAN.md](docs/DRAW_PATH_POLISH_PLAN.md) — draw path-first 编辑器打磨计划（M28–M32）
 6. [docs/DRAW_EDITOR_UX_PLAN.md](docs/DRAW_EDITOR_UX_PLAN.md) — draw 编辑体验升级计划（M33–M36：双模式编辑、四区布局、移动步长、Google Material keylines）与 [docs/NUXT_UI_EVALUATION.md](docs/NUXT_UI_EVALUATION.md) — Nuxt UI 引入评估报告
@@ -189,7 +189,7 @@ site     ──▶ iconify, lexicon, expression, ui
   - M42 资产迁移与校验
     - M42 资产迁移与仓库级轮廓校验（[#258](https://github.com/oneviews/iconsome/issues/258)）· ✅ 已完成
 - **当前 Todo 波次（已完成）**：标准轮廓图标替换（M43，Task [#261](https://github.com/oneviews/iconsome/issues/261)）
-  - 替换 `sets/example`、`sets/interface`、`sets/brand` 全部 12 个图标为标准 24×24 闭合轮廓图标；`derived/registry.json`、`EXAMPLE_ICONIFY_JSON`、文档与测试同步更新。
+  - 替换 `sets/example`、`sets/interface`、`sets/brand` 全部 12 个图标为标准 24×24 闭合轮廓图标；`derived/registry.json`、`EXAMPLE_ICONIFY_JSON`、文档与测试同步更新（历史：示例集合已由 M53 清除）。
 - **当前 Todo 波次（已完成）**：命名空间增删改查（CRUD）能力与站点工作台（Epic [#264](https://github.com/oneviews/iconsome/issues/264)，计划见 [docs/NAMESPACE_CRUD_PLAN.md](docs/NAMESPACE_CRUD_PLAN.md)）
   - 落盘命名空间 CRUD 计划与看板编排（[#265](https://github.com/oneviews/iconsome/issues/265)）· 随规划 PR 合并
   - M44 命名空间纯内核与查询导出基座
@@ -205,23 +205,12 @@ site     ──▶ iconify, lexicon, expression, ui
     - 站点命名空间管理工作台 UI（[#274](https://github.com/oneviews/iconsome/issues/274)）· ✅ 已完成
   - M47 闭环文档与端到端验证
     - 闭环文档、changeset 与端到端验证（[#275](https://github.com/oneviews/iconsome/issues/275)）· ✅ 已完成
-- **当前 Todo 波次（已完成）**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，计划见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)）
-  - 落盘 UI/UX 设计计划、CSS 规范与看板编排（[#288](https://github.com/oneviews/iconsome/issues/288)）· 随规划 PR 合并
-  - M48 UI/UX 设计基座
-    - `@iconsome/ui` 设计令牌与共享组件基座（[#293](https://github.com/oneviews/iconsome/issues/293)）· ✅ 已完成
-    - CSS 质量门禁与三应用视觉基线（[#292](https://github.com/oneviews/iconsome/issues/292)）· ✅ 已完成
-  - M49 站点体验升级
-    - 站点门户/集合/详情体验升级（[#291](https://github.com/oneviews/iconsome/issues/291)）· ✅ 已完成
-    - 命名空间管理工作台 UX 升级（[#294](https://github.com/oneviews/iconsome/issues/294)）· ✅ 已完成
-  - M50 draw 编辑器 UX 精修
-    - draw 视觉与信息层级精修（[#290](https://github.com/oneviews/iconsome/issues/290)）· ✅ 已完成
-    - draw 快捷键、引导与可访问性打磨（[#289](https://github.com/oneviews/iconsome/issues/289)）· ✅ 已完成
-  - M51 compose 编辑器 UX 精修
-    - compose 布局、视觉统一与响应式（[#295](https://github.com/oneviews/iconsome/issues/295)）· ✅ 已完成
-    - compose 图层/表达式/导出交互精修（[#296](https://github.com/oneviews/iconsome/issues/296)）· ✅ 已完成
-  - M52 UI/UX 验收与发布
-    - 跨应用视觉/可访问性验收、文档与发布（[#297](https://github.com/oneviews/iconsome/issues/297)）· ✅ 已完成
-- **当前 Todo 队列**：暂无待推进项（Epic #287 / M48–M52 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 波次（已完成）**：Carbon 图标集完整导入与示例清理（Epic [#309](https://github.com/oneviews/iconsome/issues/309)，计划见 [sets/one/README.md](sets/one/README.md)）
+  - M53 Carbon 图标集导入与示例清理
+    - 导入 Carbon 2644 图标到 prefix one（[#310](https://github.com/oneviews/iconsome/issues/310)）· ✅ 已完成（实际含 hidden 共 2789 图标 + 19 别名）
+    - 清除示例命名空间/派生字并更新测试与文档（[#311](https://github.com/oneviews/iconsome/issues/311)）· ✅ 已完成
+- **当前 Todo 队列**：暂无待推进项（Epic #309 / M53 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **已完成方向**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52）已全部完成，计划与验收见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）
@@ -280,7 +269,7 @@ gh label create "priority: p2" --description "低优先级" --color ededed
 - 远程控制台：该 Droplet 的 `sshd` 仅允许 publickey（`ssh root` 密码登录不可用），DigitalOcean Web Console（SSH 模式）会失败；需要 out-of-band root 访问时使用 DigitalOcean Droplet 的 **Settings → Recovery console → Launch Console**（VNC）。root 密码仅在密码管理器 / 用户处保存，禁止写入仓库或文档。
 - **只允许通过 [.github/workflows/deploy.yml](.github/workflows/deploy.yml) 部署**：触发为 `workflow_dispatch` 与 `push tags: ['v*']`（PR 不触发）。**禁止在本机手工修改服务器文件 / nginx 配置**；主机初始化仅在人工门批准后执行 `scripts/init-done.sh`。
 - 部署密钥只存放在 GitHub Secrets：`DEPLOY_SSH_KEY`（私钥）、`DEPLOY_HOST`（`143.198.142.18`）、`DEPLOY_USER`（`one`）；仅部署 job 的部署步骤注入，日志不打印私钥。禁止把任何 secret 值写入仓库、PR、Issue 或日志。
-- 部署流程：Checkout → `pnpm install --frozen-lockfile` → `pnpm build`（构建 `apps/site/dist`、`apps/draw/dist`、`apps/compose/dist`）→ 发布到 `/srv/iconsome/releases/<GITHUB_SHA>/`（site 到根目录，draw 到 `draw/`，compose 到 `compose/`）→ `ln -sfn` 原子切换 `/srv/iconsome/current` → `sudo -n nginx -t && sudo -n systemctl reload nginx` → `curl` 校验站点首页、`/healthz`、资源直链 `/icons/example/check.svg` / `/icons/example/iconify.json` / `/icons/metrics.json` / `/icons/derived/iconify.json` / `/icons/derived/heart-check.svg`，以及 `/draw/`、`/compose/` 的 HTML 与相对 JS 资源。
+- 部署流程：Checkout → `pnpm install --frozen-lockfile` → `pnpm build`（构建 `apps/site/dist`、`apps/draw/dist`、`apps/compose/dist`）→ 发布到 `/srv/iconsome/releases/<GITHUB_SHA>/`（site 到根目录，draw 到 `draw/`，compose 到 `compose/`）→ `ln -sfn` 原子切换 `/srv/iconsome/current` → `sudo -n nginx -t && sudo -n systemctl reload nginx` → `curl` 校验站点首页、`/healthz`、资源直链 `/icons/one/checkmark.svg` / `/icons/one/iconify.json` / `/icons/metrics.json`（存在派生字清单时另校验 `/icons/derived/iconify.json`），以及 `/draw/`、`/compose/` 的 HTML 与相对 JS 资源。
 - 线上地址：站点 https://icon.thousandone.io/ 、单图标编辑器 https://icon.thousandone.io/draw/ 、组合编辑器 https://icon.thousandone.io/compose/ （draw/compose 使用 `base: './'` 相对资源路径以支持子路径部署）。三应用顶栏共享「预览站点 / 单图标编辑器 / 组合编辑器」应用切换与 `iconsome-site-theme` 主题偏好。
 - 回滚方式（保留历史 `releases/`，无需重建）：
   ```sh

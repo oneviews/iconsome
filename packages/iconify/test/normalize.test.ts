@@ -4,21 +4,26 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { parseSvg } from '@iconsome/svg'
 import {
-  EXAMPLE_ICONIFY_JSON,
   IconNormalizeError,
   normalizedIconToSvg,
   normalizeIconSvg,
 } from '../src/index.ts'
 
-test('normalizes the example icon sources to their iconify.json entries', () => {
+test('normalizes Carbon namespace sources to their iconify.json entries', () => {
   const setsRoot = new URL('../../../sets/', import.meta.url)
-  for (const [name, icon] of Object.entries(EXAMPLE_ICONIFY_JSON.icons)) {
-    const source = readFileSync(new URL(`example/icons/${name}.svg`, setsRoot), 'utf8')
+  const manifest = JSON.parse(readFileSync(new URL('one/iconify.json', setsRoot), 'utf8')) as {
+    width: number
+    height: number
+    icons: Record<string, { body: string }>
+  }
+  for (const name of ['checkmark', 'favorite', 'home']) {
+    const icon = manifest.icons[name]!
+    const source = readFileSync(new URL(`one/icons/${name}.svg`, setsRoot), 'utf8')
     const normalized = normalizeIconSvg(source)
     assert.deepEqual(normalized, {
       body: icon.body,
-      width: EXAMPLE_ICONIFY_JSON.width,
-      height: EXAMPLE_ICONIFY_JSON.height,
+      width: manifest.width,
+      height: manifest.height,
     })
   }
 })

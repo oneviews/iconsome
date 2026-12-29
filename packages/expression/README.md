@@ -34,17 +34,17 @@ iconsome 造字表达式语言 v1：AST、解析、规范序列化与确定性 p
 ```ts
 import { canonicalizeExpression, evaluateExpression, parseExpression } from '@iconsome/expression'
 
-const ast = parseExpression('row(example:check, interface:heart, gap=2)')
+const ast = parseExpression('row(one:checkmark, one:favorite, gap=2)')
 const result = evaluateExpression(ast, { namespaces, lexicons })
 console.log(result.svg, result.references)
 ```
 
 ```sh
-pnpm expr eval 'overlay(example:check, interface:heart)'
-pnpm expr eval 'row(example:check, interface:heart, gap=2)' --sets sets --json
+pnpm expr eval 'overlay(one:checkmark, one:favorite)'
+pnpm expr eval 'row(one:checkmark, one:favorite, gap=2)' --sets sets --json
 pnpm expr eval 'union(shapes:a, shapes:b, fill="#ff0000")' --out result.svg
-pnpm expr eval 'derived:heart-check'              # 自动加载 derived/registry.json 的派生字 definitions 与语义
-pnpm expr eval 'row(derived:heart-check, example:arrow-right, gap=2)' --derived derived/registry.json
+pnpm expr eval 'derived:heart-check'              # 自动加载 derived/registry.json（不存在时跳过）
+pnpm expr eval 'row(derived:heart-check, one:arrow-right, gap=2)' --derived derived/registry.json
 ```
 
 退出码：`0` 成功；`1` 求值失败；`2` 参数错误。
@@ -69,7 +69,7 @@ const result = evaluateExpressionCached(source, { registry }, cache)
 import { DerivedRegistry } from '@iconsome/expression'
 
 const registry = new DerivedRegistry('derived')
-const record = registry.register('heart-check', 'row(example:check, interface:heart, gap=2)', {
+const record = registry.register('heart-check', 'row(one:checkmark, one:favorite, gap=2)', {
   namespaces,
   lexicons,
   semantics, // 可选 LexiconGlyph
@@ -84,7 +84,7 @@ const drift = registry.driftAll({ namespaces, lexicons }) // 基础快照/派生
 - Node 清单工具 `@iconsome/expression/derived-node`：`loadDerivedRegistryFile`、`writeDerivedRegistryFile`、`loadDerivedRuntime`（供 site/compose 构建生成命名空间、预览、语义与过期元数据）。
 - CLI：
   ```sh
-  pnpm expr derive heart-check 'row(example:check, interface:heart, gap=2)' --semantics semantics.json
+  pnpm expr derive heart-check 'row(one:checkmark, one:favorite, gap=2)' --semantics semantics.json
   pnpm expr derive --check
   pnpm check:derived
   ```

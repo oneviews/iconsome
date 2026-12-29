@@ -51,8 +51,9 @@ site     ──▶ iconify, lexicon, ui
 - 在线站点：https://icon.thousandone.io/ （统一门户：首页有 draw / compose 入口卡片，顶栏三应用切换，主题偏好共享；图标详情可跳转 draw/compose 深链；构建同时输出 `icons/<prefix>/<name>.svg` 与 `icons/<prefix>/iconify.json` 资源直链）
 - 线上单图标编辑器：https://icon.thousandone.io/draw/
 - 线上组合编辑器：https://icon.thousandone.io/compose/
-- 示例资源直链：https://icon.thousandone.io/icons/example/check.svg 、https://icon.thousandone.io/icons/example/iconify.json
-- 跨应用深链：站点图标详情可「在 Draw 中编辑」(`/draw/?icon=example:check`) 与「在 Compose 中使用」(`/compose/?namespace=example&add=example:check`)；draw 另支持 `?svg=/icons/example/check.svg`，compose 支持 `?namespace=interface`
+- 内置图标集：完整 Carbon 图标集（namespace prefix `one`，2789 个图标 + 19 个别名，24×24 规范化，Apache-2.0，详见 [sets/one/README.md](sets/one/README.md)）
+- 资源直链：https://icon.thousandone.io/icons/one/checkmark.svg 、https://icon.thousandone.io/icons/one/iconify.json
+- 跨应用深链：站点图标详情可「在 Draw 中编辑」(`/draw/?icon=one:checkmark`) 与「在 Compose 中使用」(`/compose/?namespace=one&add=one:checkmark`)；draw 另支持 `?svg=/icons/one/checkmark.svg`，compose 支持 `?namespace=one`
 - 本地体验：
   ```sh
   pnpm install
@@ -109,9 +110,9 @@ pnpm changeset                        # 创建 changeset（版本与 CHANGELOG�
 pnpm changeset status                 # 查看待发布 changeset
 
 pnpm iconify --help                   # iconify CLI（validate / build / init / add）
-pnpm expr eval 'row(example:check, interface:heart, gap=2)' # 造字表达式求值输出 path-only SVG
-pnpm expr derive heart-check 'row(example:check, interface:heart, gap=2)' # 注册派生字到 derived/registry.json
-pnpm check:derived                    # 校验派生字清单依赖快照是否过期
+pnpm expr eval 'row(one:checkmark, one:favorite, gap=2)' # 造字表达式求值输出 path-only SVG
+pnpm expr derive heart-check 'row(one:checkmark, one:favorite, gap=2)' # 注册派生字到 derived/registry.json（当前无派生字，首次 derive 时创建）
+pnpm check:derived                    # 校验派生字清单依赖快照是否过期（清单缺失时跳过）
 pnpm iconify derived derived/registry.json --out dist/iconify/derived # 导出派生字为标准 Iconify 命名空间
 pnpm metrics:icons                    # 交付路径优化 raw/gzip/Brotli 指标与预算检查
 # compose 表达式面板支持双向同步与 ?expr= 深链；file 格式支持可选 expression 源

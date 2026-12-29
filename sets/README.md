@@ -75,7 +75,7 @@ sets/
 | `icons.<name>.hidden` | 否 | `boolean` | 从搜索 / 列表中隐藏 |
 | `aliases` | 否 | `Record<string, IconifyAlias>` | 每项 `{ parent, hFlip?, vFlip?, rotate?, ... }`；`parent` 必须指向 `icons` 中存在的图标；alias 不含 `body` |
 
-TypeScript 类型由 `@iconsome/iconify` 导出：`IconifyJSON`（别名 `IconifyIconSet`）、`IconifyIcon`、`IconifyAlias`、`IconifyInfo`、`IconifyDimensions`。类型化示例见 [`sets/example/`](example/) 与 `EXAMPLE_ICONIFY_JSON`。
+TypeScript 类型由 `@iconsome/iconify` 导出：`IconifyJSON`（别名 `IconifyIconSet`）、`IconifyIcon`、`IconifyAlias`、`IconifyInfo`、`IconifyDimensions`。类型化示例见 `@iconsome/iconify` 的 `EXAMPLE_ICONIFY_JSON`（独立于仓库 `sets/` 数据）。
 
 ## prefix 命名规则
 
@@ -110,23 +110,13 @@ TypeScript 类型由 `@iconsome/iconify` 导出：`IconifyJSON`（别名 `Iconif
 - 颜色使用 `currentColor` 以适配 Iconify 运行时；`info.palette: false` 表示单色图标，`true` / `'only'` 表示多色图标。
 - 源文件 `icons/<name>.svg` 与 `iconify.json` 的 `body` 必须保持同步；规范化规则（path-only、尺寸 / viewBox、属性白名单、不支持能力报错与幂等性）见 [`packages/iconify/README.md`](../packages/iconify/README.md)。
 
-## 示例
+## 当前命名空间
 
-当前仓库提供 3 个示例命名空间：
+当前仓库包含 1 个完整图标命名空间：
 
-- [`sets/example/`](example/)：单色基础示例（24×24，含 `tick` 别名）
-- [`sets/interface/`](interface/)：界面图标示例（24×24，6 个图标 + `magnifier` / `gear` / `favorite` 别名）
-- [`sets/brand/`](brand/)：多色示例（`palette: true`，24×24，4 个多色图标，统一画布无尺寸覆盖）
+- [`sets/one/`](one/)：**Carbon 图标集**完整规范化副本（`prefix: one`，2789 个图标 + 19 个别名 + 145 个 hidden 标记，24×24，Apache-2.0；来源与规范化变更见 [`sets/one/README.md`](one/README.md)，许可全文见 [`sets/one/LICENSE`](one/LICENSE)）。
 
-完整示例见 [`sets/example/`](example/)：
-
-```text
-sets/example/
-├── iconify.json
-└── icons/
-    ├── arrow-right.svg
-    └── check.svg
-```
+基础 Iconify JSON 形态示例（类型常量，不在 `sets/` 中）：
 
 ```json
 {

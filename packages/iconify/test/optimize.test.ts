@@ -15,6 +15,7 @@ import {
   measureCompression,
   optimizeIconArtifact,
   optimizeIconBody,
+  resolveNamespaceBudget,
 } from '../src/optimize.ts'
 
 test('optimizes icon bodies, combines same-style paths and measures compression', () => {
@@ -71,6 +72,15 @@ test('optimizes iconify artifacts and enforces compression budgets', () => {
   assert.ok(namespaceViolations.some(v => v.metric === 'jsonRawBytes' && v.icon === null))
 })
 
+test('scales namespace JSON budgets with icon count', () => {
+  const small = resolveNamespaceBudget(2)
+  assert.equal(small.maxNamespaceRawBytes, DEFAULT_NAMESPACE_BUDGET.maxNamespaceRawBytes)
+  const large = resolveNamespaceBudget(2789)
+  assert.ok(large.maxNamespaceRawBytes > DEFAULT_NAMESPACE_BUDGET.maxNamespaceRawBytes)
+  assert.ok(large.maxNamespaceGzipBytes > DEFAULT_NAMESPACE_BUDGET.maxNamespaceGzipBytes)
+  assert.ok(large.maxNamespaceBrotliBytes > DEFAULT_NAMESPACE_BUDGET.maxNamespaceBrotliBytes)
+})
+
 test('measureCompression returns raw, gzip and brotli byte lengths', () => {
   const text = '<path d="M0 0H10V10H0Z"/>'.repeat(20)
   const metrics = measureCompression(text)
@@ -86,6 +96,7 @@ function runMetricsCli(args: string[]) {
   return spawnSync(process.execPath, [METRICS_CLI, ...args], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
   })
 }
 
@@ -103,8 +114,9 @@ test('metrics CLI writes a valid JSON report and exits non-zero for missing sets
     assert.equal(ok.status, 0, ok.stderr)
     const report = JSON.parse(readFileSync(out, 'utf8'))
     assert.equal(report.valid, true)
-    assert.equal(report.namespaces.length, 4)
-    assert.ok(report.namespaces.some((item: { prefix: string }) => item.prefix === 'derived'))
+    assert.equal(report.namespaces.length, 1)
+    assert.equal(report.namespaces[0].prefix, 'one')
+    assert.equal(report.namespaces[0].metrics.iconCount, 2789)
     assert.match(ok.stdout, /"valid": true/)
     const help = runMetricsCli(['--help'])
     assert.equal(help.status, 0)

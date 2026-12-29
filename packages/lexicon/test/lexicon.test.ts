@@ -186,11 +186,8 @@ test('loads optional lexicon sidecars from sets directories and fails on invalid
   }
 })
 
-test('loads repository lexicon sidecars', () => {
+test('loads repository lexicon sidecars (none currently)', () => {
   const setsRoot = new URL('../../../sets/', import.meta.url).pathname
   const lexicons = loadSetsLexicons(setsRoot)
-  assert.deepEqual(lexicons.map(item => item.prefix), ['example', 'interface'])
-  const heart = semanticsForReference(lexicons, 'interface:heart')!
-  assert.ok(heart.senses.some(sense => sense.id === 'ui.favorite' && sense.labels.zh === '收藏'))
-  assert.ok(heart.anchors.includes('top-right'))
+  assert.deepEqual(lexicons, [])
 })

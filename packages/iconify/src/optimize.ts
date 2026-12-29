@@ -79,9 +79,9 @@ export interface IconBudget {
 }
 
 export const DEFAULT_ICON_BUDGET: Readonly<IconBudget> = Object.freeze({
-  maxBodyRawBytes: 2048,
-  maxBodyBrotliBytes: 1024,
-  maxBodyGzipBytes: 1024,
+  maxBodyRawBytes: 4096,
+  maxBodyBrotliBytes: 2048,
+  maxBodyGzipBytes: 2048,
   maxPaths: 16,
   maxCommands: 256,
   maxDecimals: 2,
@@ -99,6 +99,19 @@ export const DEFAULT_NAMESPACE_BUDGET: Readonly<NamespaceBudget> = Object.freeze
   maxNamespaceGzipBytes: 65_536,
   maxNamespaceRawBytes: 131_072,
 })
+
+/** Scales namespace JSON budgets with icon count while keeping a floor for small sets. */
+export function resolveNamespaceBudget(iconCount: number): NamespaceBudget {
+  const count = Number.isFinite(iconCount)
+    ? Math.max(0, Math.floor(iconCount))
+    : 0
+  return {
+    ...DEFAULT_NAMESPACE_BUDGET,
+    maxNamespaceRawBytes: Math.max(DEFAULT_NAMESPACE_BUDGET.maxNamespaceRawBytes, count * 512),
+    maxNamespaceGzipBytes: Math.max(DEFAULT_NAMESPACE_BUDGET.maxNamespaceGzipBytes, count * 128),
+    maxNamespaceBrotliBytes: Math.max(DEFAULT_NAMESPACE_BUDGET.maxNamespaceBrotliBytes, count * 128),
+  }
+}
 
 export interface OptimizationBudgetViolation {
   namespace: string

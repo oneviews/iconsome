@@ -1,19 +1,37 @@
 import type { IconifyJSON } from '@iconsome/iconify/schema'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fileURLToPath } from 'node:url'
-import { buildSetsRoot } from '@iconsome/iconify'
-import { loadSetsLexicons } from '@iconsome/lexicon/node'
 import {
   DerivedGlyphError,
   DerivedRegistry,
   validateDerivedManifest,
 } from '../src/index.ts'
 
-const SETS_ROOT = fileURLToPath(new URL('../../../sets/', import.meta.url))
-const BUILT = buildSetsRoot(SETS_ROOT)
-const NAMESPACES = BUILT.map(item => item.artifact)
-const LEXICONS = loadSetsLexicons(SETS_ROOT)
+const NAMESPACES: IconifyJSON[] = [
+  {
+    prefix: 'example',
+    width: 24,
+    height: 24,
+    info: { name: 'Example' },
+    icons: {
+      'arrow-right': { body: '<path d="M4 11 H13.5 V6.5 L21.5 12 L13.5 17.5 V13 H4 Z" fill="currentColor"/>' },
+      'check': { body: '<path d="M9.5 17.5 L20 7 L21.2 8.2 L9.5 19.9 L2.8 13.2 L4 12 Z" fill="currentColor"/>' },
+    },
+    aliases: {
+      tick: { parent: 'check' },
+    },
+  },
+  {
+    prefix: 'interface',
+    width: 24,
+    height: 24,
+    info: { name: 'Interface' },
+    icons: {
+      heart: { body: '<path d="M12 21 C8 17.5 3 13.5 3 8.5 C3 5.5 5.5 3 8.5 3 C10.2 3 11.4 3.8 12 5 C12.6 3.8 13.8 3 15.5 3 C18.5 3 21 5.5 21 8.5 C21 13.5 16 17.5 12 21 Z M12 18.2 C15 15.3 19 12 19 8.5 C19 6.6 17.4 5 15.5 5 C13.8 5 12.6 5.8 12 7.2 C11.4 5.8 10.2 5 8.5 5 C6.6 5 5 6.6 5 8.5 C5 12 9 15.3 12 18.2 Z" fill="currentColor"/>' },
+    },
+  },
+]
+const LEXICONS = [] as never
 
 const HEART_CHECK_SEMANTICS = {
   senses: [

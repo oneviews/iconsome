@@ -18,7 +18,7 @@ M4 **命名空间静态预览与文档站点**：将 `sets/` 中各命名空间�
 - **跨应用深链**：图标详情弹窗提供「在 Draw 中编辑」(`draw/?icon=prefix:name`) 与「在 Compose 中使用」(`compose/?namespace=prefix&add=prefix:name`)；命名空间页提供「在 Compose 中打开」(`compose/?namespace=prefix`)，链接按站点地址与 hash 路由安全解析。
 - **M49 门户与详情体验升级**：首页新增快捷操作（浏览全部图标/管理命名空间/Draw/Compose）与更清晰的 hero 描述；首页与 `#/icons` 增加可移除的 active filter chips（搜索/分类/标签/色彩/许可/类型），空结果使用共享 `.ui-empty` 状态；搜索输入接入 `.ui-input`，按钮/焦点环/卡片/筛选栏消费共享 `--ui-*` 令牌；图标详情弹窗在 ≤640px 下全屏化并优化滚动与换行，键盘/焦点可见。
 - **语义展示**：若存在 `sets/<prefix>/lexicon.json` 或派生字清单中的语义记录，图标详情弹窗展示语义义项（多语言标签）、角色、锚点与相关项；别名继承规范字形语义。
-- **派生字与表达式**：构建期加载 `derived/registry.json` 生成 `derived` 命名空间、预览、语义与表达式元数据；详情弹窗展示派生表达式（过期时提示 stale），提供「复制表达式」「复制表达式链接」（`compose/?expr=...`）、造字工作台入口与 built derived 的「在 Draw 中编辑」入口（`draw/?icon=derived:name`）；同源读取 Compose 保存在 `localStorage` 的本地派生字（`local` 命名空间）并合并预览/语义/表达式元数据，本地派生字仅提供 Compose 入口。
+- **派生字与表达式**：构建期加载 `derived/registry.json`（存在时）生成 `derived` 命名空间、预览、语义与表达式元数据（当前仓库无派生字时不生成 derived 命名空间）；详情弹窗展示派生表达式（过期时提示 stale），提供「复制表达式」「复制表达式链接」（`compose/?expr=...`）、造字工作台入口与 built derived 的「在 Draw 中编辑」入口（`draw/?icon=derived:name`）；同源读取 Compose 保存在 `localStorage` 的本地派生字（`local` 命名空间）并合并预览/语义/表达式元数据，本地派生字仅提供 Compose 入口。
 - **图标详情弹窗**：SVG 预览支持预览尺寸切换（16 / 24 / 32 / 48 / 64 px，写入 `localStorage` 的 `iconsome-site-preview-size`，背景随明暗主题变量适配）、`prefix:name` 引用、尺寸 / 隐藏 / 别名说明、SVG 源码预览；可一键复制引用、图标深链、Iconify 用法（`<span class="iconify" data-icon="prefix:name"></span>`）、SVG 资源链接、HTML 片段（含 `data-width` / `data-height` / `aria-hidden`）、JSON 描述（reference/name/body/width/height 及别名/隐藏信息）、SVG 源码或 body，并可下载 SVG 与命名空间 JSON，带复制结果提示。
 - **静态资源直链**：站点构建时为每个图标/别名输出 `icons/<prefix>/<name>.svg` 独立 SVG，为每个命名空间（含 `derived`）输出 `icons/<prefix>/iconify.json` 完整清单，并输出 `/icons/collections.json` 集合索引（含 `source: builtin | derived`、category/tags/palette/author/license 等）与 `icons/metrics.json` 压缩预算报告；开发服务器提供相同路径（不存在返回 404），可直接用于 `<img>`、下载或外部引用。
 - **键盘快捷键**：`/` 聚焦当前视图搜索框并全选（在输入控件内不触发）；`Esc` 关闭图标弹窗。
@@ -27,7 +27,7 @@ M4 **命名空间静态预览与文档站点**：将 `sets/` 中各命名空间�
 - **来源标记与本地安全降级（M46）**：`SiteNamespace` / `SiteIcon` 带 `source: builtin | derived | local`，卡片与命名空间页显示「本地 / 派生」徽标；本地命名空间图标使用 data URL 下载 SVG、隐藏静态 JSON 下载与复制 SVG 链接，隐藏 Draw/Compose 跨应用入口（本地派生字保留 Compose 表达式入口），命名空间页隐藏「在 Compose 中打开」。
 - **命名空间管理工作台（M46）**：新增 `#/manage`（本地/只读命名空间列表、新建表单、Iconify JSON 导入、多个 SVG 导入）与 `#/manage/<prefix>`（本地命名空间元信息表单、图标/别名列表与隐藏/删除、条目元数据/重命名表单、SVG 添加/替换、别名新增、导出标准 Iconify JSON、复制 CLI 落库命令、确认删除命名空间；内置/派生集合只读并提供「复制为本地命名空间」fork）；写操作经 `@iconsome/iconify/namespace` 纯函数校验后写入 localStorage，保存成功即重建站点数据并刷新视图，配额/校验/依赖错误通过 toast 提示。
 - **M49 管理工作台 UX 升级**：使用共享 `<dialog class="ui-dialog">` 作为确认弹窗替换原生 `window.confirm`（删除命名空间/条目展示图标、别名与依赖影响摘要）；新建/导入表单增加 `aria-invalid` 字段级内联校验与 `.ui-field__error` 提示；Iconify JSON 与多选 SVG 导入增加图标/别名数量与文件预览确认；导出与 CLI 落库命令升级为独立卡片；删除命名空间移入危险区；管理表单/表格与移动端触控布局消费共享令牌与 `.ui-button` 规范。
-- **数据来源**：开发与构建时通过 Vite 插件调用 `@iconsome/iconify` 的 `buildSetsRoot` 与 `@iconsome/expression/derived-node` 读取 `sets/<prefix>/iconify.json` 与 `derived/registry.json` 生成 `preview`/`lexicons`/`derived` 数据，经 `virtual:iconsome-preview` 注入浏览器；开发服务器监听 `sets/` 与派生字清单变更并自动刷新。
+- **数据来源**：开发与构建时通过 Vite 插件调用 `@iconsome/iconify` 的 `buildSetsRoot` 与 `@iconsome/expression/derived-node` 读取 `sets/<prefix>/iconify.json` 与 `derived/registry.json`（可选）生成 `preview`/`lexicons`/`derived` 数据，经 `virtual:iconsome-preview` 注入浏览器；开发服务器监听 `sets/` 与派生字清单变更并自动刷新。
 - **静态产物**：`vite build` 输出 `dist/` 纯静态文件（`base: './'`，资源相对路径），可直接部署到任意静态托管。
 
 ## 开发

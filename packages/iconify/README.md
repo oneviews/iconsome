@@ -13,7 +13,7 @@ Iconify 命名空间（icon set / `prefix`）的 schema、校验、构建、导�
 - 常量：`ICONIFY_JSON_FILENAME`、`ICONS_DIRECTORY_NAME`、`PREFIX_PATTERN`、`ICON_NAME_PATTERN`、`RESERVED_PREFIXES`、`RESERVED_ICON_NAMES` 等
 - 校验辅助：`validatePrefixName` / `isValidPrefixName`、`validateIconName` / `isValidIconName`、`findDuplicatePrefixes`、`findIconNameConflicts`
 - 路径辅助：`getNamespacePaths(prefix, setsRoot?)`
-- 示例：`EXAMPLE_ICONIFY_JSON`（与 [`sets/example/iconify.json`](../../sets/example/iconify.json) 保持一致）
+- 示例：`EXAMPLE_ICONIFY_JSON`（库内类型化示例常量，独立于仓库 `sets/` 数据）
 
 ## 纯命名空间内核（浏览器安全子路径）
 
@@ -111,7 +111,7 @@ node packages/iconify/src/cli.ts list acme
 
 ```sh
 pnpm validate:sets                                  # 校验仓库根目录 sets/（CI 使用，启用 --require-contours）
-node packages/iconify/src/cli.ts sets/example       # 校验单个命名空间或 sets 根目录
+node packages/iconify/src/cli.ts sets/one           # 校验单个命名空间或 sets 根目录
 node packages/iconify/src/cli.ts --require-contours sets  # 强制 outline 轮廓策略
 node packages/iconify/src/cli.ts --json sets        # JSON 输出
 ```
@@ -136,7 +136,7 @@ node packages/iconify/src/cli.ts --json sets        # JSON 输出
 ```sh
 pnpm build:sets                    # 构建仓库 sets/ → 根目录 dist/iconify/
 pnpm sync:sets                     # 构建并把规范化 iconify.json 写回 sets/<prefix>/iconify.json
-node packages/iconify/src/cli.ts build --out dist/iconify --write sets/example
+node packages/iconify/src/cli.ts build --out dist/iconify --write sets/one
 ```
 
 - 选项：`--out <dir>`（默认 `dist/iconify`，相对当前目录 / `INIT_CWD`）、`--write`（同步源 `sets/<prefix>/iconify.json`）、`-h/--help`、路径参数（命名空间目录或 sets 根目录，默认仓库 `sets/`）。
