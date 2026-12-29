@@ -217,7 +217,7 @@ site     ──▶ iconify, lexicon, expression, ui
     - draw 视觉与信息层级精修（[#290](https://github.com/oneviews/iconsome/issues/290)）· ✅ 已完成
     - draw 快捷键、引导与可访问性打磨（[#289](https://github.com/oneviews/iconsome/issues/289)）· ✅ 已完成
   - M51 compose 编辑器 UX 精修
-    - compose 布局、视觉统一与响应式（[#295](https://github.com/oneviews/iconsome/issues/295)）· ⏳ 待开始
+    - compose 布局、视觉统一与响应式（[#295](https://github.com/oneviews/iconsome/issues/295)）· ✅ 已完成
     - compose 图层/表达式/导出交互精修（[#296](https://github.com/oneviews/iconsome/issues/296)）· ⏳ 待开始
   - M52 UI/UX 验收与发布
     - 跨应用视觉/可访问性验收、文档与发布（[#297](https://github.com/oneviews/iconsome/issues/297)）· ⏳ 待开始

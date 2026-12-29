@@ -209,6 +209,7 @@ const SHELL_HTML = `
           <button type="button" class="mini-button" data-view-action="zoom-in" title="放大（Ctrl/Cmd++）" aria-label="放大">+</button>
           <button type="button" class="mini-button" data-view-action="fit" title="适应画布（Ctrl/Cmd+0）">适应</button>
           <button type="button" class="mini-button snap-toggle" data-view-action="toggle-snap" title="网格吸附（4 单位）" aria-pressed="true">吸附 4</button>
+          <button type="button" class="mini-button inspector-toggle" data-action="toggle-inspector" aria-pressed="true" title="显示/隐藏图层面板">图层</button>
         </div>
       </div>
       <div class="canvas-stage" data-role="canvas-stage">
@@ -319,6 +320,8 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   const searchInput = queryElement<HTMLInputElement>(root, '[data-role="icon-search"]')
   const browserMeta = queryElement<HTMLElement>(root, '[data-role="browser-meta"]')
   const iconGrid = queryElement<HTMLElement>(root, '[data-role="icon-grid"]')
+  const workspace = queryElement<HTMLElement>(root, 'main.workspace')
+  const inspectorToggleButton = queryElement<HTMLButtonElement>(root, '[data-action="toggle-inspector"]')
   const canvasStage = queryElement<HTMLElement>(root, '[data-role="canvas-stage"]')
   const canvasHost = queryElement<HTMLElement>(root, '[data-role="canvas-host"]')
   const expressionInput = queryElement<HTMLTextAreaElement>(root, '[data-role="expression-input"]')
@@ -2032,6 +2035,11 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     const action = button?.getAttribute('data-layer-action')
     if (action === 'up' || action === 'down' || action === 'top' || action === 'bottom')
       state.reorderSelected(action)
+  })
+
+  inspectorToggleButton.addEventListener('click', () => {
+    const collapsed = workspace.classList.toggle('is-inspector-collapsed')
+    inspectorToggleButton.setAttribute('aria-pressed', String(!collapsed))
   })
 
   undoButton.addEventListener('click', () => {
