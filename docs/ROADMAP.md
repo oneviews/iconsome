@@ -340,12 +340,12 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. **图标关联高亮与 Fisheye 拓扑图谱**（Epic [#319](https://github.com/oneviews/iconsome/issues/319)，Area docs）· 🚧 进行中
+1. **图标关联高亮与 Fisheye 拓扑图谱**（Epic [#319](https://github.com/oneviews/iconsome/issues/319)，Area docs）· ✅ 已完成
    - M55 关系引擎与构建期关系索引（[#320](https://github.com/oneviews/iconsome/issues/320)）· ✅ 已完成
    - M56 网格悬停/聚焦关联高亮与详情关联（[#321](https://github.com/oneviews/iconsome/issues/321)）· ✅ 已完成
-   - M57 Fisheye 图谱视图（M57-1 [#322](https://github.com/oneviews/iconsome/issues/322) / M57-2 [#323](https://github.com/oneviews/iconsome/issues/323)）· 🚧 进行中
-     - M57-1 图谱基础路由/入口/懒加载/邻域布局/边节点/聚焦· ✅ 已完成
-     - M57-2 关系/搜索/层级/fisheye 透镜/历史/缩放/移动端/无障碍/文档与验收· ⏳ 待开始
+   - M57 Fisheye 图谱视图（M57-1 [#322](https://github.com/oneviews/iconsome/issues/322) / M57-2 [#323](https://github.com/oneviews/iconsome/issues/323)）· ✅ 已完成
+     - M57-1 图谱基础路由/入口/懒加载/邻域布局/边节点/聚焦 · ✅ 已完成
+     - M57-2 关系/搜索/层级/fisheye 透镜/历史/缩放/移动端/无障碍/文档与验收 · ✅ 已完成
 2. **图标库按需加载与首屏打包拆分**（Milestone M54，Task [#316](https://github.com/oneviews/iconsome/issues/316)）· ✅ 已完成
    - 拆分 site/compose 的大体积命名空间数据：site 元数据优先 + 按路由 fetch 静态命名空间 JSON，compose 改为 fetch 命名空间资产；首屏 JS 显著降低。
 3. **Carbon 图标集完整导入与示例清理**（Epic [#309](https://github.com/oneviews/iconsome/issues/309)，数据说明 [sets/one/README.md](../sets/one/README.md)）· ✅ 已完成
@@ -421,7 +421,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 > draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；draw 编辑体验升级（Epic #215）M33–M36 已全部完成；compose 输出与资产闭环增强（Epic #230）M37–M38 已全部完成；outline 轮廓化规范与 stroke-to-outline（Epic #243）M39–M42 已全部完成；标准轮廓图标替换（M43）已完成。命名空间增删改查（CRUD）能力与站点工作台（Epic #264，M44–M47）已全部完成，计划见 [NAMESPACE_CRUD_PLAN.md](NAMESPACE_CRUD_PLAN.md)。Carbon 图标集完整导入与示例清理（Epic #309，M53）已完成，数据说明见 [sets/one/README.md](../sets/one/README.md)。跨应用 UI/UX 设计系统与体验升级（Epic #287，M48–M52）已全部完成，计划与验收记录见 [UI_UX_DESIGN_PLAN.md](UI_UX_DESIGN_PLAN.md)。
 
-> 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。Carbon 图标集导入与示例清理（Epic #309，M53）已完成，当前完整图标集为 `sets/one`（2789 图标 + 19 别名，24×24，Apache-2.0）；图标库按需加载与打包拆分（M54）已完成；图标关联高亮与 Fisheye 拓扑图谱（Epic #319，M55–M57）进行中，当前完成 M55；跨应用 UI/UX 设计系统与体验升级（Epic #287，M48–M52）已全部完成；当前无待推进项，新方向须先建 issue 入看板 `Todo` 并经用户确认。
+> 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。Carbon 图标集导入与示例清理（Epic #309，M53）已完成，当前完整图标集为 `sets/one`（2789 图标 + 19 别名，24×24，Apache-2.0）；图标库按需加载与打包拆分（M54）已完成；图标关联高亮与 Fisheye 拓扑图谱（Epic #319，M55–M57）已全部完成；跨应用 UI/UX 设计系统与体验升级（Epic #287，M48–M52）已全部完成；当前无待推进项，新方向须先建 issue 入看板 `Todo` 并经用户确认。
 
 ## 已完成方向：draw 编辑体验升级（Epic #215，M33–M36）
 

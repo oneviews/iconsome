@@ -66,3 +66,9 @@ pnpm --filter @iconsome/site preview  # 预览构建产物
 - 图谱模块 `src/graph.ts` 按需动态加载（构建产物约 13KB / gzip 4.8KB，不进入首页/网格首屏）；加载关系引擎与 `icons/<prefix>/relations.json` 后按根图标（选中图标 / 搜索首项 / 首个可见图标）构建 2 层（可调 2–5）语义/视觉/双关系邻域。
 - 采用确定性径向布局 + SVG 曲线边（semantic 实线 / visual 虚线 / both 加粗）+ 图标节点；支持拖拽平移、滚轮/按钮缩放、复位、关系模式切换、层级切换、fisheye 强度滑杆、历史前进/后退、节点 hover/focus 邻接高亮、点击重根、双击打开图标详情、Search-only 过滤与节点详情。
 - 新增 `src/graph-data.ts` 纯函数（邻域构建/去重/限流、径向布局、fisheye 坐标）与单测；路由 query 支持 `view=graph`。
+
+## M57-2 图谱交互精修与验收（摘要）
+
+- 图谱交互完整化：关系模式（All/Semantic/Visual）、层级 2–5、fisheye 强度滑杆（0–1.4 简化径向透镜）、Search-only、历史前进/后退（最近 30 次）、节点详情面板（引用/类型/分数/深度/详情按钮）、键盘 `Backspace`/`Alt+→`/`0`/`Escape`。
+- 邻域计算增加展开次数上限（默认 24 个节点展开），层级 5 节点仍受 96 上限控制；实测 2789 图标关系引擎初始化约 36ms、首次相关查询约 20ms、命中缓存约 0.02ms，图谱邻域构建约 90–130ms（热缓存）。
+- 移动端/深浅主题与 reduced-motion 复核：375px 无横向溢出、触控点击重根正常、HUD/检查器不遮挡；懒加载 `graph` chunk 约 13KB（gzip 4.8KB），首页入口 JS 约 145KB（gzip 42KB）。

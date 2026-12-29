@@ -36,6 +36,7 @@ export interface GraphBuildOptions {
   levels?: number
   branchLimit?: number
   maxNodes?: number
+  expansionLimit?: number
   searchMatches?: ReadonlySet<string>
   searchOnly?: boolean
 }
@@ -45,6 +46,7 @@ export const GRAPH_MAX_LEVELS = 5
 export const GRAPH_DEFAULT_LEVELS = 2
 export const GRAPH_DEFAULT_BRANCH_LIMIT = 6
 export const GRAPH_DEFAULT_MAX_NODES = 96
+export const GRAPH_DEFAULT_EXPANSION_LIMIT = 24
 
 /** Builds a bounded multi-hop relation neighborhood around the root icon. */
 export function buildGraphData(options: GraphBuildOptions): GraphData {
@@ -57,6 +59,7 @@ export function buildGraphData(options: GraphBuildOptions): GraphData {
   const levels = Math.max(GRAPH_MIN_LEVELS, Math.min(GRAPH_MAX_LEVELS, Math.floor(options.levels ?? GRAPH_DEFAULT_LEVELS)))
   const branchLimit = Math.max(1, Math.floor(options.branchLimit ?? GRAPH_DEFAULT_BRANCH_LIMIT))
   const maxNodes = Math.max(1, Math.floor(options.maxNodes ?? GRAPH_DEFAULT_MAX_NODES))
+  const expansionLimit = Math.max(1, Math.floor(options.expansionLimit ?? GRAPH_DEFAULT_EXPANSION_LIMIT))
   const mode: RelationMode = options.mode ?? 'all'
   const searchMatches = options.searchMatches && options.searchMatches.size > 0
     ? options.searchMatches
@@ -81,10 +84,14 @@ export function buildGraphData(options: GraphBuildOptions): GraphData {
   const queue: Array<{ name: string, depth: number }> = [
     { name: root, depth: 0 },
   ]
+  let expansions = 0
   for (let index = 0; index < queue.length; index++) {
     const current = queue[index]!
     if (current.depth >= levels)
       continue
+    if (expansions >= expansionLimit)
+      break
+    expansions++
     const related = engine.findRelated(current.name, {
       mode,
       limit: branchLimit,

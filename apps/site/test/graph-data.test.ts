@@ -79,6 +79,16 @@ test('builds bounded multi-hop graph neighborhoods and dedupes edges', () => {
   })
   assert.equal(limited.nodes.length, 2)
 
+  const capped = buildGraphData({
+    engine,
+    rootName: 'arrow-up',
+    levels: 5,
+    branchLimit: 3,
+    expansionLimit: 1,
+  })
+  assert.ok(capped.nodes.length <= 4)
+  assert.ok(capped.nodes.length > 1)
+
   const empty = buildGraphData({ engine, rootName: 'missing', levels: 2 })
   assert.deepEqual(empty, { root: null, nodes: [], edges: [] })
   assert.deepEqual(buildGraphData({ engine, rootName: null }), { root: null, nodes: [], edges: [] })
