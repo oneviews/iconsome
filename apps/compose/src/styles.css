@@ -1119,3 +1119,152 @@ select {
     padding: var(--ui-space-3);
   }
 }
+
+/* M51 compose interactions */
+.export-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  align-items: center;
+  padding: 3px 6px;
+  background: var(--ui-color-surface-muted);
+  border: 1px solid var(--ui-color-border);
+  border-radius: var(--ui-radius-md);
+}
+
+.export-toolbar-group .dimension-field span {
+  font-size: var(--ui-text-xs);
+  color: var(--ui-color-muted);
+}
+
+.expression-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  align-items: center;
+  margin-top: var(--ui-space-2);
+  font-size: var(--ui-text-xs);
+  color: var(--ui-color-muted);
+}
+
+.expression-examples .mini-button {
+  min-height: 26px;
+  padding: 2px var(--ui-space-2);
+  font-size: var(--ui-text-xs);
+}
+
+.confirm-dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: var(--ui-space-5);
+  color: var(--ui-color-text);
+  background: var(--ui-color-surface);
+  border: 1px solid var(--ui-color-border);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-lg);
+}
+
+.confirm-dialog::backdrop {
+  background: var(--ui-color-overlay-strong);
+}
+
+.confirm-message {
+  margin: 0;
+  font-size: var(--ui-text-md);
+  line-height: var(--ui-leading-normal);
+  color: var(--ui-color-muted);
+}
+
+.shortcut-dialog {
+  width: min(760px, calc(100vw - 32px));
+  max-height: min(82vh, 720px);
+  padding: var(--ui-space-5);
+  color: var(--ui-color-text);
+  background: var(--ui-color-surface);
+  border: 1px solid var(--ui-color-border);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-lg);
+}
+
+.shortcut-dialog::backdrop {
+  background: var(--ui-color-overlay-strong);
+}
+
+.shortcut-dialog-head {
+  display: flex;
+  gap: var(--ui-space-3);
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--ui-space-4);
+}
+
+.shortcut-dialog-head .ui-dialog__title {
+  margin: 0;
+}
+
+.shortcut-groups {
+  display: grid;
+  gap: var(--ui-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.shortcut-group h3 {
+  margin: 0 0 var(--ui-space-2);
+  font-size: var(--ui-text-xs);
+  font-weight: var(--ui-weight-semibold);
+  color: var(--ui-color-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.shortcut-group dl {
+  display: grid;
+  gap: var(--ui-space-2);
+  margin: 0;
+}
+
+.shortcut-row {
+  display: grid;
+  gap: var(--ui-space-2);
+  grid-template-columns: minmax(90px, auto) 1fr;
+  align-items: baseline;
+}
+
+.shortcut-row dt,
+.shortcut-row dd {
+  margin: 0;
+}
+
+.shortcut-row dd {
+  font-size: var(--ui-text-sm);
+  line-height: var(--ui-leading-normal);
+  color: var(--ui-color-muted);
+}
+
+.shortcut-dialog-hint {
+  margin: var(--ui-space-4) 0 0;
+  padding-top: var(--ui-space-3);
+  font-size: var(--ui-text-xs);
+  color: var(--ui-color-muted);
+  border-top: 1px solid var(--ui-color-border);
+}
+
+.compose-app .layer-list .ui-empty {
+  margin: var(--ui-space-3);
+}
+
+@media (max-width: 680px) {
+  .shortcut-dialog {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: var(--ui-space-4);
+  }
+
+  .shortcut-row {
+    grid-template-columns: 1fr;
+    gap: var(--ui-space-1);
+  }
+
+  .export-toolbar-group {
+    width: 100%;
+  }
+}

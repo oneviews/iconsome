@@ -70,3 +70,10 @@ pnpm --filter @iconsome/compose preview  # 预览构建产物
 - compose 在应用样式前引入 `@iconsome/ui/styles.css`，顶栏品牌/主按钮/警告条/焦点环与关键面板、输入、图标卡、表达式区、错误提示、图层选中态、检查器分区、空状态统一消费 `--ui-*` 语义令牌与共享圆角/阴影/间距。
 - 新增窄屏「图层」开关（`[data-action="toggle-inspector"]`）与 `.workspace.is-inspector-collapsed`：≤900px 时图层面板改为右侧覆盖抽屉（`min(300px, 88vw)`）并可显隐，画布保持可用；≤1180px 收窄两侧面板；≤680px 按钮统一 ≥44px 触控高度与画布间距收敛。
 - 表达式输入使用 `--ui-font-mono`/令牌边框与 focus ring；画布/表达式/检查器背景与分隔线统一。
+
+## M51 图层/表达式/导出交互精修（摘要）
+
+- 图层列表空状态升级为 `.ui-empty` 引导卡片；图层行增加 `aria-pressed` 选中状态，选中/聚焦样式统一。
+- 删除选中图层（按钮/Delete 键）改为共享 `<dialog class="ui-dialog confirm-dialog">` 二次确认，展示将删除的图层名/数量并提示可撤销；确认后仍走原 `state.deleteSelected()` 与撤销栈。
+- 表达式面板新增示例按钮（overlay/row/column）一键填入并聚焦输入；导出尺寸与 SVG/PNG 导出/复制按钮归组为 `.export-toolbar-group`。
+- 新增 `apps/compose/src/shortcuts.ts` 与测试：`?` 键/顶栏「快捷键 ?」打开速查对话框（分组展示画布/视图/文件表达式快捷键，`.ui-kbd`、Esc/遮罩/关闭与焦点归还）。

@@ -78,6 +78,7 @@ import {
 } from './handles.ts'
 import { parseComposeLaunch } from './launch.ts'
 import { exportCompositionPng } from './png-export.ts'
+import { renderComposeShortcutsHtml } from './shortcuts.ts'
 import { ComposeState } from './state.ts'
 import {
   clampComposeView,
@@ -147,21 +148,23 @@ const SHELL_HTML = `
       <span class="toolbar-divider" aria-hidden="true"></span>
       <button type="button" class="tool-button" data-action="open" title="打开组合文件（Ctrl/Cmd+O）">打开</button>
       <button type="button" class="tool-button primary" data-action="save" title="保存组合文件（Ctrl/Cmd+S）">保存</button>
-      <label class="dimension-field export-size-field">
-        <span>导出尺寸</span>
-        <select data-role="export-size" aria-label="导出尺寸预设">
-          <option value="original">原始</option>
-          <option value="16">16</option>
-          <option value="24">24</option>
-          <option value="32">32</option>
-          <option value="48">48</option>
-          <option value="64">64</option>
-        </select>
-      </label>
-      <button type="button" class="tool-button" data-action="export-svg" title="导出最终 SVG 文件">导出 SVG</button>
-      <button type="button" class="tool-button" data-action="copy-svg" title="复制 SVG 源码">复制源码</button>
-      <button type="button" class="tool-button" data-action="export-png" title="按导出尺寸导出 PNG 图片">导出 PNG</button>
-      <button type="button" class="tool-button" data-action="copy-png" title="按导出尺寸复制 PNG 到剪贴板">复制 PNG</button>
+      <div class="export-toolbar-group" role="group" aria-label="导出与复制">
+        <label class="dimension-field export-size-field">
+          <span>导出尺寸</span>
+          <select data-role="export-size" aria-label="导出尺寸预设">
+            <option value="original">原始</option>
+            <option value="16">16</option>
+            <option value="24">24</option>
+            <option value="32">32</option>
+            <option value="48">48</option>
+            <option value="64">64</option>
+          </select>
+        </label>
+        <button type="button" class="tool-button" data-action="export-svg" title="导出最终 SVG 文件">导出 SVG</button>
+        <button type="button" class="tool-button" data-action="copy-svg" title="复制 SVG 源码">复制源码</button>
+        <button type="button" class="tool-button" data-action="export-png" title="按导出尺寸导出 PNG 图片">导出 PNG</button>
+        <button type="button" class="tool-button" data-action="copy-png" title="按导出尺寸复制 PNG 到剪贴板">复制 PNG</button>
+      </div>
       <span class="toolbar-divider" aria-hidden="true"></span>
       <label class="dimension-field">
         <span>画布</span>
@@ -175,6 +178,7 @@ const SHELL_HTML = `
       <span class="doc-state" data-role="doc-state"></span>
       <span class="doc-state" data-role="layer-count"></span>
     </div>
+    <button type="button" class="mini-button shortcut-help-button" data-action="open-shortcuts" title="快捷键速查（?）" aria-haspopup="dialog">快捷键 ?</button>
     <button type="button" class="mini-button theme-toggle" data-role="theme-toggle" aria-label="切换主题">主题：跟随系统</button>
   </header>
   <div class="banner" data-role="banner" role="status" hidden></div>
@@ -227,6 +231,12 @@ const SHELL_HTML = `
           </div>
         </div>
         <textarea id="expression-input" class="expression-input" data-role="expression-input" rows="2" spellcheck="false" aria-label="造字表达式" placeholder="例如：overlay(example:check, interface:heart)"></textarea>
+        <div class="expression-examples" aria-label="表达式示例">
+          <span>示例</span>
+          <button type="button" class="mini-button" data-expression-example="overlay(example:check, interface:heart)">overlay 叠加</button>
+          <button type="button" class="mini-button" data-expression-example="row(example:check, interface:heart, gap=2)">row 横排</button>
+          <button type="button" class="mini-button" data-expression-example="column(example:check, interface:heart, gap=2)">column 竖排</button>
+        </div>
         <div class="expression-derived-row">
           <label class="derived-name-field">
             <span>派生字名称</span>
@@ -308,6 +318,15 @@ const SHELL_HTML = `
       </div>
     </aside>
   </main>
+  <dialog class="ui-dialog confirm-dialog" data-role="confirm-dialog" aria-labelledby="compose-confirm-title">
+    <h2 id="compose-confirm-title" class="ui-dialog__title" data-role="confirm-title"></h2>
+    <p class="confirm-message" data-role="confirm-message"></p>
+    <div class="ui-dialog__actions">
+      <button type="button" class="mini-button" data-action="confirm-cancel">取消</button>
+      <button type="button" class="mini-button danger" data-role="confirm-ok" data-action="confirm-ok">确认</button>
+    </div>
+  </dialog>
+  ${renderComposeShortcutsHtml()}
 </div>
 `
 
@@ -362,11 +381,69 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   const layerVisibleInput = queryElement<HTMLInputElement>(root, '[data-layer-field="visible"]')
   const layerLockedInput = queryElement<HTMLInputElement>(root, '[data-layer-field="locked"]')
   const themeToggle = queryElement<HTMLButtonElement>(root, '[data-role="theme-toggle"]')
+  const confirmDialog = queryElement<HTMLDialogElement>(root, '[data-role="confirm-dialog"]')
+  const confirmTitle = queryElement<HTMLElement>(root, '[data-role="confirm-title"]')
+  const confirmMessage = queryElement<HTMLElement>(root, '[data-role="confirm-message"]')
+  const confirmOkButton = queryElement<HTMLButtonElement>(root, '[data-role="confirm-ok"]')
+  const shortcutDialog = queryElement<HTMLDialogElement>(root, '[data-role="shortcut-dialog"]')
+  const expressionExamples = queryElement<HTMLElement>(root, '.expression-examples')
   const prefersDarkQuery = typeof window.matchMedia === 'function'
     ? window.matchMedia('(prefers-color-scheme: dark)')
     : null
   let themePreference: SiteThemePreference = loadSiteThemePreference(readThemeStorage())
   mountWorkbenchNav(queryElement<HTMLElement>(root, '[data-role="app-switcher"]'), 'compose', document)
+  let confirmCallback: (() => void) | null = null
+
+  function openConfirm(options: { title: string, message: string, confirmLabel: string, onConfirm: () => void }): void {
+    confirmTitle.textContent = options.title
+    confirmMessage.textContent = options.message
+    confirmOkButton.textContent = options.confirmLabel
+    confirmCallback = options.onConfirm
+    if (typeof confirmDialog.showModal === 'function') {
+      if (!confirmDialog.open)
+        confirmDialog.showModal()
+      confirmDialog.querySelector<HTMLElement>('[data-action="confirm-cancel"]')?.focus()
+    }
+    else {
+      confirmDialog.setAttribute('open', '')
+    }
+  }
+
+  function closeConfirm(confirmed: boolean): void {
+    const callback = confirmCallback
+    confirmCallback = null
+    if (typeof confirmDialog.close === 'function') {
+      if (confirmDialog.open)
+        confirmDialog.close()
+    }
+    else if (confirmDialog.hasAttribute('open')) {
+      confirmDialog.removeAttribute('open')
+    }
+    if (confirmed && callback)
+      callback()
+  }
+
+  function openShortcuts(): void {
+    if (typeof shortcutDialog.showModal === 'function') {
+      if (!shortcutDialog.open)
+        shortcutDialog.showModal()
+      shortcutDialog.querySelector<HTMLElement>('[data-action="close-shortcuts"]')?.focus()
+    }
+    else {
+      shortcutDialog.setAttribute('open', '')
+    }
+  }
+
+  function closeShortcuts(): void {
+    if (typeof shortcutDialog.close === 'function') {
+      if (shortcutDialog.open)
+        shortcutDialog.close()
+    }
+    else if (shortcutDialog.hasAttribute('open')) {
+      shortcutDialog.removeAttribute('open')
+    }
+    root.querySelector<HTMLElement>('[data-action="open-shortcuts"]')?.focus()
+  }
 
   function readThemeStorage(): ThemeStorageLike | null {
     try {
@@ -395,6 +472,44 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   prefersDarkQuery?.addEventListener('change', () => {
     if (themePreference === 'system')
       applyTheme()
+  })
+  confirmDialog.addEventListener('click', (event) => {
+    const target = event.target instanceof Element
+      ? event.target
+      : null
+    const action = target?.closest('[data-action]')?.getAttribute('data-action')
+    if (action === 'confirm-cancel' || event.target === confirmDialog)
+      closeConfirm(false)
+    else if (action === 'confirm-ok')
+      closeConfirm(true)
+  })
+  confirmDialog.addEventListener('cancel', (event) => {
+    event.preventDefault()
+    closeConfirm(false)
+  })
+  shortcutDialog.addEventListener('click', (event) => {
+    const target = event.target instanceof Element
+      ? event.target
+      : null
+    const action = target?.closest('[data-action]')?.getAttribute('data-action')
+    if (action === 'close-shortcuts' || event.target === shortcutDialog)
+      closeShortcuts()
+  })
+  shortcutDialog.addEventListener('cancel', (event) => {
+    event.preventDefault()
+    closeShortcuts()
+  })
+  root.querySelector<HTMLElement>('[data-action="open-shortcuts"]')?.addEventListener('click', () => openShortcuts())
+  expressionExamples.addEventListener('click', (event) => {
+    const button = (event.target instanceof Element
+      ? event.target
+      : null)?.closest<HTMLElement>('[data-expression-example]')
+    const example = button?.getAttribute('data-expression-example')
+    if (!example)
+      return
+    expressionInput.value = example
+    expressionInput.focus()
+    showExpressionError(null)
   })
 
   const baseNamespaces = options.namespaces
@@ -447,6 +562,22 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   catch (error) {
     showBanner(`组合文档加载失败：${errorMessage(error)}`)
     state = new ComposeState({ width: options.width ?? 48, height: options.height ?? 48 })
+  }
+
+  function requestDeleteSelected(): void {
+    const layers = state.selectedLayers
+    if (layers.length === 0)
+      return
+    const names = layers.slice(0, 3).map(layer => layer.name).join('、')
+    const suffix = layers.length > 3
+      ? ` 等 ${layers.length} 个图层`
+      : ''
+    openConfirm({
+      title: '删除选中图层',
+      message: `将删除 ${names}${suffix}，可通过撤销恢复。`,
+      confirmLabel: '确认删除',
+      onConfirm: () => state.deleteSelected(),
+    })
   }
 
   let dragPreview: DragPreview | null = null
@@ -1122,7 +1253,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   function renderLayerList(): void {
     const document = state.document
     if (document.layers.length === 0) {
-      layerList.innerHTML = '<p class="empty-hint">画布为空，从左侧添加图标</p>'
+      layerList.innerHTML = '<div class="ui-empty"><strong>画布为空</strong><span>从左侧选择图标或拖入画布开始组合。</span></div>'
       return
     }
     // Paint order is bottom → top; show top layers first.
@@ -1160,7 +1291,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       ? ' <span class="layer-locked" title="已锁定">锁定</span>'
       : ''
     const layerId = escapeHtml(layer.id)
-    return `<div class="layer-row${selected ? ' selected' : ''}${issueClass}" data-layer-id="${layerId}" role="button" tabindex="0"${rowTitle}>
+    return `<div class="layer-row${selected ? ' selected' : ''}${issueClass}" data-layer-id="${layerId}" role="button" tabindex="0" aria-pressed="${selected}"${rowTitle}>
       <span class="layer-type">${badge}</span>
       <span class="layer-text">
         <span class="layer-name">${escapeHtml(layer.name)}${hiddenMark}${lockedMark}${issueBadge}</span>
@@ -1996,7 +2127,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
           showBanner('请选择一个分组图层以取消分组')
         break
       case 'delete-selected':
-        state.deleteSelected()
+        requestDeleteSelected()
         break
     }
   })
@@ -2098,8 +2229,22 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   canvasHeightInput.addEventListener('change', commitCanvasSize)
 
   window.addEventListener('keydown', (event) => {
+    if (shortcutDialog.open) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closeShortcuts()
+      }
+      return
+    }
+    if (confirmDialog.open)
+      return
     const target = event.target as HTMLElement | null
     const isEditing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+    if (!isEditing && event.key === '?' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault()
+      openShortcuts()
+      return
+    }
     const mod = event.metaKey || event.ctrlKey
     if (mod && event.key.toLowerCase() === 's') {
       event.preventDefault()
@@ -2164,7 +2309,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     if (event.key === 'Delete' || event.key === 'Backspace') {
       if (state.selectedId) {
         event.preventDefault()
-        state.deleteSelected()
+        requestDeleteSelected()
       }
       return
     }
