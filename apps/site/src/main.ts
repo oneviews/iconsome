@@ -1,5 +1,8 @@
+import type { IconifyJSON } from '@iconsome/iconify/schema'
+import { createPreviewNamespace } from '@iconsome/iconify/preview'
 import previews, { derived as builtDerived, lexicons } from 'virtual:iconsome-preview'
 import { mountSiteApp } from './app.ts'
+import { buildNamespaceAssetPath, resolveSiteAssetUrl } from './assets.ts'
 import { loadLocalDerived } from './local-derived.ts'
 import { loadLocalNamespaces } from './local-namespaces.ts'
 import '@iconsome/ui/styles.css'
@@ -16,6 +19,17 @@ function readStorage(): Storage | null {
   catch {
     return null
   }
+}
+
+async function loadNamespace(prefix: string) {
+  const url = resolveSiteAssetUrl(window.location.href, buildNamespaceAssetPath(prefix))
+  const response = await fetch(url, {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok)
+    throw new Error(`加载命名空间 ${prefix} 失败（HTTP ${response.status}）`)
+  const artifact = await response.json() as IconifyJSON
+  return createPreviewNamespace(artifact)
 }
 
 const storage = readStorage()
@@ -45,4 +59,5 @@ mountSiteApp(root, {
   sources,
   localRecords: localNamespaces.records,
   storage,
+  loadNamespace,
 })

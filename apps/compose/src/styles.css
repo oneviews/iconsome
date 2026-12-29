@@ -1406,3 +1406,13 @@ select {
     min-height: 140px;
   }
 }
+
+.compose-boot {
+  align-items: center;
+  justify-content: center;
+  padding: var(--ui-space-6);
+}
+
+.compose-boot .ui-empty {
+  max-width: 440px;
+}

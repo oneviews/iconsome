@@ -41,3 +41,9 @@ pnpm --filter @iconsome/site preview  # 预览构建产物
 ## M52 验收结论（摘要）
 
 - 三应用共享的浅色 `--ui-color-muted` 调整为 `#5f6672`，站点浅/深色首页与管理台文本对比度均满足 AA；站点在浅/深色 × 375/768/1280/1440 下无横向溢出。
+
+## M54 按需加载与打包拆分（摘要）
+
+- `virtual:iconsome-preview` 改为输出命名空间元数据 + 最多 6 个可见示例图标（并用 `declaredIconCount` / `declaredAliasCount` 保留真实计数），首屏不再内联全部图标 body；Vite 预览构建缓存 `buildOptimizedSets` 结果避免重复构建。
+- 完整命名空间按需通过现有静态资产 `icons/<prefix>/iconify.json` 异步加载（`createPreviewNamespace` 还原 preview）并在本次会话内缓存：首页默认仅加载元数据；首页搜索/筛选、`#/icons` 集合页、`#/<prefix>`、`#/manage/<prefix>` 与图标深链在需要时加载对应命名空间；加载中/失败提供 `.ui-empty` 状态与重试按钮。
+- 构建后首屏 JS 由约 2.8MB（gzip 412KB）降至约 136KB（gzip 39.5KB），完整图标数据保持为独立可缓存 JSON 资产。

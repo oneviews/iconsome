@@ -8,6 +8,7 @@ import { buildSetsRoot, createCollectionEntry, DEFAULT_NAMESPACE_BUDGET, normali
 import { loadSetsLexicons } from '@iconsome/lexicon/node'
 import { defineConfig } from 'vite'
 import { buildIconAssetPath, buildNamespaceAssetPath } from './src/assets.ts'
+import { createSiteMetadataPreview } from './src/site-data.ts'
 
 const VIRTUAL_MODULE_ID = 'virtual:iconsome-preview'
 const RESOLVED_MODULE_ID = `\0${VIRTUAL_MODULE_ID}`
@@ -28,6 +29,11 @@ interface OptimizedSets {
  */
 function previewPlugin(): Plugin {
   const setsDirectory = fileURLToPath(new URL('../../sets', import.meta.url))
+  let cached: OptimizedSets | null = null
+  const getOptimized = (): OptimizedSets => {
+    cached ??= buildOptimizedSets(setsDirectory)
+    return cached
+  }
   return {
     name: 'iconsome-preview',
     resolveId(id: string): string | undefined {
@@ -38,8 +44,9 @@ function previewPlugin(): Plugin {
     load(id: string): string | null {
       if (id !== RESOLVED_MODULE_ID)
         return null
-      const optimized = buildOptimizedSets(setsDirectory)
-      return `export const previews = ${JSON.stringify(optimized.previews)}\nexport const lexicons = ${JSON.stringify(optimized.lexicons)}\nexport const derived = ${JSON.stringify(optimized.derived)}\nexport default previews`
+      const optimized = getOptimized()
+      const previews = optimized.previews.map(preview => createSiteMetadataPreview(preview))
+      return `export const previews = ${JSON.stringify(previews)}\nexport const lexicons = ${JSON.stringify(optimized.lexicons)}\nexport const derived = ${JSON.stringify(optimized.derived)}\nexport default previews`
     },
     configureServer(server): void {
       server.middlewares.use((req, res, next) => {
@@ -61,7 +68,7 @@ function previewPlugin(): Plugin {
           return
         }
         try {
-          const files = buildOptimizedSets(setsDirectory).files
+          const files = getOptimized().files
           const content = files.get(path)
           if (content === undefined) {
             res.statusCode = 404
@@ -87,6 +94,7 @@ function previewPlugin(): Plugin {
       const handleChange = (file: string): void => {
         if (file !== DERIVED_MANIFEST_PATH && file !== setsDirectory && !file.startsWith(`${setsDirectory}/`))
           return
+        cached = null
         const module = server.moduleGraph.getModuleById(RESOLVED_MODULE_ID)
         if (module)
           server.moduleGraph.invalidateModule(module)
@@ -99,7 +107,7 @@ function previewPlugin(): Plugin {
       server.watcher.on('unlinkDir', handleChange)
     },
     generateBundle() {
-      const files = buildOptimizedSets(setsDirectory).files
+      const files = getOptimized().files
       for (const [fileName, source] of files) {
         this.emitFile({
           type: 'asset',

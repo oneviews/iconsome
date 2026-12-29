@@ -205,11 +205,13 @@ site     ──▶ iconify, lexicon, expression, ui
     - 站点命名空间管理工作台 UI（[#274](https://github.com/oneviews/iconsome/issues/274)）· ✅ 已完成
   - M47 闭环文档与端到端验证
     - 闭环文档、changeset 与端到端验证（[#275](https://github.com/oneviews/iconsome/issues/275)）· ✅ 已完成
+- **新增已完成任务（M54）**：图标库按需加载与首屏打包拆分（Task [#316](https://github.com/oneviews/iconsome/issues/316)，Milestone M54）· ✅ 已完成
+  - site 元数据优先 + 按路由 fetch 静态命名空间 JSON；compose 入口改为 fetch 命名空间资产（构建/开发提供 `icons/<prefix>/iconify.json`），首屏 JS 显著下降。
 - **当前 Todo 波次（已完成）**：Carbon 图标集完整导入与示例清理（Epic [#309](https://github.com/oneviews/iconsome/issues/309)，计划见 [sets/one/README.md](sets/one/README.md)）
   - M53 Carbon 图标集导入与示例清理
     - 导入 Carbon 2644 图标到 prefix one（[#310](https://github.com/oneviews/iconsome/issues/310)）· ✅ 已完成（实际含 hidden 共 2789 图标 + 19 别名）
     - 清除示例命名空间/派生字并更新测试与文档（[#311](https://github.com/oneviews/iconsome/issues/311)）· ✅ 已完成
-- **当前 Todo 队列**：暂无待推进项（Epic #309 / M53 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 队列**：暂无待推进项（Epic #309 / M53、M54 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **已完成方向**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52）已全部完成，计划与验收见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 

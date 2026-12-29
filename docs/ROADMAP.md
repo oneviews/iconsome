@@ -340,11 +340,13 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. **Carbon 图标集完整导入与示例清理**（Epic [#309](https://github.com/oneviews/iconsome/issues/309)，数据说明 [sets/one/README.md](../sets/one/README.md)）· ✅ 已完成
+1. **图标库按需加载与首屏打包拆分**（Milestone M54，Task [#316](https://github.com/oneviews/iconsome/issues/316)）· ✅ 已完成
+   - 拆分 site/compose 的大体积命名空间数据：site 元数据优先 + 按路由 fetch 静态命名空间 JSON，compose 改为 fetch 命名空间资产；首屏 JS 显著降低。
+2. **Carbon 图标集完整导入与示例清理**（Epic [#309](https://github.com/oneviews/iconsome/issues/309)，数据说明 [sets/one/README.md](../sets/one/README.md)）· ✅ 已完成
    - M53 Carbon 图标集导入与示例清理
      - 导入 Carbon 图标集到 prefix `one`（#310）· ✅ 已完成（2789 图标 + 19 别名，含 145 hidden，24×24，Apache-2.0）
      - 清除示例命名空间/派生字并更新测试与文档（#311）· ✅ 已完成
-2. **跨应用 UI/UX 设计系统与体验升级**（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，计划 [UI_UX_DESIGN_PLAN.md](UI_UX_DESIGN_PLAN.md)）· ✅ 已完成
+3. **跨应用 UI/UX 设计系统与体验升级**（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，计划 [UI_UX_DESIGN_PLAN.md](UI_UX_DESIGN_PLAN.md)）· ✅ 已完成
    - 落盘 UI/UX 设计计划、CSS 规范与看板编排（#288）· 随规划 PR 合并
    - M48 UI/UX 设计基座
      - `@iconsome/ui` 设计令牌与共享组件基座（#293）· ✅ 已完成
@@ -360,7 +362,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
      - compose 图层/表达式/导出交互精修（#296）· ✅ 已完成
    - M52 UI/UX 验收与发布
      - 跨应用视觉/可访问性验收、文档与发布（#297）· ✅ 已完成
-3. **命名空间增删改查（CRUD）能力与站点工作台**（Epic [#264](https://github.com/oneviews/iconsome/issues/264)，计划 [NAMESPACE_CRUD_PLAN.md](NAMESPACE_CRUD_PLAN.md)）· ✅ 已完成
+4. **命名空间增删改查（CRUD）能力与站点工作台**（Epic [#264](https://github.com/oneviews/iconsome/issues/264)，计划 [NAMESPACE_CRUD_PLAN.md](NAMESPACE_CRUD_PLAN.md)）· ✅ 已完成
    - 落盘命名空间 CRUD 计划与看板编排（#265）· 随规划 PR 合并
    - M44 命名空间纯内核与查询导出基座
      - 命名空间纯内核与共享搜索模块（#266）· ✅ 已完成
@@ -375,7 +377,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
      - 站点命名空间管理工作台 UI（#274）· ✅ 已完成
    - M47 闭环文档与端到端验证
      - 闭环文档、changeset 与端到端验证（#275）· ✅ 已完成
-4. **outline 轮廓化规范与 stroke-to-outline**（Epic [#243](https://github.com/oneviews/iconsome/issues/243)，计划 [OUTLINE_CONTOUR_PLAN.md](OUTLINE_CONTOUR_PLAN.md)）· ✅ 已完成
+5. **outline 轮廓化规范与 stroke-to-outline**（Epic [#243](https://github.com/oneviews/iconsome/issues/243)，计划 [OUTLINE_CONTOUR_PLAN.md](OUTLINE_CONTOUR_PLAN.md)）· ✅ 已完成
    - 落盘 outline 轮廓化规范与计划（#244）· ✅ 已完成
    - M39 轮廓几何基座
      - M39 轮廓几何基座：下沉多边形内核与轮廓绕向模型（#246）· ✅ 已完成
@@ -386,34 +388,34 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
      - M41 draw 轮廓化操作与导出选项（#253）· ✅ 已完成
    - M42 资产迁移与校验
      - M42 资产迁移与仓库级轮廓校验（#258）· ✅ 已完成
-5. **compose 输出与资产闭环增强**（Epic [#230](https://github.com/oneviews/iconsome/issues/230)）· ✅ 已完成
+6. **compose 输出与资产闭环增强**（Epic [#230](https://github.com/oneviews/iconsome/issues/230)）· ✅ 已完成
    - M37 compose 导出预设与 PNG 导出
      - compose 导出尺寸预设与 SVG 输出（#231）· ✅ 已完成
      - compose PNG 导出与剪贴板交付（#232）· ✅ 已完成
    - M38 派生字资产导入导出闭环
      - compose 导出 local 派生字清单与命名空间文件（#237）· ✅ 已完成
      - compose 导入派生字清单合并到 local 命名空间（#238）· ✅ 已完成
-6. **draw 编辑体验升级**（Epic [#215](https://github.com/oneviews/iconsome/issues/215)，计划 [DRAW_EDITOR_UX_PLAN.md](DRAW_EDITOR_UX_PLAN.md)，评估 [NUXT_UI_EVALUATION.md](NUXT_UI_EVALUATION.md)）· ✅ 已完成
+7. **draw 编辑体验升级**（Epic [#215](https://github.com/oneviews/iconsome/issues/215)，计划 [DRAW_EDITOR_UX_PLAN.md](DRAW_EDITOR_UX_PLAN.md)，评估 [NUXT_UI_EVALUATION.md](NUXT_UI_EVALUATION.md)）· ✅ 已完成
    - 落盘计划与 Nuxt UI 评估（#216）· 随规划 PR 合并
    - M33 draw 双模式编辑（整体 / 节点）（#217）· ✅ 已完成
    - M34 draw 编辑器四区布局重构（#218）· ✅ 已完成
    - M35 draw 移动步长与吸附偏好（#219）· ✅ 已完成
    - M36 draw Google Material keylines 辅助线（#220）· ✅ 已完成
-7. **draw path-first 编辑器打磨**（Epic [#197](https://github.com/oneviews/iconsome/issues/197)，计划 [DRAW_PATH_POLISH_PLAN.md](DRAW_PATH_POLISH_PLAN.md)）· ✅ 已完成
+8. **draw path-first 编辑器打磨**（Epic [#197](https://github.com/oneviews/iconsome/issues/197)，计划 [DRAW_PATH_POLISH_PLAN.md](DRAW_PATH_POLISH_PLAN.md)）· ✅ 已完成
    - 落盘计划与看板编排（#203）· ✅ 已完成
    - M28 draw 编辑内核与 path 真相（#198）· ✅ 已完成
    - M29 draw 节点与子路径编辑补齐（#199）· ✅ 已完成
    - M30 draw 钢笔与路径创建（#200）· ✅ 已完成
    - M31 draw 元素管理、变换与尺寸精修（#201）· ✅ 已完成
    - M32 draw 导出度量与命名空间/派生字闭环（#202）· ✅ 已完成
-8. **标准轮廓图标替换**（M43，Task [#261](https://github.com/oneviews/iconsome/issues/261)）· ✅ 已完成
+9. **标准轮廓图标替换**（M43，Task [#261](https://github.com/oneviews/iconsome/issues/261)）· ✅ 已完成
    - 以统一标准重制 `sets/example`、`sets/interface`、`sets/brand` 全部 12 个图标并同步派生字/测试/文档（历史：这些示例集合已由 M53 清除，当前完整图标集为 `sets/one`）
 
 > 已完成的 Path-first 与造字组合语言（Epic #172）M22–M27 见 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
 > draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；draw 编辑体验升级（Epic #215）M33–M36 已全部完成；compose 输出与资产闭环增强（Epic #230）M37–M38 已全部完成；outline 轮廓化规范与 stroke-to-outline（Epic #243）M39–M42 已全部完成；标准轮廓图标替换（M43）已完成。命名空间增删改查（CRUD）能力与站点工作台（Epic #264，M44–M47）已全部完成，计划见 [NAMESPACE_CRUD_PLAN.md](NAMESPACE_CRUD_PLAN.md)。Carbon 图标集完整导入与示例清理（Epic #309，M53）已完成，数据说明见 [sets/one/README.md](../sets/one/README.md)。跨应用 UI/UX 设计系统与体验升级（Epic #287，M48–M52）已全部完成，计划与验收记录见 [UI_UX_DESIGN_PLAN.md](UI_UX_DESIGN_PLAN.md)。
 
-> 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。Carbon 图标集导入与示例清理（Epic #309，M53）已完成，当前完整图标集为 `sets/one`（2789 图标 + 19 别名，24×24，Apache-2.0）；跨应用 UI/UX 设计系统与体验升级（Epic #287，M48–M52）已全部完成；当前无待推进项，新方向须先建 issue 入看板 `Todo` 并经用户确认。
+> 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。Carbon 图标集导入与示例清理（Epic #309，M53）已完成，当前完整图标集为 `sets/one`（2789 图标 + 19 别名，24×24，Apache-2.0）；图标库按需加载与打包拆分（M54）已完成；跨应用 UI/UX 设计系统与体验升级（Epic #287，M48–M52）已全部完成；当前无待推进项，新方向须先建 issue 入看板 `Todo` 并经用户确认。
 
 ## 已完成方向：draw 编辑体验升级（Epic #215，M33–M36）
 
