@@ -78,6 +78,7 @@ site     ──▶ iconify, lexicon, ui
 - outline 轮廓化规范与 stroke-to-outline：[docs/OUTLINE_CONTOUR_PLAN.md](docs/OUTLINE_CONTOUR_PLAN.md)（M39–M42：轮廓几何基座、stroke-to-outline 内核、编辑器/表达式接入、资产迁移）
 - 命名空间增删改查（CRUD）能力计划：[docs/NAMESPACE_CRUD_PLAN.md](docs/NAMESPACE_CRUD_PLAN.md)（M44–M47：纯内核与查询导出、写操作与依赖安全、站点工作台、闭环验证）
 - Nuxt UI 引入评估：[docs/NUXT_UI_EVALUATION.md](docs/NUXT_UI_EVALUATION.md)
+- 跨应用 UI/UX 设计系统与体验升级计划：[docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)（M48–M52：原生 CSS 规范与设计令牌、站点/draw/compose 体验升级、验收发布）
 - [贡献指南](CONTRIBUTING.md)
 - [图标与命名空间贡献指南](docs/CONTRIBUTING-ICONS.md)（新增图标 / 新建命名空间 / 校验与构建流程）
 - [站点预览](apps/site/README.md)（静态命名空间预览站点）
