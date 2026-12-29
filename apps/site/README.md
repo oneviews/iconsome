@@ -37,3 +37,7 @@ pnpm --filter @iconsome/site dev      # 启动 Vite 开发服务器
 pnpm --filter @iconsome/site build    # 构建生产产物到 dist/
 pnpm --filter @iconsome/site preview  # 预览构建产物
 ```
+
+## M52 验收结论（摘要）
+
+- 三应用共享的浅色 `--ui-color-muted` 调整为 `#5f6672`，站点浅/深色首页与管理台文本对比度均满足 AA；站点在浅/深色 × 375/768/1280/1440 下无横向溢出。

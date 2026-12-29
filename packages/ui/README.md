@@ -16,3 +16,7 @@
 - `base.css`：`[hidden]` 兜底、`.ui-visually-hidden`、`.ui-kbd`。
 - 三应用 `main.ts` 已统一在应用样式前引入 `@iconsome/ui/styles.css`，应用 `styles.css` 不再重复定义根颜色变量。
 - 规范见 [docs/UI_UX_DESIGN_PLAN.md](../../docs/UI_UX_DESIGN_PLAN.md) 第二节。
+
+## M52 对比度验收修复
+
+- 浅色 `--ui-color-muted` 调整为 `#5f6672`（白底对比度满足 WCAG AA），深色保持 `#94a3b8`；应用内固定白底/深底区域应使用固定适配颜色而非随主题切换的 muted 令牌。

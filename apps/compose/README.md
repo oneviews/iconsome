@@ -77,3 +77,8 @@ pnpm --filter @iconsome/compose preview  # 预览构建产物
 - 删除选中图层（按钮/Delete 键）改为共享 `<dialog class="ui-dialog confirm-dialog">` 二次确认，展示将删除的图层名/数量并提示可撤销；确认后仍走原 `state.deleteSelected()` 与撤销栈。
 - 表达式面板新增示例按钮（overlay/row/column）一键填入并聚焦输入；导出尺寸与 SVG/PNG 导出/复制按钮归组为 `.export-toolbar-group`。
 - 新增 `apps/compose/src/shortcuts.ts` 与测试：`?` 键/顶栏「快捷键 ?」打开速查对话框（分组展示画布/视图/文件表达式快捷键，`.ui-kbd`、Esc/遮罩/关闭与焦点归还）。
+
+## M52 窄屏验收修复（摘要）
+
+- ≤900px 顶栏改为两行网格：品牌/文档名/快捷键/主题一行，工具栏一行横向滚动，避免按钮堆叠占满视口；隐藏应用切换与文档状态文字。
+- ≤680px 工作区改为纵向：命名空间浏览器收为顶部横向图标条，画布占据剩余高度，表达式区限高滚动；画布 SVG 增加 `max-width`/`max-height: 100%` 防止尺寸观测前溢出。

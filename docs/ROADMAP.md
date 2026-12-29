@@ -340,7 +340,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. **跨应用 UI/UX 设计系统与体验升级**（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，计划 [UI_UX_DESIGN_PLAN.md](UI_UX_DESIGN_PLAN.md)）· 🚧 进行中
+1. **跨应用 UI/UX 设计系统与体验升级**（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，计划 [UI_UX_DESIGN_PLAN.md](UI_UX_DESIGN_PLAN.md)）· ✅ 已完成
    - 落盘 UI/UX 设计计划、CSS 规范与看板编排（#288）· 随规划 PR 合并
    - M48 UI/UX 设计基座
      - `@iconsome/ui` 设计令牌与共享组件基座（#293）· ✅ 已完成
@@ -355,7 +355,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
      - compose 布局、视觉统一与响应式（#295）· ✅ 已完成
      - compose 图层/表达式/导出交互精修（#296）· ✅ 已完成
    - M52 UI/UX 验收与发布
-     - 跨应用视觉/可访问性验收、文档与发布（#297）· ⏳ 待开始
+     - 跨应用视觉/可访问性验收、文档与发布（#297）· ✅ 已完成
 2. **命名空间增删改查（CRUD）能力与站点工作台**（Epic [#264](https://github.com/oneviews/iconsome/issues/264)，计划 [NAMESPACE_CRUD_PLAN.md](NAMESPACE_CRUD_PLAN.md)）· ✅ 已完成
    - 落盘命名空间 CRUD 计划与看板编排（#265）· 随规划 PR 合并
    - M44 命名空间纯内核与查询导出基座
@@ -407,9 +407,9 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 > 已完成的 Path-first 与造字组合语言（Epic #172）M22–M27 见 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
-> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；draw 编辑体验升级（Epic #215）M33–M36 已全部完成；compose 输出与资产闭环增强（Epic #230）M37–M38 已全部完成；outline 轮廓化规范与 stroke-to-outline（Epic #243）M39–M42 已全部完成；标准轮廓图标替换（M43）已完成。命名空间增删改查（CRUD）能力与站点工作台（Epic #264，M44–M47）已全部完成，计划见 [NAMESPACE_CRUD_PLAN.md](NAMESPACE_CRUD_PLAN.md)。
+> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；draw 编辑体验升级（Epic #215）M33–M36 已全部完成；compose 输出与资产闭环增强（Epic #230）M37–M38 已全部完成；outline 轮廓化规范与 stroke-to-outline（Epic #243）M39–M42 已全部完成；标准轮廓图标替换（M43）已完成。命名空间增删改查（CRUD）能力与站点工作台（Epic #264，M44–M47）已全部完成，计划见 [NAMESPACE_CRUD_PLAN.md](NAMESPACE_CRUD_PLAN.md)。跨应用 UI/UX 设计系统与体验升级（Epic #287，M48–M52）已全部完成，计划与验收记录见 [UI_UX_DESIGN_PLAN.md](UI_UX_DESIGN_PLAN.md)。
 
-> 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。当前波次为跨应用 UI/UX 设计系统与体验升级（Epic #287，M48–M52）。
+> 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。跨应用 UI/UX 设计系统与体验升级（Epic #287，M48–M52）已全部完成；当前无待推进项，新方向须先建 issue 入看板 `Todo` 并经用户确认。
 
 ## 已完成方向：draw 编辑体验升级（Epic #215，M33–M36）
 

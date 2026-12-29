@@ -1,6 +1,6 @@
 # 跨应用 UI/UX 设计系统与体验升级计划（M48–M52）
 
-状态：规划中（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52 待展开）
+状态：已完成（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52 全部完成并验收）
 规划任务：[Task #288 落盘 UI/UX 设计计划、CSS 规范与看板编排](https://github.com/oneviews/iconsome/issues/288)
 关联评估：[NUXT_UI_EVALUATION.md](NUXT_UI_EVALUATION.md)（当前结论：不引入 Vue/Nuxt/Tailwind）
 
@@ -169,3 +169,29 @@
 6. 破坏性操作走共享 confirm dialog，错误/空/加载/成功状态齐全且文案一致。
 7. `pnpm lint`（含 `lint:css`）通过；无新增硬编码颜色/!important/ID 样式；CSS 规范与 `stylelint.config.mjs` 一致。
 8. 每个里程碑 PR 记录浅/深色 × 断点截图与结论；M52 统一复核。
+
+## 附录 B：M52 视觉/可访问性验收记录
+
+验收时间：2026-12-29。方式：三应用生产构建 + Vite preview，使用浏览器工具在浅/深色 × 375/768/1280/1440 下自动检查横向溢出、可交互控件可访问名称、弹窗标签与滚动、键盘 Esc/焦点归还，以及 `main/header/footer` 可见文本的 WCAG AA 对比度（基于计算样式与祖先背景色）。
+
+### 验收结果
+
+| 应用 | 覆盖视图/交互 | 横向溢出（两主题 × 四宽度） | 可访问名称/弹窗 | 对比度 AA | 结论 |
+| --- | --- | --- | --- | --- | --- |
+| site | `#/`、`#/icons`、`#/interface`、`#/manage`、`#/manage/interface` | 0 项溢出（40 组检查） | 无空名按钮/链接，弹窗带标题 | 浅/深色 `#/` 与 `#/manage` 无失败项 | 通过 |
+| draw | 空白工作区、整体/节点工具、左坞/检查器、快捷键弹窗 | 0 项溢出（8 组检查） | 快捷键原生 `<dialog>` 有标题，Esc 关闭并归还焦点 | 修复深色下固定白底预览尺寸标签对比度后通过 | 通过 |
+| compose | 空画布/图层空状态、表达式示例、导出工具栏分组、快捷键弹窗、删除确认 | 修复后 0 项溢出（8 组检查） | 快捷键/删除确认弹窗均可访问、Esc/取消/确认与焦点归还正常 | 浅/深色无失败项 | 通过 |
+
+### 验收发现并修复的问题
+
+1. **compose ≤900px 顶栏与 ≤680px 工作区**：原顶栏按钮换行堆叠至约 386px，375px 下画布仅约 24px 高且画布 SVG 溢出覆盖顶栏；改为顶栏两行网格（文档名/快捷键/主题 + 可横向滚动的工具栏），隐藏窄屏应用切换与状态文字，≤680px 浏览器面板改为顶部横向图标条，表达式区限高滚动，画布 SVG 增加 `max-width/max-height: 100%` 防护。
+2. **共享浅色 muted 对比度**：`--ui-color-muted` 由 `#6b7280`（白底约 4.41:1）调整为 `#5f6672`，满足 AA；深色保持 `#94a3b8`。
+3. **draw 深色预览尺寸标签**：固定白底预览卡沿用深色 muted 令牌导致约 2.56:1；改为固定深灰 `#4b5563`（深色预览条仍用 `#cbd5e1`）。
+
+### 全量验证
+
+- `pnpm lint`（含 `lint:css` / Stylelint）、`pnpm typecheck`、`pnpm test`：通过
+- `pnpm validate:sets`、`pnpm metrics:icons`、`pnpm check:derived`：通过
+- `pnpm --filter @iconsome/site build`、`pnpm --filter @iconsome/draw build`、`pnpm --filter @iconsome/compose build`：通过
+- `pnpm smoke`（test + validate:sets + metrics:icons + check:derived + 三应用 build）：通过
+- 线上部署与端点验证：由 `deploy.yml` 在合并后执行并校验首页、`/healthz`、静态图标/集合资源及 `/draw/`、`/compose/`
