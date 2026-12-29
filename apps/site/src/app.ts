@@ -144,6 +144,14 @@ const SHELL_HTML = `
       </div>
     </div>
   </dialog>
+  <dialog class="ui-dialog confirm-dialog" data-role="confirm-dialog" aria-labelledby="confirm-dialog-title">
+    <h2 id="confirm-dialog-title" class="ui-dialog__title" data-role="confirm-title"></h2>
+    <p class="confirm-message" data-role="confirm-message"></p>
+    <div class="ui-dialog__actions">
+      <button type="button" class="ui-button" data-action="confirm-cancel">取消</button>
+      <button type="button" class="ui-button ui-button--danger" data-role="confirm-ok" data-action="confirm-ok">确认</button>
+    </div>
+  </dialog>
   <div class="toast" data-role="toast" role="status" hidden></div>
 </div>
 `
@@ -192,6 +200,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   const editDrawLink = queryElement<HTMLAnchorElement>(root, '[data-role="edit-draw"]')
   const useComposeLink = queryElement<HTMLAnchorElement>(root, '[data-role="use-compose"]')
   const toast = queryElement<HTMLElement>(root, '[data-role="toast"]')
+  const confirmDialog = queryElement<HTMLDialogElement>(root, '[data-role="confirm-dialog"]')
+  const confirmTitle = queryElement<HTMLElement>(root, '[data-role="confirm-title"]')
+  const confirmMessage = queryElement<HTMLElement>(root, '[data-role="confirm-message"]')
+  const confirmOkButton = queryElement<HTMLButtonElement>(root, '[data-role="confirm-ok"]')
   const themeToggle = queryElement<HTMLButtonElement>(root, '[data-action="cycle-theme"]')
   const appSwitcher = queryElement<HTMLElement>(root, '[data-role="app-switcher"]')
   mountWorkbenchNav(appSwitcher, 'site', document)
@@ -219,6 +231,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   let namespaceKind: SiteIconKind = 'all'
   let currentIcon: SiteIcon | null = null
   let toastTimer: number | undefined
+  let confirmCallback: (() => void) | null = null
 
   function readThemeStorage(): Storage | null {
     try {
@@ -246,6 +259,64 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     toastTimer = window.setTimeout(() => {
       toast.hidden = true
     }, 2200)
+  }
+
+  function openConfirm(options: { title: string, message: string, confirmLabel: string, danger?: boolean, onConfirm: () => void }): void {
+    confirmTitle.textContent = options.title
+    confirmMessage.textContent = options.message
+    confirmOkButton.textContent = options.confirmLabel
+    confirmOkButton.classList.toggle('ui-button--danger', options.danger === true)
+    confirmOkButton.classList.toggle('ui-button--primary', options.danger !== true)
+    confirmCallback = options.onConfirm
+    if (typeof confirmDialog.showModal === 'function') {
+      if (!confirmDialog.open)
+        confirmDialog.showModal()
+      confirmDialog.querySelector<HTMLElement>('[data-action="confirm-cancel"]')?.focus()
+    }
+    else {
+      confirmDialog.setAttribute('open', '')
+    }
+  }
+
+  function closeConfirm(confirmed: boolean): void {
+    const callback = confirmCallback
+    confirmCallback = null
+    if (typeof confirmDialog.close === 'function') {
+      if (confirmDialog.open)
+        confirmDialog.close()
+    }
+    else if (confirmDialog.hasAttribute('open')) {
+      confirmDialog.removeAttribute('open')
+    }
+    if (confirmed && callback)
+      callback()
+  }
+
+  function setFieldError(form: HTMLFormElement, name: string, message: string | null): void {
+    const field = form.querySelector<HTMLElement>(`[name="${name}"]`)
+    if (field)
+      field.setAttribute('aria-invalid', message ? 'true' : 'false')
+    const wrapper = field?.closest('.filter-field')
+    if (!wrapper)
+      return
+    let error = wrapper.querySelector<HTMLElement>('.ui-field__error')
+    if (!message) {
+      error?.remove()
+      return
+    }
+    if (!error) {
+      error = document.createElement('span')
+      error.className = 'ui-field__error'
+      wrapper.append(error)
+    }
+    error.textContent = message
+  }
+
+  function clearFormErrors(form: HTMLFormElement): void {
+    for (const field of form.querySelectorAll<HTMLElement>('[aria-invalid]'))
+      field.setAttribute('aria-invalid', 'false')
+    for (const error of form.querySelectorAll<HTMLElement>('.ui-field__error'))
+      error.remove()
   }
 
   async function copyText(text: string, message: string): Promise<void> {
@@ -724,13 +795,18 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     const cliCommand = `pnpm iconify import ${prefix} ./${prefix}.iconify.json --mode create`
     view.innerHTML = `<nav class="breadcrumb"><a href="#/manage">← 命名空间管理</a></nav>
       <section class="namespace-header">
-        <div class="namespace-title"><h1>${escapeHtml(namespace.name)}</h1><code class="prefix-chip">${escapeHtml(namespace.prefix)}</code>${renderSourceBadge('local')}<span class="version-chip">${escapeHtml(namespace.version ?? '未声明版本')}</span>
-          <button type="button" class="mini-button" data-action="export-namespace" data-prefix="${escapeHtml(prefix)}">导出 Iconify JSON</button>
-          <button type="button" class="mini-button" data-action="copy-cli" data-prefix="${escapeHtml(prefix)}">复制 CLI 落库命令</button>
-          <button type="button" class="mini-button danger" data-action="delete-namespace" data-prefix="${escapeHtml(prefix)}">删除命名空间</button>
-        </div>
+        <div class="namespace-title"><h1>${escapeHtml(namespace.name)}</h1><code class="prefix-chip">${escapeHtml(namespace.prefix)}</code>${renderSourceBadge('local')}<span class="version-chip">${escapeHtml(namespace.version ?? '未声明版本')}</span></div>
         <dl class="namespace-meta">${meta}</dl>
-        <p class="empty-hint">落库命令：<code>${escapeHtml(cliCommand)}</code></p>
+        <div class="manage-export-card ui-card">
+          <div class="manage-export-head">
+            <strong>导出与落库</strong>
+            <div class="manage-row-actions">
+              <button type="button" class="ui-button ui-button--sm ui-button--primary" data-action="export-namespace" data-prefix="${escapeHtml(prefix)}">导出 Iconify JSON</button>
+              <button type="button" class="ui-button ui-button--sm" data-action="copy-cli" data-prefix="${escapeHtml(prefix)}">复制 CLI 落库命令</button>
+            </div>
+          </div>
+          <p class="empty-hint">静态站点不直接写仓库：导出标准 JSON 后执行 <code>${escapeHtml(cliCommand)}</code>，再运行 <code>pnpm validate:sets</code> 并提交 PR。</p>
+        </div>
       </section>
       <section class="manage-panel">
         <h2 class="section-title">元信息</h2>
@@ -790,10 +866,16 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
           <label class="filter-field"><span>vFlip</span><select name="vFlip">${flagOptions()}</select></label>
           <button type="submit" class="mini-button primary">应用条目修改</button>
         </form>
+      </section>
+      <section class="manage-panel manage-danger">
+        <h2 class="section-title">危险区</h2>
+        <p class="empty-hint">删除本地命名空间会移除其中全部图标与别名，且不可撤销；如需保留请先导出 Iconify JSON。</p>
+        <button type="button" class="ui-button ui-button--danger" data-action="delete-namespace" data-prefix="${escapeHtml(prefix)}">删除命名空间</button>
       </section>`
   }
 
   async function handleManageSubmit(form: HTMLFormElement): Promise<void> {
+    clearFormErrors(form)
     const action = form.getAttribute('data-action') ?? ''
     const formPrefix = form.getAttribute('data-prefix') ?? ''
     try {
@@ -804,13 +886,18 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
           records: localRecords,
         })
         if (error) {
+          setFieldError(form, 'prefix', error)
           showToast(error)
           return
         }
         const width = Number(formText(form, 'width'))
         const height = Number(formText(form, 'height'))
-        if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0) {
-          showToast('默认宽度/高度必须是大于 0 的数字')
+        if (!Number.isFinite(width) || width <= 0) {
+          setFieldError(form, 'width', '默认宽度必须是大于 0 的数字')
+          return
+        }
+        if (!Number.isFinite(height) || height <= 0) {
+          setFieldError(form, 'height', '默认高度必须是大于 0 的数字')
           return
         }
         const paletteValue = formText(form, 'palette')
@@ -856,7 +943,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
           records: localRecords,
         })
         if (error) {
-          showToast(error)
+          setFieldError(form, 'prefix', error)
           return
         }
         const file = formFiles(form, 'file')[0]
@@ -886,8 +973,17 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
           candidate.height = 24
         const manifest = parseNamespaceJson(candidate, { expectedPrefix: prefix, path: file.name })
         const record = { prefix, manifest }
-        if (commitLocalRecords(upsertLocalNamespaceRecord(localRecords, record), `已导入本地命名空间 ${prefix}`))
-          window.location.hash = buildSiteHash({ view: 'manage-namespace', prefix })
+        const iconCount = Object.keys(manifest.icons).length
+        const aliasCount = Object.keys(manifest.aliases ?? {}).length
+        openConfirm({
+          title: '确认导入 Iconify JSON',
+          message: `将把 ${file.name} 导入为本地命名空间 "${prefix}"（${iconCount} 个图标、${aliasCount} 个别名）。`,
+          confirmLabel: '确认导入',
+          onConfirm: () => {
+            if (commitLocalRecords(upsertLocalNamespaceRecord(localRecords, record), `已导入本地命名空间 ${prefix}`))
+              window.location.hash = buildSiteHash({ view: 'manage-namespace', prefix })
+          },
+        })
         return
       }
       if (action === 'import-svgs') {
@@ -897,7 +993,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
           records: localRecords,
         })
         if (error) {
-          showToast(error)
+          setFieldError(form, 'prefix', error)
           return
         }
         const files = formFiles(form, 'files')
@@ -914,8 +1010,16 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
           manifest = applied.manifest
           record = { ...record, manifest }
         }
-        if (commitLocalRecords(upsertLocalNamespaceRecord(localRecords, record), `已导入 ${files.length} 个 SVG 到 ${prefix}`))
-          window.location.hash = buildSiteHash({ view: 'manage-namespace', prefix })
+        const names = files.map(file => file.name.replace(/\.svg$/i, '')).join(', ')
+        openConfirm({
+          title: '确认导入 SVG',
+          message: `将 ${files.length} 个 SVG（${names}）导入为本地命名空间 "${prefix}"。`,
+          confirmLabel: '确认导入',
+          onConfirm: () => {
+            if (commitLocalRecords(upsertLocalNamespaceRecord(localRecords, record), `已导入 ${files.length} 个 SVG 到 ${prefix}`))
+              window.location.hash = buildSiteHash({ view: 'manage-namespace', prefix })
+          },
+        })
         return
       }
       if (action === 'fork-namespace') {
@@ -925,7 +1029,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
           records: localRecords,
         })
         if (error) {
-          showToast(error)
+          setFieldError(form, 'prefix', error)
           return
         }
         const source = findNamespace(data, formPrefix)
@@ -952,6 +1056,14 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         }
         const width = Number(formText(form, 'width'))
         const height = Number(formText(form, 'height'))
+        if (!Number.isFinite(width) || width <= 0) {
+          setFieldError(form, 'width', '默认宽度必须是大于 0 的数字')
+          return
+        }
+        if (!Number.isFinite(height) || height <= 0) {
+          setFieldError(form, 'height', '默认高度必须是大于 0 的数字')
+          return
+        }
         const paletteValue = formText(form, 'palette')
         const tagsText = formText(form, 'tags').trim()
         const updated = updateNamespaceManifestMeta(record.manifest, {
@@ -1788,12 +1900,24 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     }
     if (action === 'delete-namespace') {
       const prefix = actionElement?.getAttribute('data-prefix') ?? ''
-      // eslint-disable-next-line no-alert
-      if (!window.confirm(`确认删除本地命名空间 "${prefix}" 及其全部图标？`))
-        return
-      const next = removeLocalNamespaceRecord(localRecords, prefix)
-      if (commitLocalRecords(next, `已删除本地命名空间 ${prefix}`))
-        window.location.hash = '#/manage'
+      const record = localRecord(prefix)
+      const iconCount = record
+        ? Object.keys(record.manifest.icons).length
+        : 0
+      const aliasCount = record
+        ? Object.keys(record.manifest.aliases ?? {}).length
+        : 0
+      openConfirm({
+        title: '删除本地命名空间',
+        message: `将删除本地命名空间 "${prefix}"（${iconCount} 个图标、${aliasCount} 个别名），操作不可撤销。`,
+        confirmLabel: '确认删除',
+        danger: true,
+        onConfirm: () => {
+          const next = removeLocalNamespaceRecord(localRecords, prefix)
+          if (commitLocalRecords(next, `已删除本地命名空间 ${prefix}`))
+            window.location.hash = '#/manage'
+        },
+      })
       return
     }
     if (action === 'delete-entry') {
@@ -1802,21 +1926,29 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       const record = localRecord(prefix)
       if (!record)
         return
-      // eslint-disable-next-line no-alert
-      if (!window.confirm(`确认删除条目 "${name}"（图标将同时移除依赖别名）？`))
-        return
-      try {
-        const updated = removeNamespaceEntry(record.manifest, { name, force: true })
-        const next = {
-          ...record,
-          manifest: updated.manifest,
-          updatedAt: new Date().toISOString(),
-        }
-        commitLocalRecords(upsertLocalNamespaceRecord(localRecords, next), `已删除条目 ${name}`)
-      }
-      catch (error) {
-        manageError('删除条目', error)
-      }
+      const aliases = Object.entries(record.manifest.aliases ?? {}).filter(([, alias]) => alias.parent === name).map(([aliasName]) => aliasName)
+      openConfirm({
+        title: '删除条目',
+        message: aliases.length > 0
+          ? `将删除图标 "${name}" 及依赖别名：${aliases.join(', ')}。`
+          : `将删除条目 "${name}"。`,
+        confirmLabel: '确认删除',
+        danger: true,
+        onConfirm: () => {
+          try {
+            const updated = removeNamespaceEntry(record.manifest, { name, force: true })
+            const next = {
+              ...record,
+              manifest: updated.manifest,
+              updatedAt: new Date().toISOString(),
+            }
+            commitLocalRecords(upsertLocalNamespaceRecord(localRecords, next), `已删除条目 ${name}`)
+          }
+          catch (error) {
+            manageError('删除条目', error)
+          }
+        },
+      })
       return
     }
     if (action === 'toggle-hidden') {
@@ -2008,6 +2140,18 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     syncRouteQuery()
   })
 
+  confirmDialog.addEventListener('click', (event) => {
+    const target = event.target as Element | null
+    const action = target?.closest('[data-action]')?.getAttribute('data-action')
+    if (action === 'confirm-cancel' || event.target === confirmDialog)
+      closeConfirm(false)
+    else if (action === 'confirm-ok')
+      closeConfirm(true)
+  })
+  confirmDialog.addEventListener('cancel', (event) => {
+    event.preventDefault()
+    closeConfirm(false)
+  })
   dialog.addEventListener('click', (event) => {
     const target = event.target as Element | null
     const action = target?.closest('[data-action]')?.getAttribute('data-action')

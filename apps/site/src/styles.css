@@ -1041,3 +1041,112 @@ code {
     flex-wrap: wrap;
   }
 }
+
+/* M49 manage workbench UX */
+.confirm-dialog {
+  width: min(440px, calc(100vw - 32px));
+  border: 1px solid var(--ui-color-border);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-lg);
+  color: var(--ui-color-text);
+  background: var(--ui-color-surface);
+}
+
+.confirm-dialog::backdrop {
+  background: var(--ui-color-overlay-strong);
+}
+
+.confirm-message {
+  margin: 0;
+  color: var(--ui-color-muted);
+  line-height: var(--ui-leading-normal);
+}
+
+.manage-export-card {
+  display: grid;
+  gap: var(--ui-space-2);
+  margin-top: var(--ui-space-3);
+  padding: var(--ui-space-3);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-color-surface-muted);
+  border: 1px solid var(--ui-color-border);
+}
+
+.manage-export-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.manage-export-card .empty-hint {
+  margin: 0;
+}
+
+.manage-danger {
+  border-color: var(--ui-color-danger-border);
+  background: var(--ui-color-danger-bg);
+}
+
+.manage-danger .section-title {
+  color: var(--ui-color-danger-text);
+}
+
+.manage-form .filter-field {
+  display: grid;
+  gap: var(--ui-space-1);
+  align-content: start;
+  font-size: var(--ui-text-sm);
+}
+
+.manage-form .filter-field input:not([type='checkbox']):not([type='file']),
+.manage-form .filter-field select {
+  min-height: 32px;
+  padding: 0 var(--ui-space-2);
+  font: inherit;
+  font-size: var(--ui-text-sm);
+  color: var(--ui-color-text);
+  background: var(--ui-color-surface);
+  border: 1px solid var(--ui-color-control-border);
+  border-radius: var(--ui-radius-md);
+}
+
+.manage-form .filter-field input:focus-visible,
+.manage-form .filter-field select:focus-visible {
+  outline: 2px solid var(--ui-color-focus-ring);
+  outline-offset: 1px;
+}
+
+.manage-form .filter-field input[aria-invalid='true'],
+.manage-form .filter-field select[aria-invalid='true'] {
+  border-color: var(--ui-color-danger);
+}
+
+.manage-form .ui-field__error {
+  color: var(--ui-color-danger-text);
+  font-size: var(--ui-text-xs);
+}
+
+@media (max-width: 640px) {
+  .manage-table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .manage-export-head {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .manage-export-head .manage-row-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .manage-export-head .ui-button,
+  .manage-danger .ui-button {
+    min-height: var(--ui-touch-target);
+  }
+}
