@@ -626,6 +626,11 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
       event.preventDefault()
       resetView()
     }
+    else if (event.key === 'Escape') {
+      event.preventDefault()
+      hovered = null
+      updateHighlight()
+    }
   })
 
   const resizeObserver = typeof ResizeObserver === 'function'
