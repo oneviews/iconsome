@@ -40,3 +40,19 @@
   ```
 
 - 该文件只作为构建期输入；站点构建会结合图标 path 几何生成紧凑视觉签名，输出懒加载的 `icons/one/relations.json` 关系索引。
+
+
+## 集合分类与变体元数据（`collection.json`）
+
+为站点 `#/icons` 页面复刻 icones Carbon 集合页提供可选元数据，不修改 Iconify 标准 `iconify.json`：
+
+- 格式：`{ format: "iconsome-collection-metadata", formatVersion: 1, prefix: "one", source, categories: { "<分类>": ["<图标名>", ...] }, variants: [{ name: "Regular", default: true }, { name: "Filled", suffix: "-filled" }] }`。
+- 分类来自 `@carbon/icons@11.94.0` 的 `metadata.json`，覆盖 2644 个可见图标：Actions 636、Brand 70、Enterprise 391、Organization 927、Person 95、Planning 336、Tools 189（hidden 图标与别名不计入）。
+- 变体规则与 icones Carbon 一致：图标名严格以 `-filled` 结尾为 `Filled`（149 个），其余为默认 `Regular`（2495 个）；`checkmark-filled-error` / `checkmark-filled-warning` 属于 `Regular`。
+- 重新生成（需要 @carbon/icons 包内 `metadata.json`）：
+
+  ```sh
+  node scripts/generate-carbon-collection.mjs path/to/metadata.json sets/one/iconify.json sets/one/collection.json
+  ```
+
+- 该文件作为构建期输入；站点构建输出 `icons/one/collection.json`（约 46KB / gzip 14KB），仅进入 `#/icons` 时懒加载。

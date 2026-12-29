@@ -9,6 +9,7 @@ export interface SiteRouteQuery {
   view?: 'graph'
   kind?: SiteRouteKindFilter
   category?: string
+  variant?: string
   tag?: string
   palette?: SiteRoutePaletteFilter
   license?: string
@@ -129,6 +130,9 @@ function parseRouteQuery(rawQuery: string): SiteRouteQuery {
   const category = params.get('category')
   if (category !== null && category.trim() !== '')
     query.category = category.trim()
+  const variant = params.get('variant')
+  if (variant !== null && variant.trim() !== '')
+    query.variant = variant.trim()
   const tag = params.get('tag')
   if (tag !== null && tag.trim() !== '')
     query.tag = tag.trim()
@@ -154,6 +158,8 @@ function serializeRouteQuery(query: SiteRouteQuery): string {
     params.set('kind', query.kind)
   if (query.category)
     params.set('category', query.category)
+  if (query.variant)
+    params.set('variant', query.variant)
   if (query.tag)
     params.set('tag', query.tag)
   if (query.palette)

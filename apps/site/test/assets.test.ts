@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  buildCollectionAssetPath,
   buildComposeEditorPath,
   buildDrawEditorPath,
   buildIconAssetPath,
@@ -17,6 +18,7 @@ test('builds encoded icon and namespace asset paths', () => {
   assert.equal(buildIconAssetPath('example', 'check'), 'icons/example/check.svg')
   assert.equal(buildNamespaceAssetPath('brand'), 'icons/brand/iconify.json')
   assert.equal(buildRelationAssetPath('one'), 'icons/one/relations.json')
+  assert.equal(buildCollectionAssetPath('one'), 'icons/one/collection.json')
   assert.equal(buildIconAssetPath('a b', 'c/d'), 'icons/a%20b/c%2Fd.svg')
   assert.equal(buildNamespaceAssetPath('a b'), 'icons/a%20b/iconify.json')
   assert.equal(buildIconDownloadName('example', 'check'), 'example-check.svg')

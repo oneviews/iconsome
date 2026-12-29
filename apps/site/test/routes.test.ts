@@ -146,3 +146,23 @@ test('parses and builds graph view query on namespace routes', () => {
     prefix: 'one',
   })
 })
+
+test('parses Carbon category and variant query parameters', () => {
+  assert.deepEqual(parseSiteHash('#/icons?category=Actions,Brand&variant=Regular,Filled'), {
+    view: 'collection',
+    query: {
+      category: 'Actions,Brand',
+      variant: 'Regular,Filled',
+    },
+  })
+  assert.equal(
+    buildSiteHash({
+      view: 'collection',
+      query: {
+        category: 'Actions,Brand',
+        variant: 'Regular,Filled',
+      },
+    }),
+    '#/icons?category=Actions%2CBrand&variant=Regular%2CFilled',
+  )
+})

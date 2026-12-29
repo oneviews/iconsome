@@ -102,9 +102,10 @@ code {
 
 .site-main {
   flex: 1;
-  width: min(1180px, 100%);
-  margin: 0 auto;
-  padding: 32px 28px 56px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 24px clamp(16px, 2.5vw, 32px) 56px;
 }
 
 .hero {
@@ -1581,6 +1582,203 @@ code {
 @media (prefers-reduced-motion: reduce) {
   .graph-edge,
   .graph-node {
+    transition: none;
+  }
+}
+
+/* M58 full-width collection page (Carbon / icones-style clean icon grid) */
+.collection-header {
+  padding: 2px 0 14px;
+}
+
+.collection-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.collection-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: baseline;
+}
+
+.collection-title-row .breadcrumb {
+  margin: 0;
+}
+
+.collection-heading h1 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+
+.collection-heading .results-meta {
+  margin: 0;
+}
+
+.collection-search {
+  margin-bottom: 12px;
+}
+
+.collection-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.collection-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.collection-filter-label {
+  flex: none;
+  min-width: 34px;
+  font-size: 12px;
+  color: var(--ui-color-muted);
+}
+
+.filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-pill {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--ui-color-text);
+  cursor: pointer;
+  background: var(--ui-color-surface);
+  border: 1px solid var(--ui-color-border);
+  border-radius: 999px;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.filter-pill:hover {
+  color: var(--ui-color-accent-strong);
+  border-color: var(--ui-color-accent-border);
+}
+
+.filter-pill[aria-pressed='true'] {
+  color: var(--ui-color-accent-strong);
+  background: var(--ui-color-accent-soft);
+  border-color: var(--ui-color-accent);
+}
+
+.filter-pill:focus-visible {
+  outline: 2px solid var(--ui-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.filter-pill-count {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-color-muted);
+}
+
+.filter-pill[aria-pressed='true'] .filter-pill-count {
+  color: inherit;
+  opacity: 80%;
+}
+
+.collection-filter-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.icon-grid--clean {
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  gap: 2px;
+}
+
+.icon-tile--clean {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-height: 58px;
+  padding: 9px;
+  color: var(--ui-color-text);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-md);
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.icon-tile--clean .icon-preview {
+  width: 28px;
+  height: 28px;
+  color: currentColor;
+}
+
+.icon-tile--clean:hover,
+.icon-tile--clean:focus-visible {
+  z-index: 4;
+  color: var(--ui-color-accent);
+  background: var(--ui-color-accent-soft);
+  border-color: var(--ui-color-accent-border);
+  box-shadow: none;
+}
+
+.icon-tile-tooltip {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  left: 2px;
+  padding: 2px 4px;
+  overflow: hidden;
+  font-size: 10px;
+  line-height: 1.25;
+  color: var(--ui-color-text);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--ui-color-surface);
+  border: 1px solid var(--ui-color-border);
+  border-radius: var(--ui-radius-sm);
+  opacity: 0%;
+  transition: opacity 0.12s ease;
+}
+
+.icon-tile--clean:hover .icon-tile-tooltip,
+.icon-tile--clean:focus-visible .icon-tile-tooltip {
+  opacity: 100%;
+}
+
+@media (max-width: 640px) {
+  .icon-grid--clean {
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  }
+
+  .icon-tile--clean {
+    min-height: 52px;
+    padding: 8px;
+  }
+
+  .icon-tile--clean .icon-preview {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filter-pill,
+  .icon-tile--clean,
+  .icon-tile-tooltip {
     transition: none;
   }
 }

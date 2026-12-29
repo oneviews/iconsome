@@ -217,7 +217,9 @@ site     ──▶ iconify, lexicon, expression, ui
   - M53 Carbon 图标集导入与示例清理
     - 导入 Carbon 2644 图标到 prefix one（[#310](https://github.com/oneviews/iconsome/issues/310)）· ✅ 已完成（实际含 hidden 共 2789 图标 + 19 别名）
     - 清除示例命名空间/派生字并更新测试与文档（[#311](https://github.com/oneviews/iconsome/issues/311)）· ✅ 已完成
-- **当前 Todo 队列**：暂无待推进项（Epic #319 / M55–M57 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 波次（已完成）**：站点全宽布局与 Carbon 图标页复刻（Milestone M58，Task [#329](https://github.com/oneviews/iconsome/issues/329)，Area docs）
+  - `#/`、`#/icons`、`#/manage` 主区域改为全宽布局；`#/icons` 复刻 icones Carbon 集合页：仅图标干净网格（悬停/聚焦显示名称与 tooltip）、分类多选筛选（Actions / Brand / Enterprise / Organization / Person / Planning / Tools）、变体筛选（Regular / Filled，按 `-filled` 后缀规则）；新增可选 `sets/<prefix>/collection.json` 构建期资产与运行时懒加载。
+- **当前 Todo 队列**：暂无待推进项（M58 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **已完成方向**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52）已全部完成，计划与验收见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
