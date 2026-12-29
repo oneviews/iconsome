@@ -931,3 +931,113 @@ code {
   border-color: color-mix(in srgb, #d33 50%, var(--border));
   color: #d33;
 }
+
+/* M49 site portal / collection / dialog polish */
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  margin: var(--ui-space-3) 0 var(--ui-space-4);
+}
+
+.hero-actions .ui-button {
+  min-height: 36px;
+}
+
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  margin: var(--ui-space-3) 0;
+}
+
+.active-filter {
+  font: inherit;
+  cursor: pointer;
+}
+
+.active-filter:hover {
+  border-color: var(--ui-color-accent-border);
+  color: var(--ui-color-accent-strong);
+}
+
+.active-filter:focus-visible,
+.namespace-card:focus-visible,
+.icon-tile:focus-visible,
+.mini-button:focus-visible,
+.editor-entry:focus-visible {
+  outline: 2px solid var(--ui-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.ui-empty {
+  margin: var(--ui-space-4) 0;
+}
+
+.ui-empty strong {
+  color: var(--ui-color-text);
+  font-size: var(--ui-text-lg);
+}
+
+.search-box input.ui-input {
+  min-height: 40px;
+  padding-inline: var(--ui-space-3);
+  border-radius: var(--ui-radius-md);
+}
+
+.dialog-section {
+  display: grid;
+  gap: var(--ui-space-2);
+  padding-block: var(--ui-space-3);
+  border-top: 1px solid var(--ui-color-border);
+}
+
+.dialog-section:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+@media (max-width: 640px) {
+  .hero-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .hero-actions .ui-button {
+    width: 100%;
+    min-height: var(--ui-touch-target);
+  }
+
+  .filter-bar {
+    display: grid;
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+
+  .filter-bar .mini-button {
+    margin-left: 0;
+  }
+
+  .icon-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+    border: 0;
+  }
+
+  .dialog-body {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+
+  .dialog-preview {
+    min-height: 180px;
+  }
+
+  .dialog-reference {
+    flex-wrap: wrap;
+  }
+}
