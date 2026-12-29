@@ -342,7 +342,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 1. **图标关联高亮与 Fisheye 拓扑图谱**（Epic [#319](https://github.com/oneviews/iconsome/issues/319)，Area docs）· 🚧 进行中
    - M55 关系引擎与构建期关系索引（[#320](https://github.com/oneviews/iconsome/issues/320)）· ✅ 已完成
-   - M56 网格悬停/聚焦关联高亮与详情关联（[#321](https://github.com/oneviews/iconsome/issues/321)）· ⏳ 待开始
+   - M56 网格悬停/聚焦关联高亮与详情关联（[#321](https://github.com/oneviews/iconsome/issues/321)）· ✅ 已完成
    - M57 Fisheye 图谱视图（M57-1 [#322](https://github.com/oneviews/iconsome/issues/322) / M57-2 [#323](https://github.com/oneviews/iconsome/issues/323)）· ⏳ 待开始
      - M57-1 图谱基础路由/入口/懒加载/邻域布局/边节点/聚焦
      - M57-2 关系/搜索/层级/fisheye 透镜/历史/缩放/移动端/无障碍/文档与验收

@@ -1,7 +1,9 @@
 import type { PreviewNamespace } from '@iconsome/iconify/preview'
+import type { RelationIndex } from '@iconsome/iconify/relation-types'
 import type { IconifyAlias, IconifyIcon, IconifyInfo, IconifyJSON } from '@iconsome/iconify/schema'
 import type { GlyphSemantics, NamespaceLexicon } from '@iconsome/lexicon'
 import type { LocalNamespaceRecord, LocalNamespacesStorage } from './local-namespaces.ts'
+import type { RelationEngine } from './relations.ts'
 import type { SiteRoute, SiteRouteQuery } from './routes.ts'
 import type { SiteData, SiteDerivedGlyph, SiteIcon, SiteIconKind, SiteNamespace, SiteNamespaceSort, SiteNamespaceSource, SitePaletteFilter, SitePreviewNamespace } from './site-data.ts'
 import {
@@ -23,6 +25,7 @@ import {
   buildIconDownloadName,
   buildNamespaceAssetPath,
   buildNamespaceDownloadName,
+  buildRelationAssetPath,
   resolveSiteAssetUrl,
 } from './assets.ts'
 import {
@@ -128,6 +131,10 @@ const SHELL_HTML = `
         <p class="dialog-meta" data-role="dialog-meta"></p>
         <p class="dialog-alias" data-role="dialog-alias" hidden></p>
         <div class="dialog-semantics" data-role="dialog-semantics" hidden></div>
+        <div class="dialog-related" data-role="dialog-related" hidden>
+          <span class="dialog-related-label">相关图标</span>
+          <div class="dialog-related-list" data-role="dialog-related-list"></div>
+        </div>
         <pre class="dialog-code dialog-expression" data-role="dialog-expression" hidden></pre>
         <div class="dialog-actions">
           <button type="button" class="mini-button" data-action="copy-link">复制链接</button>
@@ -199,6 +206,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   const dialogMeta = queryElement<HTMLElement>(root, '[data-role="dialog-meta"]')
   const dialogAlias = queryElement<HTMLElement>(root, '[data-role="dialog-alias"]')
   const dialogSemantics = queryElement<HTMLElement>(root, '[data-role="dialog-semantics"]')
+  const dialogRelated = queryElement<HTMLElement>(root, '[data-role="dialog-related"]')
+  const dialogRelatedList = queryElement<HTMLElement>(root, '[data-role="dialog-related-list"]')
   const dialogExpression = queryElement<HTMLElement>(root, '[data-role="dialog-expression"]')
   const dialogSvg = queryElement<HTMLElement>(root, '[data-role="dialog-svg"]')
   const downloadSvgLink = queryElement<HTMLAnchorElement>(root, '[data-role="download-svg"]')
@@ -238,6 +247,11 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   let currentIcon: SiteIcon | null = null
   let toastTimer: number | undefined
   let confirmCallback: (() => void) | null = null
+  const relationEngineCache = new Map<string, Promise<RelationEngine | null>>()
+  let relatedHoverTimer: number | undefined
+  let relatedHoverReference: string | null = null
+  let relatedGeneration = 0
+  let dialogRelatedGeneration = 0
 
   function readThemeStorage(): Storage | null {
     try {
@@ -698,6 +712,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       return
     }
     loadingKey = null
+    clearRelatedHighlight()
     if (route.view === 'manage') {
       if (!sameView) {
         renderedViewKey = nextKey
@@ -1696,6 +1711,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   }
 
   function refreshResults(): void {
+    clearRelatedHighlight()
     if (!ensureCurrentRouteDataLoaded())
       return
     if (route.view === 'home') {
@@ -1852,6 +1868,101 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     return icon.derived?.expression ?? icon.expression ?? icon.reference
   }
 
+  function loadRelationEngine(prefix: string): Promise<RelationEngine | null> {
+    const cached = relationEngineCache.get(prefix)
+    if (cached)
+      return cached
+    const task = Promise.all([
+      import('./relations.ts'),
+      fetch(resolveSiteAssetUrl(window.location.href, buildRelationAssetPath(prefix)), {
+        headers: { Accept: 'application/json' },
+      }),
+    ]).then(async ([module, response]) => {
+      if (!response.ok)
+        return null
+      const index = await response.json() as RelationIndex
+      return module.createRelationEngine(index)
+    }).catch(() => null)
+    relationEngineCache.set(prefix, task)
+    return task
+  }
+
+  function clearRelatedHighlight(): void {
+    window.clearTimeout(relatedHoverTimer)
+    relatedHoverTimer = undefined
+    relatedHoverReference = null
+    relatedGeneration++
+    for (const tile of view.querySelectorAll<HTMLElement>('.icon-tile.is-related'))
+      tile.classList.remove('is-related')
+  }
+
+  function applyRelatedHighlight(reference: string, relatedNames: ReadonlySet<string>): void {
+    const source = findSiteIcon(data, reference)
+    if (!source)
+      return
+    for (const tile of view.querySelectorAll<HTMLElement>('.icon-tile')) {
+      const tileReference = tile.getAttribute('data-reference')
+      if (!tileReference) {
+        tile.classList.remove('is-related')
+        continue
+      }
+      const icon = findSiteIcon(data, tileReference)
+      const related = Boolean(icon
+        && icon.namespace === source.namespace
+        && tileReference !== reference
+        && (relatedNames.has(icon.canonicalName) || relatedNames.has(icon.name)))
+      tile.classList.toggle('is-related', related)
+    }
+  }
+
+  function scheduleRelatedHover(reference: string | null): void {
+    window.clearTimeout(relatedHoverTimer)
+    if (!reference) {
+      clearRelatedHighlight()
+      return
+    }
+    const icon = findSiteIcon(data, reference)
+    if (!icon || icon.source === 'local') {
+      clearRelatedHighlight()
+      return
+    }
+    const generation = ++relatedGeneration
+    relatedHoverReference = reference
+    for (const tile of view.querySelectorAll<HTMLElement>('.icon-tile.is-related'))
+      tile.classList.remove('is-related')
+    relatedHoverTimer = window.setTimeout(() => {
+      void loadRelationEngine(icon.namespace).then((engine) => {
+        if (generation !== relatedGeneration || relatedHoverReference !== reference || !engine)
+          return
+        const related = engine.findRelated(icon.reference, { limit: 20 })
+        const names = new Set(related.map(item => item.name))
+        applyRelatedHighlight(reference, names)
+      })
+    }, 90)
+  }
+
+  function renderDialogRelated(icon: SiteIcon): void {
+    const generation = ++dialogRelatedGeneration
+    dialogRelated.hidden = true
+    dialogRelatedList.innerHTML = ''
+    if (icon.source === 'local')
+      return
+    void loadRelationEngine(icon.namespace).then((engine) => {
+      if (generation !== dialogRelatedGeneration || currentIcon !== icon || !engine)
+        return
+      const relatedIcons = engine.findRelated(icon.reference, { limit: 8 })
+        .map(item => findSiteIcon(data, `${icon.namespace}:${item.name}`))
+        .filter((item): item is SiteIcon => item !== undefined && item.reference !== icon.reference)
+      if (relatedIcons.length === 0)
+        return
+      dialogRelatedList.innerHTML = relatedIcons.map(item => `<button type="button" class="related-icon" data-related-reference="${escapeHtml(item.reference)}" title="${escapeHtml(`${item.reference}（${formatNumber(item.width)}×${formatNumber(item.height)}）`)}">
+        <span class="related-icon-preview" aria-hidden="true">${item.svg}</span>
+        <span class="related-icon-name">${escapeHtml(item.name)}</span>
+      </button>`).join('')
+      dialogRelated.hidden = false
+    })
+  }
+
   function openIconDialog(icon: SiteIcon): void {
     currentIcon = icon
     applyPreviewSize()
@@ -1871,6 +1982,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       dialogAlias.hidden = true
     }
     renderDialogSemantics(icon.semantics)
+    renderDialogRelated(icon)
     const expression = iconExpression(icon)
     if (icon.derived) {
       dialogExpression.textContent = icon.derived.stale
@@ -1932,6 +2044,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
 
   function closeDialog(): void {
     hideDialogElement()
+    dialogRelatedGeneration++
     currentIcon = null
     if (route.view === 'namespace' && route.icon) {
       const query = namespaceRouteQuery()
@@ -1949,6 +2062,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
 
   function closeDialogWithoutSync(): void {
     hideDialogElement()
+    dialogRelatedGeneration++
     currentIcon = null
   }
 
@@ -2248,6 +2362,44 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     syncRouteQuery()
   })
 
+  view.addEventListener('pointerover', (event) => {
+    if ((event as PointerEvent).pointerType === 'touch')
+      return
+    const tile = (event.target as Element | null)?.closest<HTMLElement>('.icon-tile')
+    const reference = tile?.getAttribute('data-reference')
+    if (reference)
+      scheduleRelatedHover(reference)
+  })
+  view.addEventListener('pointerout', (event) => {
+    if ((event as PointerEvent).pointerType === 'touch')
+      return
+    const tile = (event.target as Element | null)?.closest('.icon-tile')
+    if (!tile)
+      return
+    const related = (event as PointerEvent).relatedTarget as Element | null
+    if (related?.closest('.icon-tile'))
+      return
+    clearRelatedHighlight()
+  })
+  view.addEventListener('pointerleave', () => {
+    clearRelatedHighlight()
+  })
+  view.addEventListener('focusin', (event) => {
+    const tile = (event.target as Element | null)?.closest<HTMLElement>('.icon-tile')
+    const reference = tile?.getAttribute('data-reference')
+    if (reference)
+      scheduleRelatedHover(reference)
+  })
+  view.addEventListener('focusout', (event) => {
+    const tile = (event.target as Element | null)?.closest('.icon-tile')
+    if (!tile)
+      return
+    const related = (event as FocusEvent).relatedTarget as Element | null
+    if (related?.closest('.icon-tile'))
+      return
+    clearRelatedHighlight()
+  })
+  window.addEventListener('scroll', clearRelatedHighlight, { passive: true })
   confirmDialog.addEventListener('click', (event) => {
     const target = event.target as Element | null
     const action = target?.closest('[data-action]')?.getAttribute('data-action')
@@ -2262,6 +2414,19 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   })
   dialog.addEventListener('click', (event) => {
     const target = event.target as Element | null
+    const relatedButton = target?.closest<HTMLElement>('[data-related-reference]')
+    if (relatedButton) {
+      const reference = relatedButton.getAttribute('data-related-reference') ?? ''
+      const icon = findSiteIcon(data, reference)
+      if (icon) {
+        const hash = buildIconHash(icon)
+        if (window.location.hash === hash)
+          openIconDialog(icon)
+        else
+          window.location.hash = hash
+      }
+      return
+    }
     const action = target?.closest('[data-action]')?.getAttribute('data-action')
     if (action === 'close-dialog') {
       closeDialog()
