@@ -65,6 +65,14 @@ export interface SiteData {
   aliasCount: number
 }
 
+/** Metadata-first namespace preview used for deferred namespace loading. */
+export interface SitePreviewNamespace extends PreviewNamespace {
+  declaredIconCount?: number
+  declaredAliasCount?: number
+  /** True when only metadata and a few sample icons are embedded. */
+  partial?: boolean
+}
+
 export type SiteIconKind = 'all' | 'icons' | 'aliases'
 export type SitePaletteFilter = '' | 'palette' | 'mono' | 'only'
 export type SiteNamespaceSort = 'name' | 'icons' | 'aliases' | 'total'
@@ -102,9 +110,24 @@ export interface SiteNamespaceFilterOptions {
   license?: string
 }
 
+/** Builds a light preview containing metadata, real counts and a few sample icons. */
+export function createSiteMetadataPreview(preview: PreviewNamespace, sampleCount = 6): SitePreviewNamespace {
+  const visible = preview.icons.filter(icon => !icon.hidden)
+  const sampleIcons = visible.slice(0, Math.max(0, sampleCount))
+  const sampleNames = new Set(sampleIcons.map(icon => icon.name))
+  return {
+    ...preview,
+    icons: sampleIcons,
+    aliases: preview.aliases.filter(alias => sampleNames.has(alias.parent)),
+    declaredIconCount: preview.icons.length,
+    declaredAliasCount: preview.aliases.length,
+    partial: true,
+  }
+}
+
 /** Aggregates namespace preview data into deterministic site data. */
 export function buildSiteData(
-  previews: PreviewNamespace[],
+  previews: SitePreviewNamespace[],
   lexicons: readonly NamespaceLexicon[] = [],
   derivedMetadata: Readonly<Record<string, SiteDerivedGlyph>> = {},
   options: { sources?: Readonly<Record<string, SiteNamespaceSource>> } = {},
@@ -234,7 +257,7 @@ export function searchSiteIcons(
 }
 
 function buildNamespace(
-  preview: PreviewNamespace,
+  preview: SitePreviewNamespace,
   lexicons: readonly NamespaceLexicon[],
   derivedMetadata: Readonly<Record<string, SiteDerivedGlyph>>,
   sources: Readonly<Record<string, SiteNamespaceSource>> | undefined,
@@ -309,8 +332,8 @@ function buildNamespace(
     icons,
     aliases,
     entries,
-    iconCount: icons.length,
-    aliasCount: aliases.length,
+    iconCount: preview.declaredIconCount ?? icons.length,
+    aliasCount: preview.declaredAliasCount ?? aliases.length,
   }
 }
 

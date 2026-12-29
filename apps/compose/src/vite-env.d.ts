@@ -1,10 +1,13 @@
 /// <reference types="vite/client" />
 
 declare module 'virtual:iconsome-sets' {
-  import type { IconifyJSON } from '@iconsome/iconify/schema'
+  interface NamespaceAsset {
+    prefix: string
+    url: string
+  }
 
-  const namespaces: IconifyJSON[]
-  export default namespaces
+  const assets: NamespaceAsset[]
+  export default assets
 }
 
 declare module 'virtual:iconsome-lexicon' {

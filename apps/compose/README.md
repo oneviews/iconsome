@@ -22,7 +22,7 @@
 - 画布尺寸：工具栏可修改画布宽高（同时更新 viewBox）。
 - 撤销/重做：所有编辑通过 `CompositionEditor` 进入统一历史；支持 `Ctrl/Cmd+Z` 撤销、`Ctrl/Cmd+Shift+Z` / `Ctrl+Y` 重做；`Delete` / `Backspace` 删除选中图层，`Esc` 取消选中。
 - 键盘操作：方向键微移选中图层 1 单位，`Shift + 方向键` 移动 10 单位；`Ctrl/Cmd+D` 复制选中图层；`Ctrl/Cmd+G` 分组、`Ctrl/Cmd+Shift+G` 取消分组；`Ctrl/Cmd++` / `Ctrl/Cmd+-` 放大/缩小，`Ctrl/Cmd+0` 适应画布（输入框聚焦时不触发这些快捷键）。
-- 命名空间数据：开发服务器通过 Vite 虚拟模块 `virtual:iconsome-sets` 读取 `sets/<prefix>/iconify.json` 与 `derived/registry.json` 导出的派生命名空间，并通过 `virtual:iconsome-lexicon` 读取可选 `sets/<prefix>/lexicon.json` 与派生字语义；`NamespaceCatalog.getSemantics(reference)` 可读取聚合后的 senses/roles/anchors（别名解析到规范字形），供表达式与锚点组合使用。
+- 命名空间数据：开发服务器通过 Vite 虚拟模块 `virtual:iconsome-sets` 获取命名空间资产清单，再由浏览器按需 fetch `icons/<prefix>/iconify.json`（构建产物包含对应 JSON 资产）；`virtual:iconsome-lexicon` 读取可选 `sets/<prefix>/lexicon.json` 与派生字语义；`NamespaceCatalog.getSemantics(reference)` 可读取聚合后的 senses/roles/anchors（别名解析到规范字形），供表达式与锚点组合使用。
 
 ## 造字表达式工作台（M25）
 
@@ -82,3 +82,8 @@ pnpm --filter @iconsome/compose preview  # 预览构建产物
 
 - ≤900px 顶栏改为两行网格：品牌/文档名/快捷键/主题一行，工具栏一行横向滚动，避免按钮堆叠占满视口；隐藏应用切换与文档状态文字。
 - ≤680px 工作区改为纵向：命名空间浏览器收为顶部横向图标条，画布占据剩余高度，表达式区限高滚动；画布 SVG 增加 `max-width`/`max-height: 100%` 防止尺寸观测前溢出。
+
+## M54 按需加载与打包拆分（摘要）
+
+- `virtual:iconsome-sets` 改为输出命名空间资产清单（`prefix` + `iconify.json` URL），构建时向 `dist/icons/<prefix>/iconify.json` 输出命名空间 JSON，开发服务器通过中间件提供相同 `/icons/...` 路径；`virtual:iconsome-lexicon` 仍保持内联（体积小）。
+- 入口先渲染 `.compose-boot` 加载态，异步并行 fetch 命名空间 JSON 后再挂载应用，失败展示错误与重试按钮；构建后首屏 JS 由约 2.1MB（gzip 514KB）降至约 178KB（gzip 54KB），命名空间 JSON 作为独立可缓存资产由浏览器按需/压缩加载。

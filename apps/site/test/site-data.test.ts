@@ -6,6 +6,7 @@ import {
   buildSiteData,
   canOpenIconInDraw,
   canUseIconInCompose,
+  createSiteMetadataPreview,
   filterSiteNamespaces,
   findNamespace,
   findSiteIcon,
@@ -478,4 +479,42 @@ test('marks namespace sources and disables local cross-app links safely', () => 
     { ...EXAMPLE_NAMESPACE, prefix: 'local' },
   ])
   assert.equal(findNamespace(localNamedData, 'local')?.source, 'local')
+})
+
+test('creates metadata-first previews with declared counts and visible samples', () => {
+  const preview: PreviewNamespace = {
+    ...EXAMPLE_NAMESPACE,
+    icons: [
+      {
+        name: 'aaa-hidden',
+        body: '<path d="M0 0H1V1H0Z" fill="currentColor"/>',
+        width: 24,
+        height: 24,
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0H1V1H0Z"/></svg>',
+        hidden: true,
+      },
+      ...EXAMPLE_NAMESPACE.icons,
+    ],
+  }
+  const light = createSiteMetadataPreview(preview, 1)
+  assert.equal(light.partial, true)
+  assert.equal(light.declaredIconCount, 3)
+  assert.equal(light.declaredAliasCount, 2)
+  assert.deepEqual(light.icons.map(icon => icon.name), ['check'])
+  assert.deepEqual(light.aliases, [
+    { name: 'tick', parent: 'check' },
+  ])
+
+  const data = buildSiteData([light])
+  const namespace = findNamespace(data, 'example')!
+  assert.equal(namespace.iconCount, 3)
+  assert.equal(namespace.aliasCount, 2)
+  assert.equal(namespace.entries.length, 2)
+  assert.equal(findSiteIcon(data, 'example:aaa-hidden'), undefined)
+
+  const loadedData = buildSiteData([
+    { ...preview, partial: false },
+  ])
+  assert.equal(findNamespace(loadedData, 'example')?.iconCount, 3)
+  assert.equal(findNamespace(loadedData, 'example')?.entries.length, 4)
 })

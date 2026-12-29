@@ -3,7 +3,7 @@ import type { IconifyAlias, IconifyIcon, IconifyInfo, IconifyJSON } from '@icons
 import type { GlyphSemantics, NamespaceLexicon } from '@iconsome/lexicon'
 import type { LocalNamespaceRecord, LocalNamespacesStorage } from './local-namespaces.ts'
 import type { SiteRoute, SiteRouteQuery } from './routes.ts'
-import type { SiteData, SiteDerivedGlyph, SiteIcon, SiteIconKind, SiteNamespace, SiteNamespaceSort, SiteNamespaceSource, SitePaletteFilter } from './site-data.ts'
+import type { SiteData, SiteDerivedGlyph, SiteIcon, SiteIconKind, SiteNamespace, SiteNamespaceSort, SiteNamespaceSource, SitePaletteFilter, SitePreviewNamespace } from './site-data.ts'
 import {
   NamespaceOperationError,
   parseNamespaceJson,
@@ -64,8 +64,9 @@ import {
 } from './theme.ts'
 
 export interface SiteAppOptions {
-  namespaces: PreviewNamespace[]
+  namespaces: SitePreviewNamespace[]
   lexicons?: readonly NamespaceLexicon[]
+  loadNamespace?: (prefix: string) => Promise<PreviewNamespace>
   derived?: Readonly<Record<string, SiteDerivedGlyph>>
   sources?: Readonly<Record<string, SiteNamespaceSource>>
   localRecords?: readonly LocalNamespaceRecord[]
@@ -159,6 +160,7 @@ const SHELL_HTML = `
 export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAppHandle {
   root.innerHTML = SHELL_HTML
 
+  const previews: SitePreviewNamespace[] = [...options.namespaces]
   let localRecords: LocalNamespaceRecord[] = [
     ...(options.localRecords ?? []),
   ]
@@ -166,7 +168,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     const localPreviews = previewsFromLocalRecords(localRecords)
     return buildSiteData(
       [
-        ...options.namespaces,
+        ...previews,
         ...localPreviews,
       ],
       options.lexicons ?? [],
@@ -180,6 +182,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     )
   }
   let data = buildCurrentData()
+  const loadedNamespaces = new Set(previews.filter(preview => preview.partial !== true).map(preview => preview.prefix))
+  const pendingLoads = new Map<string, Promise<void>>()
+  let loadGeneration = 0
+  let loadingKey: string | null = null
   const view = queryElement<HTMLElement>(root, '[data-role="view"]')
   const navManage = queryElement<HTMLAnchorElement>(root, '[data-role="nav-manage"]')
   const navHome = queryElement<HTMLAnchorElement>(root, '[data-role="nav-home"]')
@@ -479,7 +485,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   }
 
   function builtinPrefixes(): string[] {
-    return options.namespaces.map(preview => preview.prefix)
+    return previews.map(preview => preview.prefix)
   }
 
   function commitLocalRecords(next: LocalNamespaceRecord[], message: string): boolean {
@@ -591,13 +597,107 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     })
   }
 
+  function missingNamespacesForRoute(next: SiteRoute): string[] {
+    const needAll = next.view === 'collection' || (next.view === 'home' && homeFiltersActive())
+    if (needAll)
+      return previews.filter(preview => preview.partial === true && !loadedNamespaces.has(preview.prefix)).map(preview => preview.prefix)
+    if (next.view === 'namespace' || next.view === 'manage-namespace') {
+      const preview = previews.find(item => item.prefix === next.prefix)
+      if (preview?.partial === true && !loadedNamespaces.has(preview.prefix))
+        return [next.prefix]
+    }
+    return []
+  }
+
+  function loadNamespacePrefix(prefix: string): Promise<void> {
+    if (loadedNamespaces.has(prefix) || !options.loadNamespace)
+      return Promise.resolve()
+    const existing = pendingLoads.get(prefix)
+    if (existing)
+      return existing
+    const task = options.loadNamespace(prefix).then((loaded) => {
+      const next: SitePreviewNamespace = { ...loaded, partial: false }
+      const index = previews.findIndex(preview => preview.prefix === prefix)
+      if (index >= 0)
+        previews[index] = next
+      else
+        previews.push(next)
+      loadedNamespaces.add(prefix)
+      data = buildCurrentData()
+    }).finally(() => {
+      pendingLoads.delete(prefix)
+    })
+    pendingLoads.set(prefix, task)
+    return task
+  }
+
+  function renderLoading(next: SiteRoute): void {
+    const label = next.view === 'namespace' || next.view === 'manage-namespace'
+      ? `正在加载 ${next.prefix} 图标库…`
+      : '正在加载全部图标…'
+    view.innerHTML = `<section class="empty-panel"><div class="ui-empty" role="status" aria-live="polite"><strong>${escapeHtml(label)}</strong><span>首次加载后会在本次会话内缓存，请稍候。</span></div></section>`
+  }
+
+  function renderLoadError(error: unknown): void {
+    renderedViewKey = null
+    loadingKey = null
+    const message = error instanceof Error
+      ? error.message
+      : String(error)
+    view.innerHTML = `<section class="empty-panel"><div class="ui-empty" role="alert"><strong>图标库加载失败</strong><span>${escapeHtml(message)}</span><button type="button" class="ui-button" data-action="retry-load">重试</button></div></section>`
+  }
+
+  function ensureCurrentRouteDataLoaded(): boolean {
+    const missing = missingNamespacesForRoute(route)
+    if (missing.length === 0)
+      return true
+    const generation = loadGeneration
+    const container = view.querySelector<HTMLElement>('[data-role="home-content"], [data-role="collection-results"], [data-role="namespace-results"]')
+    if (container)
+      container.innerHTML = '<div class="ui-empty" role="status" aria-live="polite"><strong>正在加载全部图标…</strong><span>首次加载后会在本次会话内缓存，请稍候。</span></div>'
+    void Promise.all(missing.map(prefix => loadNamespacePrefix(prefix))).then(() => {
+      if (generation !== loadGeneration)
+        return
+      loadingKey = null
+      renderedViewKey = null
+      renderRoute()
+    }).catch((error: unknown) => {
+      if (generation === loadGeneration)
+        renderLoadError(error)
+    })
+    return false
+  }
+
   function renderRoute(): void {
+    const generation = ++loadGeneration
     const next = parseSiteHash(window.location.hash)
     const nextKey = viewKey(next)
     const sameView = nextKey === renderedViewKey
     route = next
     applyRouteQuery(next)
     updateNavState()
+    const missing = missingNamespacesForRoute(next)
+    if (missing.length > 0) {
+      if (loadingKey === nextKey)
+        return
+      loadingKey = nextKey
+      renderedViewKey = null
+      closeDialogWithoutSync()
+      renderLoading(next)
+      document.title = '正在加载 · iconsome site'
+      void Promise.all(missing.map(prefix => loadNamespacePrefix(prefix))).then(() => {
+        if (generation !== loadGeneration)
+          return
+        loadingKey = null
+        renderedViewKey = null
+        renderRoute()
+      }).catch((error: unknown) => {
+        if (generation === loadGeneration)
+          renderLoadError(error)
+      })
+      return
+    }
+    loadingKey = null
     if (route.view === 'manage') {
       if (!sameView) {
         renderedViewKey = nextKey
@@ -1596,6 +1696,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   }
 
   function refreshResults(): void {
+    if (!ensureCurrentRouteDataLoaded())
+      return
     if (route.view === 'home') {
       renderHomeContent()
       return
@@ -1872,6 +1974,12 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     }
     const actionElement = target?.closest('[data-action]')
     const action = actionElement?.getAttribute('data-action')
+    if (action === 'retry-load') {
+      renderedViewKey = null
+      loadingKey = null
+      renderRoute()
+      return
+    }
     if (action === 'export-namespace') {
       const prefix = actionElement?.getAttribute('data-prefix') ?? ''
       const record = localRecord(prefix)
