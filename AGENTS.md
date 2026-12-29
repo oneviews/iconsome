@@ -210,14 +210,14 @@ site     ──▶ iconify, lexicon, expression, ui
 - **当前 Todo 波次（进行中）**：图标关联高亮与 Fisheye 拓扑图谱（Epic [#319](https://github.com/oneviews/iconsome/issues/319)，Area docs）
   - M55 关系引擎与构建期关系索引（[#320](https://github.com/oneviews/iconsome/issues/320)）· ✅ 已完成
   - M56 网格悬停/聚焦关联高亮与详情关联（[#321](https://github.com/oneviews/iconsome/issues/321)）· ✅ 已完成
-  - M57 Fisheye 图谱视图（M57-1 [#322](https://github.com/oneviews/iconsome/issues/322) / M57-2 [#323](https://github.com/oneviews/iconsome/issues/323)）· ⏳ 待开始
-    - M57-1 图谱基础路由/入口/懒加载/邻域布局/边节点/聚焦
-    - M57-2 关系/搜索/层级/fisheye 透镜/历史/缩放/移动端/无障碍/文档与验收
+  - M57 Fisheye 图谱视图（M57-1 [#322](https://github.com/oneviews/iconsome/issues/322) / M57-2 [#323](https://github.com/oneviews/iconsome/issues/323)）· 🚧 进行中
+    - M57-1 图谱基础路由/入口/懒加载/邻域布局/边节点/聚焦 · ✅ 已完成
+    - M57-2 关系/搜索/层级/fisheye 透镜/历史/缩放/移动端/无障碍/文档与验收 · ⏳ 待开始
 - **当前 Todo 波次（已完成）**：Carbon 图标集完整导入与示例清理（Epic [#309](https://github.com/oneviews/iconsome/issues/309)，计划见 [sets/one/README.md](sets/one/README.md)）
   - M53 Carbon 图标集导入与示例清理
     - 导入 Carbon 2644 图标到 prefix one（[#310](https://github.com/oneviews/iconsome/issues/310)）· ✅ 已完成（实际含 hidden 共 2789 图标 + 19 别名）
     - 清除示例命名空间/派生字并更新测试与文档（[#311](https://github.com/oneviews/iconsome/issues/311)）· ✅ 已完成
-- **当前 Todo 队列**：按 Epic #319 的 M55 → M56 → M57-1 → M57-2 顺序推进（M55、M56 已完成，下一步 M57-1；Task 与步骤如下列）。
+- **当前 Todo 队列**：按 Epic #319 的 M55 → M56 → M57-1 → M57-2 顺序推进（M55、M56、M57-1 已完成，下一步 M57-2；Task 与步骤如下列）。
 - **已完成方向**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52）已全部完成，计划与验收见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 

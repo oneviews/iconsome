@@ -119,3 +119,30 @@ test('parses and builds namespace management routes', () => {
     prefix: 'example',
   })
 })
+
+test('parses and builds graph view query on namespace routes', () => {
+  assert.deepEqual(parseSiteHash('#/one?view=graph'), {
+    view: 'namespace',
+    prefix: 'one',
+    query: { view: 'graph' },
+  })
+  assert.deepEqual(parseSiteHash('#/one/checkmark?s=check&view=graph'), {
+    view: 'namespace',
+    prefix: 'one',
+    icon: 'checkmark',
+    query: { s: 'check', view: 'graph' },
+  })
+  assert.equal(
+    buildSiteHash({
+      view: 'namespace',
+      prefix: 'one',
+      icon: 'checkmark',
+      query: { s: 'check', view: 'graph' },
+    }),
+    '#/one/checkmark?s=check&view=graph',
+  )
+  assert.deepEqual(parseSiteHash('#/one?view=unknown'), {
+    view: 'namespace',
+    prefix: 'one',
+  })
+})
