@@ -83,3 +83,9 @@ pnpm --filter @iconsome/draw dev      # 启动 Vite 开发服务器
 pnpm --filter @iconsome/draw build    # 构建生产产物到 dist/
 pnpm --filter @iconsome/draw preview  # 预览构建产物
 ```
+
+## M50 视觉与信息层级精修（摘要）
+
+- draw 统一在应用样式前引入 `@iconsome/ui/styles.css`，关键面板/按钮/输入/弹窗/空状态消费 `--ui-*` 令牌与 `--ui-focus-ring`，移除顶栏/主按钮/危险按钮/退出确认弹窗中的硬编码主要颜色。
+- 顶栏、左工具轨、左坞、画布容器、右侧检查器（宽度 320px、panel 分隔线、可读标题、输入控件高度与 focus 态）、底部状态栏（32px/统一间距）、toast、modal、empty-state 统一视觉层级与密度。
+- 新增全局 `:focus-visible` 焦点环、状态栏/面板滚动优化与 ≤899px/≤600px 抽屉宽度与 44px 触控尺寸适配。
