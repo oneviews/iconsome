@@ -425,6 +425,8 @@ select {
 .canvas-host svg {
   color: #1f2328;
   display: block;
+  max-width: 100%;
+  max-height: 100%;
   flex: none;
   overflow: hidden;
   touch-action: none;
@@ -1266,5 +1268,141 @@ select {
 
   .export-toolbar-group {
     width: 100%;
+  }
+}
+
+/* M52 narrow-screen layout fixes */
+@media (max-width: 900px) {
+  .compose-app .toolbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'brand doc shortcut theme'
+      'actions actions actions actions';
+    gap: 6px 8px;
+    align-items: center;
+    padding: 6px 10px;
+  }
+
+  .compose-app .brand {
+    grid-area: brand;
+  }
+
+  .compose-app .app-switcher-slot {
+    display: none;
+  }
+
+  .compose-app .doc-indicator {
+    grid-area: doc;
+    min-width: 0;
+    margin-left: 0;
+    overflow: hidden;
+  }
+
+  .compose-app .doc-name-input {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .compose-app .doc-state {
+    display: none;
+  }
+
+  .compose-app .shortcut-help-button {
+    grid-area: shortcut;
+  }
+
+  .compose-app .theme-toggle {
+    grid-area: theme;
+  }
+
+  .compose-app .toolbar-actions {
+    grid-area: actions;
+    flex-wrap: nowrap;
+    min-width: 0;
+    padding-bottom: 2px;
+    overflow-x: auto;
+  }
+
+  .compose-app .toolbar-actions > * {
+    flex: none;
+  }
+
+  .compose-app .export-toolbar-group {
+    flex-wrap: nowrap;
+    width: auto;
+  }
+}
+
+@media (max-width: 680px) {
+  .compose-app .brand-name {
+    display: none;
+  }
+
+  .compose-app .workspace {
+    flex-direction: column;
+    display: flex;
+  }
+
+  .compose-app .browser-panel {
+    flex: none;
+    max-height: 190px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ui-color-border);
+  }
+
+  .compose-app .browser-panel .panel-header {
+    padding: 6px 10px;
+  }
+
+  .compose-app .browser-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 6px 10px;
+  }
+
+  .compose-app .browser-meta {
+    display: none;
+  }
+
+  .compose-app .icon-grid {
+    flex-direction: row;
+    gap: 8px;
+    padding: 8px 10px;
+    overflow: auto;
+  }
+
+  .compose-app .icon-item {
+    flex: 0 0 76px;
+  }
+
+  .compose-app .canvas-panel {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .compose-app .canvas-panel .panel-header {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 10px;
+  }
+
+  .compose-app .canvas-panel .panel-hint {
+    display: none;
+  }
+
+  .compose-app .canvas-view-controls {
+    flex-wrap: wrap;
+  }
+
+  .compose-app .expression-panel {
+    max-height: 42%;
+    padding: 8px 10px;
+    overflow-y: auto;
+  }
+
+  .compose-app .canvas-stage {
+    min-height: 140px;
   }
 }

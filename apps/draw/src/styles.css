@@ -919,7 +919,7 @@ select.prop-input {
 
 .preview-label {
   font-size: 10px;
-  color: var(--muted);
+  color: #4b5563;
 }
 
 .preview-strip.is-dark .preview-label {

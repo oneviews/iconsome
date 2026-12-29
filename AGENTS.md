@@ -205,7 +205,7 @@ site     ──▶ iconify, lexicon, expression, ui
     - 站点命名空间管理工作台 UI（[#274](https://github.com/oneviews/iconsome/issues/274)）· ✅ 已完成
   - M47 闭环文档与端到端验证
     - 闭环文档、changeset 与端到端验证（[#275](https://github.com/oneviews/iconsome/issues/275)）· ✅ 已完成
-- **当前 Todo 波次（进行中）**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，计划见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)）
+- **当前 Todo 波次（已完成）**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，计划见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)）
   - 落盘 UI/UX 设计计划、CSS 规范与看板编排（[#288](https://github.com/oneviews/iconsome/issues/288)）· 随规划 PR 合并
   - M48 UI/UX 设计基座
     - `@iconsome/ui` 设计令牌与共享组件基座（[#293](https://github.com/oneviews/iconsome/issues/293)）· ✅ 已完成
@@ -220,8 +220,8 @@ site     ──▶ iconify, lexicon, expression, ui
     - compose 布局、视觉统一与响应式（[#295](https://github.com/oneviews/iconsome/issues/295)）· ✅ 已完成
     - compose 图层/表达式/导出交互精修（[#296](https://github.com/oneviews/iconsome/issues/296)）· ✅ 已完成
   - M52 UI/UX 验收与发布
-    - 跨应用视觉/可访问性验收、文档与发布（[#297](https://github.com/oneviews/iconsome/issues/297)）· ⏳ 待开始
-- **当前 Todo 队列**：按上方 UI/UX 波次顺序推进（M48 → M49 → M50 → M51 → M52）。
+    - 跨应用视觉/可访问性验收、文档与发布（[#297](https://github.com/oneviews/iconsome/issues/297)）· ✅ 已完成
+- **当前 Todo 队列**：暂无待推进项（Epic #287 / M48–M52 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）
