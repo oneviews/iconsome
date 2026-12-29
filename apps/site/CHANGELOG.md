@@ -1,5 +1,11 @@
 # @iconsome/site
 
+## 0.12.4
+
+### Patch Changes
+
+- 21ea62f: make site routes full-width and replicate the Carbon collection page with clean icon-only tiles, category filters, and Regular/Filled variants from lazy collection metadata
+
 ## 0.12.3
 
 ### Patch Changes
