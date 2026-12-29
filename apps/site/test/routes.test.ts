@@ -106,3 +106,16 @@ test('parses and builds route query parameters for icones-style filtering', () =
     prefix: 'example',
   })
 })
+
+test('parses and builds namespace management routes', () => {
+  assert.deepEqual(parseSiteHash('#/manage'), { view: 'manage' })
+  assert.deepEqual(parseSiteHash('#/manage/'), { view: 'manage' })
+  assert.deepEqual(parseSiteHash('#/manage/my-icons'), { view: 'manage-namespace', prefix: 'my-icons' })
+  assert.deepEqual(parseSiteHash('#/manage/Bad_Name'), { view: 'manage' })
+  assert.equal(buildSiteHash({ view: 'manage' }), '#/manage')
+  assert.equal(buildSiteHash({ view: 'manage-namespace', prefix: 'my-icons' }), '#/manage/my-icons')
+  assert.deepEqual(parseSiteHash(buildSiteHash({ view: 'manage-namespace', prefix: 'example' })), {
+    view: 'manage-namespace',
+    prefix: 'example',
+  })
+})

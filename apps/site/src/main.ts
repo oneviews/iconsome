@@ -26,16 +26,12 @@ const localNamespaces = loadLocalNamespaces(storage, {
   ],
 })
 const sources: Record<string, 'local'> = {}
-for (const preview of [
-  ...localDerived.previews,
-  ...localNamespaces.previews,
-])
+for (const preview of localDerived.previews)
   sources[preview.prefix] = 'local'
 mountSiteApp(root, {
   namespaces: [
     ...previews,
     ...localDerived.previews,
-    ...localNamespaces.previews,
   ],
   lexicons: [
     ...lexicons,
@@ -46,4 +42,6 @@ mountSiteApp(root, {
     ...localDerived.derived,
   },
   sources,
+  localRecords: localNamespaces.records,
+  storage,
 })

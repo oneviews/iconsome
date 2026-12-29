@@ -18,6 +18,8 @@ export type SiteRoute
   = | { view: 'home', query?: SiteRouteQuery }
     | { view: 'collection', query?: SiteRouteQuery }
     | { view: 'namespace', prefix: string, icon?: string, query?: SiteRouteQuery }
+    | { view: 'manage' }
+    | { view: 'manage-namespace', prefix: string }
 
 /** Parses a location hash into a route; unknown or malformed paths fall back to home. */
 export function parseSiteHash(hash: string): SiteRoute {
@@ -32,9 +34,9 @@ export function parseSiteHash(hash: string): SiteRoute {
     ? ''
     : withoutHash.slice(queryIndex + 1)
   const query = parseRouteQuery(rawQuery)
-  const withQuery = (route: SiteRoute): SiteRoute => {
+  const withQuery = <T extends SiteRoute>(route: T): T => {
     if (Object.keys(query).length > 0)
-      route.query = query
+      (route as T & { query?: SiteRouteQuery }).query = query
     return route
   }
 
@@ -43,9 +45,23 @@ export function parseSiteHash(hash: string): SiteRoute {
     return withQuery({ view: 'home' })
   if (normalized === 'icons')
     return withQuery({ view: 'collection' })
+  if (normalized === 'manage')
+    return { view: 'manage' }
   const segments = normalized.split('/')
   if (segments.length < 1 || segments.length > 2)
     return withQuery({ view: 'home' })
+  if (segments.length === 2 && segments[0] === 'manage') {
+    let managedPrefix: string
+    try {
+      managedPrefix = decodeURIComponent(segments[1]!)
+    }
+    catch {
+      return { view: 'manage' }
+    }
+    if (validatePrefixName(managedPrefix).length > 0)
+      return { view: 'manage' }
+    return { view: 'manage-namespace', prefix: managedPrefix }
+  }
   let prefix: string
   try {
     prefix = decodeURIComponent(segments[0]!)
@@ -85,6 +101,10 @@ function routeBaseHash(route: SiteRoute): string {
     return '#/'
   if (route.view === 'collection')
     return '#/icons'
+  if (route.view === 'manage')
+    return '#/manage'
+  if (route.view === 'manage-namespace')
+    return `#/manage/${encodeURIComponent(route.prefix)}`
   const base = `#/${encodeURIComponent(route.prefix)}`
   return route.icon === undefined
     ? base

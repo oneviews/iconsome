@@ -1,7 +1,20 @@
-import type { PreviewNamespace } from '@iconsome/iconify'
+import type { PreviewNamespace } from '@iconsome/iconify/preview'
+import type { IconifyAlias, IconifyIcon, IconifyInfo, IconifyJSON } from '@iconsome/iconify/schema'
 import type { GlyphSemantics, NamespaceLexicon } from '@iconsome/lexicon'
+import type { LocalNamespaceRecord, LocalNamespacesStorage } from './local-namespaces.ts'
 import type { SiteRoute, SiteRouteQuery } from './routes.ts'
 import type { SiteData, SiteDerivedGlyph, SiteIcon, SiteIconKind, SiteNamespace, SiteNamespaceSort, SiteNamespaceSource, SitePaletteFilter } from './site-data.ts'
+import {
+  NamespaceOperationError,
+  parseNamespaceJson,
+  removeNamespaceEntry,
+  serializeNamespaceJson,
+  setNamespaceIcon,
+  updateNamespaceEntry,
+  updateNamespaceManifestMeta,
+  upsertNamespaceAlias,
+  validateIconifyData,
+} from '@iconsome/iconify/namespace'
 import { applySiteThemeToDocument, mountWorkbenchNav } from '@iconsome/ui'
 import {
   buildComposeEditorPath,
@@ -12,6 +25,15 @@ import {
   buildNamespaceDownloadName,
   resolveSiteAssetUrl,
 } from './assets.ts'
+import {
+  createLocalNamespaceRecord,
+  previewsFromLocalRecords,
+  removeLocalNamespaceRecord,
+  saveLocalNamespaces,
+  sourcesForPrefixes,
+  upsertLocalNamespaceRecord,
+  validateLocalNamespacePrefix,
+} from './local-namespaces.ts'
 import {
   formatSitePreviewSize,
   loadSitePreviewSize,
@@ -46,6 +68,8 @@ export interface SiteAppOptions {
   lexicons?: readonly NamespaceLexicon[]
   derived?: Readonly<Record<string, SiteDerivedGlyph>>
   sources?: Readonly<Record<string, SiteNamespaceSource>>
+  localRecords?: readonly LocalNamespaceRecord[]
+  storage?: LocalNamespacesStorage | null
 }
 
 export interface SiteAppHandle {
@@ -63,6 +87,7 @@ const SHELL_HTML = `
     <nav class="site-nav" aria-label="主导航">
       <a href="#/" data-role="nav-home">命名空间</a>
       <a href="#/icons" data-role="nav-collection">全部图标</a>
+      <a href="#/manage" data-role="nav-manage">管理</a>
       <a href="compose/" data-role="nav-compose">造字工作台</a>
     </nav>
     <span class="site-tagline">Iconify 命名空间预览</span>
@@ -126,8 +151,29 @@ const SHELL_HTML = `
 export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAppHandle {
   root.innerHTML = SHELL_HTML
 
-  const data = buildSiteData(options.namespaces, options.lexicons ?? [], options.derived ?? {}, { sources: options.sources })
+  let localRecords: LocalNamespaceRecord[] = [
+    ...(options.localRecords ?? []),
+  ]
+  function buildCurrentData(): SiteData {
+    const localPreviews = previewsFromLocalRecords(localRecords)
+    return buildSiteData(
+      [
+        ...options.namespaces,
+        ...localPreviews,
+      ],
+      options.lexicons ?? [],
+      options.derived ?? {},
+      {
+        sources: {
+          ...(options.sources ?? {}),
+          ...sourcesForPrefixes(localRecords.map(record => record.prefix)),
+        },
+      },
+    )
+  }
+  let data = buildCurrentData()
   const view = queryElement<HTMLElement>(root, '[data-role="view"]')
+  const navManage = queryElement<HTMLAnchorElement>(root, '[data-role="nav-manage"]')
   const navHome = queryElement<HTMLAnchorElement>(root, '[data-role="nav-home"]')
   const navCollection = queryElement<HTMLAnchorElement>(root, '[data-role="nav-collection"]')
   const dialog = queryElement<HTMLDialogElement>(root, '[data-role="icon-dialog"]')
@@ -223,6 +269,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     }
     setCurrent(navHome, route.view === 'home')
     setCurrent(navCollection, route.view === 'collection')
+    setCurrent(navManage, route.view === 'manage' || route.view === 'manage-namespace')
   }
 
   function querySignature(query: SiteRouteQuery | undefined): string {
@@ -244,11 +291,17 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       return `home:${querySignature(next.query)}`
     if (next.view === 'collection')
       return `collection:${querySignature(next.query)}`
+    if (next.view === 'manage')
+      return 'manage'
+    if (next.view === 'manage-namespace')
+      return `manage:${next.prefix}`
     return `namespace:${next.prefix}:${querySignature(next.query)}`
   }
 
   function applyRouteQuery(next: SiteRoute): void {
-    const query = next.query ?? {}
+    const query = 'query' in next
+      ? next.query ?? {}
+      : {}
     if (next.view === 'home') {
       homeQuery = query.s ?? ''
       homeCategory = query.category ?? ''
@@ -265,7 +318,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       collectionLicense = query.license ?? ''
       collectionKind = query.kind ?? 'all'
     }
-    else {
+    else if (next.view === 'namespace') {
       namespaceQuery = query.s ?? ''
       namespaceKind = query.kind ?? 'all'
     }
@@ -273,6 +326,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
 
   function currentQuery(): SiteRouteQuery {
     const query: SiteRouteQuery = {}
+    if (route.view === 'manage' || route.view === 'manage-namespace')
+      return query
     if (route.view === 'home') {
       if (homeQuery.trim() !== '')
         query.s = homeQuery
@@ -312,6 +367,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
 
   function routeWithQuery(query: SiteRouteQuery): SiteRoute {
     const hasQuery = Object.keys(query).length > 0
+    if (route.view === 'manage' || route.view === 'manage-namespace')
+      return route
     if (route.view === 'home') {
       return hasQuery
         ? { view: 'home', query }
@@ -346,6 +403,109 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     return query
   }
 
+  function localRecord(prefix: string): LocalNamespaceRecord | undefined {
+    return localRecords.find(record => record.prefix === prefix)
+  }
+
+  function builtinPrefixes(): string[] {
+    return options.namespaces.map(preview => preview.prefix)
+  }
+
+  function commitLocalRecords(next: LocalNamespaceRecord[], message: string): boolean {
+    const saved = saveLocalNamespaces(options.storage ?? null, next)
+    if (!saved.ok) {
+      showToast(saved.error ?? '本地存储写入失败')
+      return false
+    }
+    localRecords = next
+    data = buildCurrentData()
+    renderedViewKey = null
+    showToast(message)
+    renderRoute()
+    return true
+  }
+
+  function manageError(action: string, error: unknown): void {
+    if (error instanceof NamespaceOperationError) {
+      showToast(`${action}失败：${error.message}`)
+    }
+    else {
+      showToast(`${action}失败：${error instanceof Error
+        ? error.message
+        : String(error)}`)
+    }
+  }
+
+  function manifestFromPreview(namespace: SiteNamespace, targetPrefix: string, nameOverride?: string): IconifyJSON {
+    const info: Record<string, unknown> = { ...namespace.info }
+    delete info.total
+    if (typeof info.name !== 'string' || info.name.trim() === '')
+      info.name = namespace.name
+    if (nameOverride && nameOverride.trim() !== '')
+      info.name = nameOverride.trim()
+    const icons: Record<string, IconifyIcon> = {}
+    for (const icon of namespace.icons) {
+      const entry: IconifyIcon = { body: icon.body }
+      if (icon.width !== namespace.width)
+        entry.width = icon.width
+      if (icon.height !== namespace.height)
+        entry.height = icon.height
+      if (icon.hidden)
+        entry.hidden = true
+      icons[icon.name] = entry
+    }
+    const aliases: Record<string, IconifyAlias> = {}
+    for (const alias of namespace.aliases)
+      aliases[alias.name] = { parent: alias.canonicalName }
+    return {
+      prefix: targetPrefix,
+      info: info as unknown as IconifyInfo,
+      width: namespace.width,
+      height: namespace.height,
+      icons,
+      ...(Object.keys(aliases).length > 0
+        ? { aliases }
+        : {}),
+    }
+  }
+
+  function readFileText(file: File): Promise<string> {
+    if (typeof file.text === 'function')
+      return file.text()
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result ?? ''))
+      reader.onerror = () => reject(reader.error ?? new Error('读取文件失败'))
+      reader.readAsText(file)
+    })
+  }
+
+  function formText(form: HTMLFormElement, name: string): string {
+    const field = form.elements.namedItem(name)
+    if (field && 'value' in field)
+      return String((field as { value: unknown }).value ?? '')
+    return ''
+  }
+
+  function formChecked(form: HTMLFormElement, name: string): boolean {
+    const field = form.elements.namedItem(name)
+    return Boolean(field && 'checked' in field && (field as { checked: boolean }).checked)
+  }
+
+  function formFiles(form: HTMLFormElement, name: string): File[] {
+    const field = form.elements.namedItem(name)
+    if (!field || !('files' in field))
+      return []
+    return Array.from((field as HTMLInputElement).files ?? [])
+  }
+
+  function optionalMetaValue(value: string): string | null {
+    const trimmed = value.trim()
+    return trimmed === ''
+      ? null
+      : trimmed
+  }
+
   function buildIconHash(icon: SiteIcon): string {
     const query = route.view === 'namespace' && route.prefix === icon.namespace
       ? namespaceRouteQuery()
@@ -367,9 +527,25 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     route = next
     applyRouteQuery(next)
     updateNavState()
-    if (route.view === 'collection') {
+    if (route.view === 'manage') {
       if (!sameView) {
-        renderedViewKey = 'collection'
+        renderedViewKey = nextKey
+        renderManageView()
+      }
+      document.title = '命名空间管理 · iconsome site'
+      closeDialogWithoutSync()
+    }
+    else if (route.view === 'manage-namespace') {
+      if (!sameView) {
+        renderedViewKey = nextKey
+        renderManageNamespaceView(route.prefix)
+      }
+      document.title = `管理 ${route.prefix} · iconsome site`
+      closeDialogWithoutSync()
+    }
+    else if (route.view === 'collection') {
+      if (!sameView) {
+        renderedViewKey = nextKey
         renderCollectionView()
       }
       document.title = '全部图标 · iconsome site'
@@ -410,6 +586,489 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       }
       document.title = 'iconsome site · 命名空间预览'
       closeDialogWithoutSync()
+    }
+  }
+
+  function renderManageCard(namespace: SiteNamespace): string {
+    const meta = describeNamespace(namespace).slice(0, 2).map(item => `${escapeHtml(item.label)}：${escapeHtml(item.value)}`).join(' · ')
+    return `<a class="namespace-card manage-card" href="${buildSiteHash({ view: 'manage-namespace', prefix: namespace.prefix })}">
+      <span class="card-head">
+        <span class="prefix-chip">${escapeHtml(namespace.prefix)}</span>
+        ${renderSourceBadge(namespace.source)}
+        <span class="version-chip">${escapeHtml(namespace.version ?? '未声明版本')}</span>
+      </span>
+      <span class="card-title">${escapeHtml(namespace.name)}</span>
+      <span class="card-meta">${escapeHtml(meta)}</span>
+    </a>`
+  }
+
+  function renderManageView(): void {
+    const localCards = localRecords
+      .map(record => findNamespace(data, record.prefix))
+      .filter((namespace): namespace is SiteNamespace => namespace !== undefined)
+      .map(renderManageCard)
+      .join('')
+    const readonlyCards = data.namespaces
+      .filter(namespace => !localRecords.some(record => record.prefix === namespace.prefix))
+      .map(renderManageCard)
+      .join('')
+    view.innerHTML = `<nav class="breadcrumb"><a href="#/">← 所有命名空间</a></nav>
+      <section class="hero">
+        <h1>命名空间管理</h1>
+        <p class="hero-lead">在浏览器本地创建、编辑、导入与导出命名空间；内置与派生集合保持只读，可复制为本地命名空间后编辑，或导出标准 Iconify JSON 后通过 CLI/PR 落库。</p>
+      </section>
+      <section class="manage-panel">
+        <h2 class="section-title">本地命名空间</h2>
+        ${localCards
+          ? `<div class="namespace-grid">${localCards}</div>`
+          : '<p class="empty-hint">还没有本地命名空间；可在下方新建或导入。</p>'}
+      </section>
+      <section class="manage-panel">
+        <h2 class="section-title">只读命名空间</h2>
+        <div class="namespace-grid">${readonlyCards}</div>
+      </section>
+      <section class="manage-panel">
+        <h2 class="section-title">新建本地命名空间</h2>
+        <form class="manage-form" data-action="create-namespace">
+          <label class="filter-field"><span>prefix</span><input name="prefix" required pattern="[a-z][a-z0-9]*(?:-[a-z0-9]+)*" placeholder="例如 my-icons" autocomplete="off" /></label>
+          <label class="filter-field"><span>名称</span><input name="name" placeholder="My Icons" autocomplete="off" /></label>
+          <label class="filter-field"><span>作者</span><input name="author" autocomplete="off" /></label>
+          <label class="filter-field"><span>许可</span><input name="license" placeholder="MIT" autocomplete="off" /></label>
+          <label class="filter-field"><span>分类</span><input name="category" autocomplete="off" /></label>
+          <label class="filter-field"><span>标签（逗号分隔）</span><input name="tags" autocomplete="off" /></label>
+          <label class="filter-field"><span>palette</span><select name="palette"><option value="false">单色</option><option value="true">多色</option><option value="only">纯多色</option></select></label>
+          <label class="filter-field"><span>默认宽度</span><input name="width" type="number" min="1" value="24" /></label>
+          <label class="filter-field"><span>默认高度</span><input name="height" type="number" min="1" value="24" /></label>
+          <button type="submit" class="mini-button primary">创建命名空间</button>
+        </form>
+      </section>
+      <section class="manage-panel">
+        <h2 class="section-title">导入</h2>
+        <div class="manage-forms">
+          <form class="manage-form" data-action="import-json">
+            <label class="filter-field"><span>目标 prefix</span><input name="prefix" required placeholder="my-icons" autocomplete="off" /></label>
+            <label class="filter-field"><span>Iconify JSON 文件</span><input name="file" type="file" accept=".json,application/json" required /></label>
+            <button type="submit" class="mini-button">导入 JSON</button>
+          </form>
+          <form class="manage-form" data-action="import-svgs">
+            <label class="filter-field"><span>目标 prefix</span><input name="prefix" required placeholder="my-icons" autocomplete="off" /></label>
+            <label class="filter-field"><span>SVG 文件（可多选）</span><input name="files" type="file" accept=".svg,image/svg+xml" multiple required /></label>
+            <button type="submit" class="mini-button">导入 SVG</button>
+          </form>
+        </div>
+      </section>`
+  }
+
+  function authorObject(namespace: SiteNamespace): { name: string, url: string, email: string } {
+    const raw = Array.isArray(namespace.info.author)
+      ? namespace.info.author[0]
+      : namespace.info.author
+    return { name: raw?.name ?? '', url: raw?.url ?? '', email: raw?.email ?? '' }
+  }
+
+  function licenseObject(namespace: SiteNamespace): { title: string, spdx: string, url: string } {
+    const raw = Array.isArray(namespace.info.license)
+      ? namespace.info.license[0]
+      : namespace.info.license
+    return { title: raw?.title ?? '', spdx: raw?.spdx ?? '', url: raw?.url ?? '' }
+  }
+
+  function flagOptions(): string {
+    return '<option value="">不修改</option><option value="true">是</option><option value="false">否</option>'
+  }
+
+  function renderManageNamespaceView(prefix: string): void {
+    const namespace = findNamespace(data, prefix)
+    if (!namespace) {
+      view.innerHTML = `<nav class="breadcrumb"><a href="#/manage">← 命名空间管理</a></nav>
+        <section class="empty-panel"><h1>未找到命名空间</h1><p>没有找到 prefix 为 <code>${escapeHtml(prefix)}</code> 的命名空间。</p><p><a class="mini-button" href="#/manage">返回管理列表</a></p></section>`
+      return
+    }
+    const record = localRecord(prefix)
+    const author = authorObject(namespace)
+    const license = licenseObject(namespace)
+    const meta = describeNamespace(namespace).map(item => `<div><dt>${escapeHtml(item.label)}</dt><dd>${escapeHtml(item.value)}</dd></div>`).join('')
+    if (!record) {
+      view.innerHTML = `<nav class="breadcrumb"><a href="#/manage">← 命名空间管理</a></nav>
+        <section class="namespace-header">
+          <div class="namespace-title"><h1>${escapeHtml(namespace.name)}</h1><code class="prefix-chip">${escapeHtml(namespace.prefix)}</code>${renderSourceBadge(namespace.source)}<span class="version-chip">${escapeHtml(namespace.version ?? '未声明版本')}</span></div>
+          <dl class="namespace-meta">${meta}</dl>
+          <p class="empty-hint">内置/派生集合为只读；可复制为本地命名空间后编辑，或导出 JSON 后通过 CLI 编辑仓库。</p>
+        </section>
+        <section class="manage-panel">
+          <h2 class="section-title">复制为本地命名空间</h2>
+          <form class="manage-form" data-action="fork-namespace" data-prefix="${escapeHtml(prefix)}">
+            <label class="filter-field"><span>新 prefix</span><input name="prefix" required placeholder="my-${escapeHtml(prefix)}" autocomplete="off" /></label>
+            <label class="filter-field"><span>显示名称</span><input name="name" placeholder="${escapeHtml(namespace.name)}" autocomplete="off" /></label>
+            <button type="submit" class="mini-button primary">复制到本地</button>
+          </form>
+        </section>
+        <section class="help-links"><a class="mini-button" href="#/${encodeURIComponent(prefix)}">查看命名空间页面</a></section>`
+      return
+    }
+
+    const entryRows = namespace.entries.map(entry => `<tr>
+      <td><code>${escapeHtml(entry.name)}</code>${entry.isAlias
+        ? ` <span class="badge alias">别名 → ${escapeHtml(entry.canonicalName)}</span>`
+        : ''}${entry.hidden ? ' <span class="badge hidden">隐藏</span>' : ''}</td>
+      <td>${formatNumber(entry.width)}×${formatNumber(entry.height)}</td>
+      <td class="manage-row-actions">
+        <button type="button" class="mini-button" data-action="toggle-hidden" data-prefix="${escapeHtml(prefix)}" data-name="${escapeHtml(entry.name)}">${entry.hidden ? '显示' : '隐藏'}</button>
+        <button type="button" class="mini-button" data-action="delete-entry" data-prefix="${escapeHtml(prefix)}" data-name="${escapeHtml(entry.name)}">删除</button>
+      </td>
+    </tr>`).join('')
+    const entryOptions = namespace.entries.map(entry => `<option value="${escapeHtml(entry.name)}">${escapeHtml(entry.name)}${entry.isAlias
+      ? ` (alias -> ${escapeHtml(entry.canonicalName)})`
+      : ''}</option>`).join('')
+    const iconOptions = namespace.icons.map(icon => `<option value="${escapeHtml(icon.name)}">${escapeHtml(icon.name)}</option>`).join('')
+    const cliCommand = `pnpm iconify import ${prefix} ./${prefix}.iconify.json --mode create`
+    view.innerHTML = `<nav class="breadcrumb"><a href="#/manage">← 命名空间管理</a></nav>
+      <section class="namespace-header">
+        <div class="namespace-title"><h1>${escapeHtml(namespace.name)}</h1><code class="prefix-chip">${escapeHtml(namespace.prefix)}</code>${renderSourceBadge('local')}<span class="version-chip">${escapeHtml(namespace.version ?? '未声明版本')}</span>
+          <button type="button" class="mini-button" data-action="export-namespace" data-prefix="${escapeHtml(prefix)}">导出 Iconify JSON</button>
+          <button type="button" class="mini-button" data-action="copy-cli" data-prefix="${escapeHtml(prefix)}">复制 CLI 落库命令</button>
+          <button type="button" class="mini-button danger" data-action="delete-namespace" data-prefix="${escapeHtml(prefix)}">删除命名空间</button>
+        </div>
+        <dl class="namespace-meta">${meta}</dl>
+        <p class="empty-hint">落库命令：<code>${escapeHtml(cliCommand)}</code></p>
+      </section>
+      <section class="manage-panel">
+        <h2 class="section-title">元信息</h2>
+        <form class="manage-form" data-action="edit-meta" data-prefix="${escapeHtml(prefix)}">
+          <label class="filter-field"><span>名称</span><input name="name" value="${escapeHtml(namespace.name)}" required autocomplete="off" /></label>
+          <label class="filter-field"><span>作者</span><input name="author" value="${escapeHtml(author.name)}" autocomplete="off" /></label>
+          <label class="filter-field"><span>作者链接</span><input name="authorUrl" value="${escapeHtml(author.url)}" autocomplete="off" /></label>
+          <label class="filter-field"><span>作者邮箱</span><input name="authorEmail" value="${escapeHtml(author.email)}" autocomplete="off" /></label>
+          <label class="filter-field"><span>许可</span><input name="license" value="${escapeHtml(license.title)}" autocomplete="off" /></label>
+          <label class="filter-field"><span>SPDX</span><input name="licenseSpdx" value="${escapeHtml(license.spdx)}" autocomplete="off" /></label>
+          <label class="filter-field"><span>许可链接</span><input name="licenseUrl" value="${escapeHtml(license.url)}" autocomplete="off" /></label>
+          <label class="filter-field"><span>分类</span><input name="category" value="${escapeHtml(namespace.category ?? '')}" autocomplete="off" /></label>
+          <label class="filter-field"><span>标签（逗号分隔）</span><input name="tags" value="${escapeHtml(namespace.tags.join(', '))}" autocomplete="off" /></label>
+          <label class="filter-field"><span>palette</span><select name="palette"><option value="false"${namespace.info.palette === false || namespace.info.palette === undefined
+            ? ' selected'
+            : ''}>单色</option><option value="true"${namespace.info.palette === true
+            ? ' selected'
+            : ''}>多色</option><option value="only"${namespace.info.palette === 'only'
+            ? ' selected'
+            : ''}>纯多色</option></select></label>
+          <label class="filter-field"><span>默认宽度</span><input name="width" type="number" min="1" value="${formatNumber(namespace.width)}" /></label>
+          <label class="filter-field"><span>默认高度</span><input name="height" type="number" min="1" value="${formatNumber(namespace.height)}" /></label>
+          <button type="submit" class="mini-button primary">保存元信息</button>
+        </form>
+      </section>
+      <section class="manage-panel">
+        <h2 class="section-title">图标与别名（${namespace.iconCount} 图标 / ${namespace.aliasCount} 别名）</h2>
+        <table class="manage-table"><thead><tr><th>条目</th><th>尺寸</th><th>操作</th></tr></thead><tbody>${entryRows || '<tr><td colspan="3" class="empty-hint">还没有条目，请添加图标。</td></tr>'}</tbody></table>
+        <div class="manage-forms">
+          <form class="manage-form" data-action="add-icon" data-prefix="${escapeHtml(prefix)}">
+            <h3>添加 / 替换图标</h3>
+            <label class="filter-field"><span>图标名</span><input name="name" required placeholder="例如 check" autocomplete="off" /></label>
+            <label class="filter-field"><span>SVG 文件</span><input name="file" type="file" accept=".svg,image/svg+xml" required /></label>
+            <label class="filter-field"><span>覆盖已有</span><input name="force" type="checkbox" /></label>
+            <button type="submit" class="mini-button primary">添加图标</button>
+          </form>
+          <form class="manage-form" data-action="add-alias" data-prefix="${escapeHtml(prefix)}">
+            <h3>添加 / 更新别名</h3>
+            <label class="filter-field"><span>别名</span><input name="aliasName" required autocomplete="off" /></label>
+            <label class="filter-field"><span>指向图标</span><select name="parent" required>${iconOptions}</select></label>
+            <button type="submit" class="mini-button">保存别名</button>
+          </form>
+        </div>
+      </section>
+      <section class="manage-panel">
+        <h2 class="section-title">编辑条目元数据 / 重命名</h2>
+        <form class="manage-form" data-action="edit-entry" data-prefix="${escapeHtml(prefix)}">
+          <label class="filter-field"><span>条目</span><select name="entry">${entryOptions}</select></label>
+          <label class="filter-field"><span>重命名为</span><input name="rename" placeholder="留空保持不变" autocomplete="off" /></label>
+          <label class="filter-field"><span>rotate</span><select name="rotate"><option value="">不修改</option><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+          <label class="filter-field"><span>宽度</span><input name="width" type="number" min="1" placeholder="不修改" /></label>
+          <label class="filter-field"><span>高度</span><input name="height" type="number" min="1" placeholder="不修改" /></label>
+          <label class="filter-field"><span>重置宽度</span><input name="resetWidth" type="checkbox" /></label>
+          <label class="filter-field"><span>重置高度</span><input name="resetHeight" type="checkbox" /></label>
+          <label class="filter-field"><span>hidden</span><select name="hidden">${flagOptions()}</select></label>
+          <label class="filter-field"><span>hFlip</span><select name="hFlip">${flagOptions()}</select></label>
+          <label class="filter-field"><span>vFlip</span><select name="vFlip">${flagOptions()}</select></label>
+          <button type="submit" class="mini-button primary">应用条目修改</button>
+        </form>
+      </section>`
+  }
+
+  async function handleManageSubmit(form: HTMLFormElement): Promise<void> {
+    const action = form.getAttribute('data-action') ?? ''
+    const formPrefix = form.getAttribute('data-prefix') ?? ''
+    try {
+      if (action === 'create-namespace') {
+        const prefix = formText(form, 'prefix').trim()
+        const error = validateLocalNamespacePrefix(prefix, {
+          builtinPrefixes: builtinPrefixes(),
+          records: localRecords,
+        })
+        if (error) {
+          showToast(error)
+          return
+        }
+        const width = Number(formText(form, 'width'))
+        const height = Number(formText(form, 'height'))
+        if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0) {
+          showToast('默认宽度/高度必须是大于 0 的数字')
+          return
+        }
+        const paletteValue = formText(form, 'palette')
+        const record = createLocalNamespaceRecord({
+          prefix,
+          ...(formText(form, 'name').trim()
+            ? {
+                name: formText(form, 'name').trim(),
+              }
+            : {}),
+          ...(formText(form, 'author').trim()
+            ? {
+                author: formText(form, 'author').trim(),
+              }
+            : {}),
+          ...(formText(form, 'license').trim()
+            ? {
+                license: formText(form, 'license').trim(),
+              }
+            : {}),
+          ...(formText(form, 'category').trim()
+            ? {
+                category: formText(form, 'category').trim(),
+              }
+            : {}),
+          tags: formText(form, 'tags').split(',').map(tag => tag.trim()).filter(Boolean),
+          palette: paletteValue === 'true'
+            ? true
+            : paletteValue === 'only'
+              ? 'only'
+              : false,
+          width,
+          height,
+        })
+        if (commitLocalRecords(upsertLocalNamespaceRecord(localRecords, record), `已创建本地命名空间 ${prefix}`))
+          window.location.hash = buildSiteHash({ view: 'manage-namespace', prefix })
+        return
+      }
+      if (action === 'import-json') {
+        const prefix = formText(form, 'prefix').trim()
+        const error = validateLocalNamespacePrefix(prefix, {
+          builtinPrefixes: builtinPrefixes(),
+          records: localRecords,
+        })
+        if (error) {
+          showToast(error)
+          return
+        }
+        const file = formFiles(form, 'file')[0]
+        if (!file) {
+          showToast('请选择 Iconify JSON 文件')
+          return
+        }
+        const text = await readFileText(file)
+        let parsed: unknown
+        try {
+          parsed = JSON.parse(text)
+        }
+        catch (error) {
+          showToast(`解析 JSON 失败：${error instanceof Error
+            ? error.message
+            : String(error)}`)
+          return
+        }
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+          showToast('Iconify JSON 根必须是对象')
+          return
+        }
+        const candidate: Record<string, unknown> = { ...(parsed as Record<string, unknown>), prefix }
+        if (candidate.width === undefined)
+          candidate.width = 24
+        if (candidate.height === undefined)
+          candidate.height = 24
+        const manifest = parseNamespaceJson(candidate, { expectedPrefix: prefix, path: file.name })
+        const record = { prefix, manifest }
+        if (commitLocalRecords(upsertLocalNamespaceRecord(localRecords, record), `已导入本地命名空间 ${prefix}`))
+          window.location.hash = buildSiteHash({ view: 'manage-namespace', prefix })
+        return
+      }
+      if (action === 'import-svgs') {
+        const prefix = formText(form, 'prefix').trim()
+        const error = validateLocalNamespacePrefix(prefix, {
+          builtinPrefixes: builtinPrefixes(),
+          records: localRecords,
+        })
+        if (error) {
+          showToast(error)
+          return
+        }
+        const files = formFiles(form, 'files')
+        if (files.length === 0) {
+          showToast('请选择至少一个 SVG 文件')
+          return
+        }
+        let record = createLocalNamespaceRecord({ prefix, name: prefix })
+        let manifest = record.manifest
+        for (const file of files) {
+          const name = file.name.replace(/\.svg$/i, '')
+          const svg = await readFileText(file)
+          const applied = setNamespaceIcon(manifest, { name, svg })
+          manifest = applied.manifest
+          record = { ...record, manifest }
+        }
+        if (commitLocalRecords(upsertLocalNamespaceRecord(localRecords, record), `已导入 ${files.length} 个 SVG 到 ${prefix}`))
+          window.location.hash = buildSiteHash({ view: 'manage-namespace', prefix })
+        return
+      }
+      if (action === 'fork-namespace') {
+        const targetPrefix = formText(form, 'prefix').trim()
+        const error = validateLocalNamespacePrefix(targetPrefix, {
+          builtinPrefixes: builtinPrefixes(),
+          records: localRecords,
+        })
+        if (error) {
+          showToast(error)
+          return
+        }
+        const source = findNamespace(data, formPrefix)
+        if (!source) {
+          showToast('源命名空间不存在')
+          return
+        }
+        const manifest = manifestFromPreview(source, targetPrefix, formText(form, 'name').trim())
+        const issues = validateIconifyData(manifest, { expectedPrefix: targetPrefix })
+        if (issues.length > 0) {
+          showToast(`无法复制为本地命名空间：${issues[0]?.message}`)
+          return
+        }
+        const record: LocalNamespaceRecord = { prefix: targetPrefix, manifest }
+        if (commitLocalRecords(upsertLocalNamespaceRecord(localRecords, record), `已复制 ${formPrefix} 为本地 ${targetPrefix}`))
+          window.location.hash = buildSiteHash({ view: 'manage-namespace', prefix: targetPrefix })
+        return
+      }
+      if (action === 'edit-meta') {
+        const record = localRecord(formPrefix)
+        if (!record) {
+          showToast('本地命名空间不存在')
+          return
+        }
+        const width = Number(formText(form, 'width'))
+        const height = Number(formText(form, 'height'))
+        const paletteValue = formText(form, 'palette')
+        const tagsText = formText(form, 'tags').trim()
+        const updated = updateNamespaceManifestMeta(record.manifest, {
+          name: formText(form, 'name'),
+          author: optionalMetaValue(formText(form, 'author')),
+          authorUrl: optionalMetaValue(formText(form, 'authorUrl')),
+          authorEmail: optionalMetaValue(formText(form, 'authorEmail')),
+          license: optionalMetaValue(formText(form, 'license')),
+          licenseSpdx: optionalMetaValue(formText(form, 'licenseSpdx')),
+          licenseUrl: optionalMetaValue(formText(form, 'licenseUrl')),
+          category: optionalMetaValue(formText(form, 'category')),
+          tags: tagsText === ''
+            ? null
+            : tagsText.split(',').map(tag => tag.trim()).filter(Boolean),
+          palette: paletteValue === 'true'
+            ? true
+            : paletteValue === 'only'
+              ? 'only'
+              : false,
+          width,
+          height,
+        })
+        const next = {
+          ...record,
+          manifest: updated.manifest,
+          updatedAt: new Date().toISOString(),
+        }
+        commitLocalRecords(upsertLocalNamespaceRecord(localRecords, next), '已保存元信息')
+        return
+      }
+      if (action === 'edit-entry') {
+        const record = localRecord(formPrefix)
+        if (!record) {
+          showToast('本地命名空间不存在')
+          return
+        }
+        const name = formText(form, 'entry')
+        const patch: Parameters<typeof updateNamespaceEntry>[1]['patch'] = {}
+        const rename = formText(form, 'rename').trim()
+        if (rename && rename !== name)
+          patch.rename = rename
+        const rotate = formText(form, 'rotate')
+        if (rotate !== '')
+          patch.rotate = Number(rotate)
+        if (formChecked(form, 'resetWidth'))
+          patch.width = null
+        else if (formText(form, 'width').trim() !== '')
+          patch.width = Number(formText(form, 'width'))
+        if (formChecked(form, 'resetHeight'))
+          patch.height = null
+        else if (formText(form, 'height').trim() !== '')
+          patch.height = Number(formText(form, 'height'))
+        for (const key of ['hidden', 'hFlip', 'vFlip'] as const) {
+          const value = formText(form, key)
+          if (value === 'true')
+            patch[key] = true
+          else if (value === 'false')
+            patch[key] = false
+        }
+        if (Object.keys(patch).length === 0) {
+          showToast('请至少修改一个字段')
+          return
+        }
+        const updated = updateNamespaceEntry(record.manifest, { name, patch })
+        const next = {
+          ...record,
+          manifest: updated.manifest,
+          updatedAt: new Date().toISOString(),
+        }
+        commitLocalRecords(upsertLocalNamespaceRecord(localRecords, next), '已更新条目')
+        return
+      }
+      if (action === 'add-icon') {
+        const record = localRecord(formPrefix)
+        if (!record) {
+          showToast('本地命名空间不存在')
+          return
+        }
+        const name = formText(form, 'name').trim()
+        const file = formFiles(form, 'file')[0]
+        if (!file) {
+          showToast('请选择 SVG 文件')
+          return
+        }
+        const svg = await readFileText(file)
+        const updated = setNamespaceIcon(record.manifest, {
+          name,
+          svg,
+          force: formChecked(form, 'force'),
+        })
+        const next = {
+          ...record,
+          manifest: updated.manifest,
+          updatedAt: new Date().toISOString(),
+        }
+        commitLocalRecords(upsertLocalNamespaceRecord(localRecords, next), `已保存图标 ${name}`)
+        return
+      }
+      if (action === 'add-alias') {
+        const record = localRecord(formPrefix)
+        if (!record) {
+          showToast('本地命名空间不存在')
+          return
+        }
+        const aliasName = formText(form, 'aliasName').trim()
+        const parent = formText(form, 'parent')
+        const updated = upsertNamespaceAlias(record.manifest, { aliasName, parent })
+        const next = {
+          ...record,
+          manifest: updated.manifest,
+          updatedAt: new Date().toISOString(),
+        }
+        commitLocalRecords(upsertLocalNamespaceRecord(localRecords, next), `已保存别名 ${aliasName}`)
+      }
+    }
+    catch (error) {
+      manageError('操作', error)
     }
   }
 
@@ -780,6 +1439,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       refreshCollectionResults()
       return
     }
+    if (route.view !== 'namespace')
+      return
     const namespace = findNamespace(data, route.prefix)
     if (!namespace)
       return
@@ -1043,7 +1704,92 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         window.location.hash = hash
       return
     }
-    const action = target?.closest('[data-action]')?.getAttribute('data-action')
+    const actionElement = target?.closest('[data-action]')
+    const action = actionElement?.getAttribute('data-action')
+    if (action === 'export-namespace') {
+      const prefix = actionElement?.getAttribute('data-prefix') ?? ''
+      const record = localRecord(prefix)
+      if (!record) {
+        showToast('本地命名空间不存在')
+        return
+      }
+      const blob = new Blob([
+        serializeNamespaceJson(record.manifest),
+      ], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `${prefix}.iconify.json`
+      document.body.append(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+      showToast(`已导出 ${prefix}.iconify.json`)
+      return
+    }
+    if (action === 'copy-cli') {
+      const prefix = actionElement?.getAttribute('data-prefix') ?? ''
+      void copyText(`pnpm iconify import ${prefix} ./${prefix}.iconify.json --mode create`, '已复制 CLI 落库命令')
+      return
+    }
+    if (action === 'delete-namespace') {
+      const prefix = actionElement?.getAttribute('data-prefix') ?? ''
+      // eslint-disable-next-line no-alert
+      if (!window.confirm(`确认删除本地命名空间 "${prefix}" 及其全部图标？`))
+        return
+      const next = removeLocalNamespaceRecord(localRecords, prefix)
+      if (commitLocalRecords(next, `已删除本地命名空间 ${prefix}`))
+        window.location.hash = '#/manage'
+      return
+    }
+    if (action === 'delete-entry') {
+      const prefix = actionElement?.getAttribute('data-prefix') ?? ''
+      const name = actionElement?.getAttribute('data-name') ?? ''
+      const record = localRecord(prefix)
+      if (!record)
+        return
+      // eslint-disable-next-line no-alert
+      if (!window.confirm(`确认删除条目 "${name}"（图标将同时移除依赖别名）？`))
+        return
+      try {
+        const updated = removeNamespaceEntry(record.manifest, { name, force: true })
+        const next = {
+          ...record,
+          manifest: updated.manifest,
+          updatedAt: new Date().toISOString(),
+        }
+        commitLocalRecords(upsertLocalNamespaceRecord(localRecords, next), `已删除条目 ${name}`)
+      }
+      catch (error) {
+        manageError('删除条目', error)
+      }
+      return
+    }
+    if (action === 'toggle-hidden') {
+      const prefix = actionElement?.getAttribute('data-prefix') ?? ''
+      const name = actionElement?.getAttribute('data-name') ?? ''
+      const record = localRecord(prefix)
+      if (!record)
+        return
+      const manifest = record.manifest
+      const current = manifest.icons[name]?.hidden === true || manifest.aliases?.[name]?.hidden === true
+      try {
+        const updated = updateNamespaceEntry(manifest, {
+          name,
+          patch: { hidden: !current },
+        })
+        const next = {
+          ...record,
+          manifest: updated.manifest,
+          updatedAt: new Date().toISOString(),
+        }
+        commitLocalRecords(upsertLocalNamespaceRecord(localRecords, next), `已${current ? '显示' : '隐藏'} ${name}`)
+      }
+      catch (error) {
+        manageError('切换隐藏', error)
+      }
+      return
+    }
     if (action === 'clear-home-filters') {
       homeQuery = ''
       homeCategory = ''
@@ -1087,6 +1833,14 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     }
   })
 
+  view.addEventListener('submit', (event) => {
+    const form = event.target as HTMLFormElement | null
+    if (!form || !form.getAttribute('data-action'))
+      return
+    event.preventDefault()
+    void handleManageSubmit(form)
+  })
+
   view.addEventListener('input', (event) => {
     const input = event.target as HTMLInputElement | null
     if (!input || input.getAttribute('data-role') !== 'site-search')
@@ -1095,8 +1849,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       homeQuery = input.value
     else if (route.view === 'collection')
       collectionQuery = input.value
-    else
+    else if (route.view === 'namespace')
       namespaceQuery = input.value
+    else
+      return
     refreshResults()
     syncRouteQuery()
   })
@@ -1252,7 +2008,9 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   applyPreviewSize()
   renderRoute()
 
-  return { data }
+  return {
+    get data() { return data },
+  }
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
