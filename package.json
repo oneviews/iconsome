@@ -7,7 +7,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "lint": "pnpm -r --if-present run lint",
+    "lint": "pnpm -r --if-present run lint && pnpm lint:css",
+    "lint:css": "stylelint \"apps/*/src/**/*.css\" \"packages/*/src/**/*.css\"",
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
     "build": "pnpm build:site && pnpm build:draw && pnpm build:compose",
@@ -31,6 +32,7 @@
     "@changesets/cli": "^3.2.0",
     "@types/node": "^24.0.0",
     "eslint": "^10.0.0",
+    "stylelint": "^18.3.0",
     "typescript": "^6.0.3"
   }
 }

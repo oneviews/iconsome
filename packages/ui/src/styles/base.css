@@ -1,4 +1,5 @@
 [hidden] {
+  /* stylelint-disable-next-line declaration-no-important -- legacy accessibility/override exception */
   display: none !important;
 }
 

@@ -91,7 +91,8 @@ site     ──▶ iconify, lexicon, ui
 
 ```sh
 pnpm install
-pnpm lint
+pnpm lint                              # 含 TS/JS lint + CSS Stylelint 门禁
+pnpm lint:css                          # 原生 CSS 规范检查（stylelint）
 pnpm typecheck
 pnpm test
 pnpm validate:sets

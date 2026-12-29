@@ -1,4 +1,5 @@
 [hidden] {
+  /* stylelint-disable-next-line declaration-no-important -- legacy accessibility/override exception */
   display: none !important;
 }
 
@@ -8,6 +9,7 @@
 
 html,
 body,
+/* stylelint-disable-next-line selector-max-id -- legacy #app root selector */
 #app {
   min-height: 100%;
   margin: 0;
@@ -780,7 +782,7 @@ code {
 
 .mini-button:disabled {
   cursor: default;
-  opacity: 0.5;
+  opacity: 50%;
 }
 
 .theme-toggle {
@@ -865,9 +867,13 @@ code {
   *,
   *::before,
   *::after {
+    /* stylelint-disable-next-line declaration-no-important -- legacy accessibility/override exception */
     animation-duration: 0.01ms !important;
+    /* stylelint-disable-next-line declaration-no-important -- legacy accessibility/override exception */
     animation-iteration-count: 1 !important;
+    /* stylelint-disable-next-line declaration-no-important -- legacy accessibility/override exception */
     transition-duration: 0.01ms !important;
+    /* stylelint-disable-next-line declaration-no-important -- legacy accessibility/override exception */
     scroll-behavior: auto !important;
   }
 }
