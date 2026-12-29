@@ -1,5 +1,11 @@
 # @iconsome/site
 
+## 0.12.6
+
+### Patch Changes
+
+- f7e4ce4: match icones Carbon icon grid sizing, hover/related palette and tooltips; fill vertical graph space, clean icon-only graph nodes with detail tooltips, styled edges/arrows and capsule graph HUD controls
+
 ## 0.12.5
 
 ### Patch Changes
