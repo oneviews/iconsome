@@ -91,3 +91,18 @@ pnpm --filter @iconsome/site preview  # 预览构建产物
 - 图谱升级为 icones 风格完整穹顶投影：`projectDomePoint` 将世界坐标经穹顶径向映射到 3D 位置（缩放/倾斜/透明度/可见性），`layoutDomeGrid` 生成 5 条纬线环与 8 条经线组成的穹顶网格（随相机/缩放/fisheye 联动）；节点使用 `perspective(1100px) rotateX/rotateY` 倾斜。
 - 物理动画：相机 x/y/zoom 使用解析阻尼弹簧（`GRAPH_CAMERA_SPRING`，ω 9.2 / ζ 0.91）平滑跟随目标；拖拽产生惯性动量（衰减 0.88/16ms，限速 26px/帧）；节点使用临界阻尼弹簧（`GRAPH_NODE_SPRING`，ω 8.6 / ζ 1）与分深度延迟进出场；边随节点投影弯曲并做淡入淡出；滚动 wheel/按钮缩放、fisheye 滑杆（默认 0.85）平滑过渡；`prefers-reduced-motion` 下直接吸附终态。
 - 图谱模块继续懒加载（约 22KB / gzip 8KB），移动端 375/390px 无横向溢出。
+
+
+## M60 icones 集合页与图谱细节复刻（摘要）
+
+- 集合页（`#/icons`、`#/one`）图标展示按 icones Carbon 对齐：
+  - 图标默认 24×24px，`40px × 40px` 网格单元（8px 内边距 → 图标视觉间距 16px，行高 40px）；`auto-fill` 响应式列数，桌面/移动端保持同一尺寸。
+  - 基础图标色浅色 `#777` / 深色 `#aaa`；hover / focus-visible 为 `#329672` 并显示 1px 实线圆角外框（inset 4px，opacity .4 / focus .65）；无背景填充。
+  - related 图标使用 `oklch(0.605587 0.0839998 213.3)` 配色与 1px 虚线外框（inset 4px，opacity .55），hover 时让位给强调色。
+  - 移除 tile 内嵌 tooltip 与原生 `title`，改用全站统一固定 tooltip（`#/icons`、`#/one` 名称；图谱节点显示引用/关系/深度/分数）。tooltip 规格：12px 字号、line-height 1.25、5px 8px padding、6px 圆角、`rgb(136 136 136 / 25%)` 边框、双阴影、距离锚点 6px、视口边缘翻转/夹取、0.12s 淡入淡出；浅色白底深字、深色 `#1e1e1e` 底 `#f3f4f6` 字。
+- 图谱页面布局与视觉按 icones Fisheye graph 对齐：
+  - `.site-app.is-graph-route` 固定 `100dvh` 并隐藏 footer；图谱标题栏压缩为单行（标题/操作 + 搜索），`.graph-stage` 填满剩余纵向空间（1024×768 下约 566px / 74% 视口高度，底部仅 12px 边距）。
+  - 节点仅保留图标（无文字），卡片 padding 8px 9px（root）/ 7px 8px（depth1）/ 5px 6px（depth2+），图标尺寸 31 / 26 / 24 / 19 / 16 / 14px 按深度递减；hover/focus 图标缩放 1.14、强调色边框/背景/阴影；tooltip 展示详情。
+  - 连线颜色与样式：semantic 实线、visual 虚线 `4 3.5`、both 加粗实线；基础透明度按深度 0.18 / 0.12 / 0.08 / 0.05；高亮边宽 1.65px 并使用 active 色；高亮时在目标端显示 4.5px 三角箭头（按切线方向旋转）。穹顶经纬网格 `--graph-line`（环 opacity .16 虚线 `4 6`、经线 .09），SVG 边缘应用左右 72px / 上下 56/72px 渐隐 mask。
+  - 底部 HUD 改为胶囊分组：关系模式（All / Semantic / Visual 带语义/视觉图例点）、Levels 2–5 分段按钮（桌面默认 4，移动端默认 2）、Fisheye 滑杆（0–2.6，默认 0.85）、检查器胶囊、缩放胶囊（− / 100% 复位 / ＋）；Search only 移至顶部胶囊与历史按钮同组；顶部状态胶囊展示 Experimental 与图标/连线计数。
+- 图谱模块仍为懒加载 chunk（约 23.9KB / gzip 8.5KB）；390px 移动端无横向溢出，默认 Levels 2 无节点重叠。

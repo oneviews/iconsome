@@ -164,6 +164,7 @@ const SHELL_HTML = `
       <button type="button" class="ui-button ui-button--danger" data-role="confirm-ok" data-action="confirm-ok">确认</button>
     </div>
   </dialog>
+  <div class="site-tooltip" data-role="site-tooltip" role="tooltip" aria-hidden="true"></div>
   <div class="toast" data-role="toast" role="status" hidden></div>
 </div>
 `
@@ -197,7 +198,9 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   const pendingLoads = new Map<string, Promise<void>>()
   let loadGeneration = 0
   let loadingKey: string | null = null
+  const siteApp = queryElement<HTMLElement>(root, '.site-app')
   const view = queryElement<HTMLElement>(root, '[data-role="view"]')
+  const siteTooltip = queryElement<HTMLElement>(root, '[data-role="site-tooltip"]')
   const navManage = queryElement<HTMLAnchorElement>(root, '[data-role="nav-manage"]')
   const navHome = queryElement<HTMLAnchorElement>(root, '[data-role="nav-home"]')
   const navCollection = queryElement<HTMLAnchorElement>(root, '[data-role="nav-collection"]')
@@ -293,6 +296,86 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     toastTimer = window.setTimeout(() => {
       toast.hidden = true
     }, 2200)
+  }
+
+  let tooltipAnchor: Element | null = null
+
+  function hideSiteTooltip(): void {
+    tooltipAnchor = null
+    siteTooltip.classList.remove('is-visible')
+    siteTooltip.setAttribute('aria-hidden', 'true')
+  }
+
+  function positionSiteTooltip(anchor: Element): void {
+    const rect = anchor.getBoundingClientRect()
+    const tipRect = siteTooltip.getBoundingClientRect()
+    const margin = 8
+    const gap = 6
+    let top = rect.bottom + gap
+    if (top + tipRect.height > window.innerHeight - margin)
+      top = Math.max(margin, rect.top - gap - tipRect.height)
+    const centered = rect.left + rect.width / 2 - tipRect.width / 2
+    const left = Math.max(margin, Math.min(window.innerWidth - tipRect.width - margin, centered))
+    siteTooltip.style.left = `${Math.round(left)}px`
+    siteTooltip.style.top = `${Math.round(top)}px`
+  }
+
+  function showSiteTooltip(anchor: Element, text: string): void {
+    if (text === '') {
+      hideSiteTooltip()
+      return
+    }
+    tooltipAnchor = anchor
+    siteTooltip.textContent = text
+    siteTooltip.setAttribute('aria-hidden', 'false')
+    siteTooltip.classList.add('is-visible')
+    positionSiteTooltip(anchor)
+  }
+
+  function tooltipAnchorFromEvent(event: Event): HTMLElement | null {
+    return (event.target as Element | null)?.closest<HTMLElement>('[data-tooltip]') ?? null
+  }
+
+  function handleTooltipPointerOver(event: Event): void {
+    if ((event as PointerEvent).pointerType === 'touch')
+      return
+    const anchor = tooltipAnchorFromEvent(event)
+    if (!anchor)
+      return
+    const related = (event as PointerEvent).relatedTarget as Node | null
+    if (related && anchor.contains(related))
+      return
+    showSiteTooltip(anchor, anchor.getAttribute('data-tooltip') ?? '')
+  }
+
+  function handleTooltipPointerOut(event: Event): void {
+    if ((event as PointerEvent).pointerType === 'touch')
+      return
+    const anchor = tooltipAnchorFromEvent(event)
+    if (!anchor)
+      return
+    const related = (event as PointerEvent).relatedTarget as Node | null
+    if (related && anchor.contains(related))
+      return
+    if (tooltipAnchor === anchor)
+      hideSiteTooltip()
+  }
+
+  function handleTooltipFocusIn(event: Event): void {
+    const anchor = tooltipAnchorFromEvent(event)
+    if (anchor)
+      showSiteTooltip(anchor, anchor.getAttribute('data-tooltip') ?? '')
+  }
+
+  function handleTooltipFocusOut(event: Event): void {
+    const anchor = tooltipAnchorFromEvent(event)
+    if (!anchor)
+      return
+    const related = (event as FocusEvent).relatedTarget as Node | null
+    if (related && anchor.contains(related))
+      return
+    if (tooltipAnchor === anchor)
+      hideSiteTooltip()
   }
 
   function openConfirm(options: { title: string, message: string, confirmLabel: string, danger?: boolean, onConfirm: () => void }): void {
@@ -979,6 +1062,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     route = next
     applyRouteQuery(next)
     updateNavState()
+    hideSiteTooltip()
+    const graphRouteActive = route.view === 'namespace' && namespaceGraph
+    siteApp.classList.toggle('is-graph-route', graphRouteActive)
+    view.classList.toggle('is-graph-route', graphRouteActive)
     if (graphHandle && (next.view !== 'namespace' || next.query?.view !== 'graph' || !sameView))
       destroyGraphView()
     const missing = missingNamespacesForRoute(next)
@@ -2181,9 +2268,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       const label = `${icon.reference}${detailParts.length > 0
         ? ` · ${detailParts.join(' · ')}`
         : ''}`
-      return `<button type="button" class="icon-tile icon-tile--clean" data-reference="${escapeHtml(icon.reference)}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">
+      return `<button type="button" class="icon-tile icon-tile--clean" data-reference="${escapeHtml(icon.reference)}" data-tooltip="${escapeHtml(icon.name)}" aria-label="${escapeHtml(label)}">
       <span class="icon-preview" aria-hidden="true">${icon.svg}</span>
-      <span class="icon-tile-tooltip" aria-hidden="true">${escapeHtml(icon.name)}</span>
     </button>`
     }
     const badges: string[] = []
@@ -2886,6 +2972,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   view.addEventListener('pointerover', (event) => {
     if ((event as PointerEvent).pointerType === 'touch')
       return
+    handleTooltipPointerOver(event)
     const tile = (event.target as Element | null)?.closest<HTMLElement>('.icon-tile')
     const reference = tile?.getAttribute('data-reference')
     if (reference)
@@ -2894,6 +2981,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   view.addEventListener('pointerout', (event) => {
     if ((event as PointerEvent).pointerType === 'touch')
       return
+    handleTooltipPointerOut(event)
     const tile = (event.target as Element | null)?.closest('.icon-tile')
     if (!tile)
       return
@@ -2903,15 +2991,18 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     clearRelatedHighlight()
   })
   view.addEventListener('pointerleave', () => {
+    hideSiteTooltip()
     clearRelatedHighlight()
   })
   view.addEventListener('focusin', (event) => {
+    handleTooltipFocusIn(event)
     const tile = (event.target as Element | null)?.closest<HTMLElement>('.icon-tile')
     const reference = tile?.getAttribute('data-reference')
     if (reference)
       scheduleRelatedHover(reference)
   })
   view.addEventListener('focusout', (event) => {
+    handleTooltipFocusOut(event)
     const tile = (event.target as Element | null)?.closest('.icon-tile')
     if (!tile)
       return
@@ -2920,7 +3011,11 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       return
     clearRelatedHighlight()
   })
-  window.addEventListener('scroll', clearRelatedHighlight, { passive: true })
+  view.addEventListener('pointerdown', hideSiteTooltip, true)
+  window.addEventListener('scroll', () => {
+    hideSiteTooltip()
+    clearRelatedHighlight()
+  }, { passive: true })
   confirmDialog.addEventListener('click', (event) => {
     const target = event.target as Element | null
     const action = target?.closest('[data-action]')?.getAttribute('data-action')

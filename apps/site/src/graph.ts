@@ -12,7 +12,6 @@ import {
   GRAPH_MIN_LEVELS,
   GRAPH_MIN_ZOOM,
   GRAPH_NODE_SPRING,
-  graphNodeRadiusScale,
   layoutDomeGrid,
   layoutGraphNodes,
   projectDomePoint,
@@ -109,64 +108,73 @@ function hashUnit(value: string): number {
 }
 
 export function mountGraphView(container: HTMLElement, options: GraphViewOptions): GraphViewHandle {
+  const initialLevels = typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 680px)').matches
+    ? 2
+    : GRAPH_DEFAULT_LEVELS
   container.innerHTML = `<div class="graph-view">
     <div class="graph-stage" data-role="graph-stage" tabindex="0" aria-label="Interactive fisheye icon relation graph">
       <div class="graph-hud graph-hud-top">
-        <span class="graph-badge">Experimental</span>
-        <span class="graph-stats" data-role="graph-stats"></span>
-        <div class="graph-history" role="group" aria-label="Graph navigation history">
-          <button type="button" class="graph-icon-button" data-graph-history="back" aria-label="Previous icon" title="Back (Backspace)">←</button>
-          <button type="button" class="graph-icon-button" data-graph-history="forward" aria-label="Next icon" title="Forward (Alt+→)">→</button>
+        <div class="graph-pill graph-meta">
+          <span class="graph-badge">Experimental</span>
+          <span class="graph-stats" data-role="graph-stats"></span>
+        </div>
+        <div class="graph-hud-top-right">
+          <div class="graph-pill graph-search-pill">
+            <label class="graph-search-only">
+              <input type="checkbox" data-role="graph-search-only" />
+              <span>Search only</span>
+            </label>
+          </div>
+          <div class="graph-pill graph-history" role="group" aria-label="Graph navigation history">
+            <button type="button" class="graph-icon-button" data-graph-history="back" aria-label="Previous icon" title="Back (Backspace)">←</button>
+            <button type="button" class="graph-icon-button" data-graph-history="forward" aria-label="Next icon" title="Forward (Alt+→)">→</button>
+          </div>
         </div>
       </div>
       <svg class="graph-edges" data-role="graph-edges" aria-hidden="true">
         <g class="dome-meridians" data-role="dome-meridians">${Array.from({ length: DOME_MERIDIAN_COUNT }, (_, index) => `<path class="dome-line" data-dome-meridian="${index}"></path>`).join('')}</g>
         <g class="dome-rings" data-role="dome-rings">${Array.from({ length: DOME_RING_COUNT }, (_, index) => `<path class="dome-ring" data-dome-ring="${index}"></path>`).join('')}</g>
         <g class="graph-edge-layer" data-role="graph-edge-layer"></g>
+        <g class="graph-arrows" data-role="graph-arrows"></g>
       </svg>
       <div class="graph-nodes" data-role="graph-nodes"></div>
       <div class="graph-hud graph-hud-bottom">
-        <div class="graph-group" role="group" aria-label="Relation mode">
-          <button type="button" class="graph-seg" data-graph-mode="all" aria-pressed="true">All</button>
-          <button type="button" class="graph-seg" data-graph-mode="semantic" aria-pressed="false">Semantic</button>
-          <button type="button" class="graph-seg" data-graph-mode="visual" aria-pressed="false">Visual</button>
+        <div class="graph-pill graph-controls">
+          <div class="graph-group" role="group" aria-label="Relation type">
+            <button type="button" class="graph-seg" data-graph-mode="all" aria-pressed="true">All</button>
+            <button type="button" class="graph-seg" data-graph-mode="semantic" aria-pressed="false"><span class="graph-legend-dot dot-semantic" aria-hidden="true"></span>Semantic</button>
+            <button type="button" class="graph-seg" data-graph-mode="visual" aria-pressed="false"><span class="graph-legend-dot dot-visual" aria-hidden="true"></span>Visual</button>
+          </div>
+          <span class="graph-divider" aria-hidden="true"></span>
+          <div class="graph-group graph-levels" role="group" aria-label="Network depth">
+            <span class="graph-field-label">Levels</span>
+            ${[2, 3, 4, 5].map(level => `<button type="button" class="graph-seg graph-seg-num" data-graph-level="${level}" aria-pressed="${level === initialLevels}">${level}</button>`).join('')}
+          </div>
+          <span class="graph-divider" aria-hidden="true"></span>
+          <label class="graph-slider-wrap">
+            <span class="graph-field-label">Fisheye</span>
+            <input type="range" class="graph-slider" data-role="graph-fisheye" min="0" max="2.6" step="0.05" value="${GRAPH_DEFAULT_DOME}" aria-label="Fisheye lens distortion strength" />
+          </label>
         </div>
-        <label class="graph-control">
-          <span>Levels</span>
-          <select data-role="graph-levels" aria-label="Graph depth levels">
-            ${[2, 3, 4, 5].map(level => `<option value="${level}"${level === GRAPH_DEFAULT_LEVELS
-              ? ' selected'
-              : ''}>${level}</option>`).join('')}
-          </select>
-        </label>
-        <label class="graph-control graph-range-control">
-          <span>Fisheye</span>
-          <input type="range" data-role="graph-fisheye" min="0" max="1.4" step="0.05" value="${GRAPH_DEFAULT_DOME}" aria-label="Fisheye dome lens distortion strength" />
-        </label>
-        <label class="graph-control graph-search-only">
-          <input type="checkbox" data-role="graph-search-only" />
-          <span>Search only</span>
-        </label>
-        <div class="graph-group graph-zoom" role="group" aria-label="Graph zoom">
-          <button type="button" class="graph-icon-button" data-graph-zoom="out" aria-label="Zoom out">−</button>
-          <span class="graph-zoom-value" data-role="graph-zoom-level">100%</span>
-          <button type="button" class="graph-icon-button" data-graph-zoom="in" aria-label="Zoom in">+</button>
-          <button type="button" class="graph-seg" data-graph-zoom="reset">复位</button>
+        <div class="graph-pill graph-inspector" data-role="graph-inspector" aria-live="polite"></div>
+        <div class="graph-pill graph-zoom" role="group" aria-label="Graph zoom">
+          <button type="button" class="graph-icon-button" data-graph-zoom="out" aria-label="Zoom out" title="Zoom out">−</button>
+          <button type="button" class="graph-zoom-value" data-role="graph-zoom-level" data-graph-zoom="reset" aria-label="Reset zoom and center graph" title="Recenter canvas (0)">100%</button>
+          <button type="button" class="graph-icon-button" data-graph-zoom="in" aria-label="Zoom in" title="Zoom in">+</button>
         </div>
       </div>
-      <div class="graph-hud graph-inspector" data-role="graph-inspector" aria-live="polite"></div>
     </div>
   </div>`
 
   const stage = container.querySelector<HTMLElement>('[data-role="graph-stage"]')!
   const edgesSvg = container.querySelector<SVGSVGElement>('[data-role="graph-edges"]')!
   const edgeLayer = container.querySelector<SVGGElement>('[data-role="graph-edge-layer"]')!
+  const arrowsLayer = container.querySelector<SVGGElement>('[data-role="graph-arrows"]')!
   const domeRingPaths = Array.from(container.querySelectorAll<SVGPathElement>('[data-dome-ring]'))
   const domeMeridianPaths = Array.from(container.querySelectorAll<SVGPathElement>('[data-dome-meridian]'))
   const nodesLayer = container.querySelector<HTMLElement>('[data-role="graph-nodes"]')!
   const stats = container.querySelector<HTMLElement>('[data-role="graph-stats"]')!
   const inspector = container.querySelector<HTMLElement>('[data-role="graph-inspector"]')!
-  const levelsSelect = container.querySelector<HTMLSelectElement>('[data-role="graph-levels"]')!
   const fisheyeInput = container.querySelector<HTMLInputElement>('[data-role="graph-fisheye"]')!
   const searchOnlyInput = container.querySelector<HTMLInputElement>('[data-role="graph-search-only"]')!
   const zoomLevel = container.querySelector<HTMLElement>('[data-role="graph-zoom-level"]')!
@@ -177,7 +185,7 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
 
   let destroyed = false
   let mode: RelationMode = 'all'
-  let levels = GRAPH_DEFAULT_LEVELS
+  let levels = initialLevels
   let fisheyeTarget = GRAPH_DEFAULT_DOME
   let fisheye = GRAPH_DEFAULT_DOME
   let searchQuery = options.searchQuery
@@ -207,6 +215,7 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
   const nodeMeta = new Map<string, GraphNode>()
   const nodeElements = new Map<string, HTMLButtonElement>()
   const edgeElements = new Map<string, SVGPathElement>()
+  const arrowElements = new Map<string, SVGPathElement>()
 
   let highlightFocus: string | null = null
   let highlightNeighbors = new Set<string>()
@@ -252,6 +261,25 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
       button.setAttribute('aria-pressed', String(button.getAttribute('data-graph-mode') === mode))
   }
 
+  function updateLevelButtons(): void {
+    for (const button of container.querySelectorAll<HTMLButtonElement>('[data-graph-level]'))
+      button.setAttribute('aria-pressed', String(Number(button.getAttribute('data-graph-level')) === levels))
+  }
+
+  function nodeTooltip(meta: GraphNode): string {
+    const parts: string[] = [meta.reference]
+    if (meta.kind)
+      parts.push(kindLabel(meta.kind))
+    else if (meta.isRoot)
+      parts.push('当前焦点')
+    else if (meta.isSearchMatch)
+      parts.push('匹配')
+    parts.push(`深度 ${meta.depth}`)
+    if (meta.score !== undefined)
+      parts.push(`${Math.round(meta.score * 100)}%`)
+    return parts.join(' · ')
+  }
+
   function updateStats(): void {
     const matchNote = searchQuery.trim() !== '' && searchMatches.size > 0
       ? ` · ${searchMatches.size} matches`
@@ -265,6 +293,8 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
     button.type = 'button'
     button.className = 'graph-node'
     button.dataset.graphNode = name
+    button.dataset.tooltip = nodeTooltip(meta)
+    button.dataset.depth = String(meta.depth)
     button.style.left = '0'
     button.style.top = '0'
     button.addEventListener('click', () => {
@@ -295,7 +325,7 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
         updateHighlight()
       }
     })
-    button.innerHTML = `<span class="graph-node-icon" aria-hidden="true">${icon?.svg ?? ''}</span><span class="graph-node-label">${escapeHtml(meta.name)}</span>`
+    button.innerHTML = `<span class="graph-node-icon" aria-hidden="true">${icon?.svg ?? ''}</span>`
     return button
   }
 
@@ -306,7 +336,8 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
       nodeElements.set(name, element)
       nodesLayer.append(element)
     }
-    element.title = `${meta.reference}（深度 ${meta.depth}）`
+    element.dataset.tooltip = nodeTooltip(meta)
+    element.dataset.depth = String(meta.depth)
     element.setAttribute('aria-label', `${meta.reference}${meta.isRoot ? '（当前焦点）' : ''}`)
     element.classList.toggle('is-root', meta.isRoot)
     element.classList.toggle('is-search', searchMatches.has(name))
@@ -345,6 +376,26 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
       if (!edgeMotions.has(id)) {
         path.remove()
         edgeElements.delete(id)
+      }
+    }
+    for (const [id, motion] of edgeMotions) {
+      let arrow = arrowElements.get(id)
+      if (!arrow) {
+        arrow = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+        arrow.setAttribute('d', 'M -4.5 -2.4 L 0 0 L -4.5 2.4 Z')
+        arrow.classList.add('graph-arrow', `arrow-${motion.edge.kind}`)
+        arrowsLayer.append(arrow)
+        arrowElements.set(id, arrow)
+      }
+      else {
+        arrow.setAttribute('class', `graph-arrow arrow-${motion.edge.kind}`)
+      }
+      arrow.style.opacity = '0'
+    }
+    for (const [id, arrow] of arrowElements) {
+      if (!edgeMotions.has(id)) {
+        arrow.remove()
+        arrowElements.delete(id)
       }
     }
   }
@@ -394,8 +445,10 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
       nodeMeta.clear()
       nodeElements.clear()
       edgeElements.clear()
+      arrowElements.clear()
       nodesLayer.innerHTML = ''
       edgeLayer.innerHTML = ''
+      arrowsLayer.innerHTML = ''
       layout = new Map()
       layoutWidth = 0
       layoutHeight = 0
@@ -405,6 +458,7 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
     }
     rootName = graph.root
     updateModeButtons()
+    updateLevelButtons()
     updateStats()
     setSearchOnlyEnabled()
     layout = new Map()
@@ -641,6 +695,11 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
           path.remove()
           edgeElements.delete(id)
         }
+        const arrow = arrowElements.get(id)
+        if (arrow) {
+          arrow.remove()
+          arrowElements.delete(id)
+        }
       }
     }
 
@@ -704,8 +763,7 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
         : 1
       const opacity = Math.min(1, projected.opacity * motion.alpha * highlightFactor)
       const visible = projected.visible && opacity > 0.01 && !motion.leaving
-      const scaleFactor = graphNodeRadiusScale(meta.depth, meta.isRoot, searchMatches.has(name))
-      const scale = projected.scale * scaleFactor
+      const scale = projected.scale
       const tiltFactor = isFocus
         ? 0.15
         : 1
@@ -753,14 +811,51 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
       const highlighted = highlightEdges.has(edge.id)
       const endpointOpacity = Math.min(sourceProjected.opacity, targetProjected.opacity)
       const baseOpacity = endpointOpacity * Math.min(sourceMotion.alpha, targetMotion.alpha) * motion.alpha
+      const sourceMeta = nodeMeta.get(edge.source)
+      const targetMeta = nodeMeta.get(edge.target)
+      const edgeDepth = Math.min(sourceMeta?.depth ?? 1, targetMeta?.depth ?? 1)
+      const depthWeight = edgeDepth <= 1
+        ? 0.18
+        : edgeDepth === 2
+          ? 0.12
+          : edgeDepth === 3
+            ? 0.08
+            : 0.05
       const opacity = focusName
         ? highlighted
-          ? Math.min(0.85, baseOpacity * 1.7)
-          : baseOpacity * 0.25
-        : baseOpacity * 0.55
+          ? Math.min(0.72, baseOpacity * 0.68)
+          : Math.min(0.08, baseOpacity * depthWeight * 0.22)
+        : Math.min(0.24, baseOpacity * depthWeight)
       path.style.opacity = opacity.toFixed(2)
       path.classList.toggle('is-highlighted', highlighted)
       path.classList.toggle('is-dimmed', Boolean(focusName) && !highlighted)
+      const arrow = arrowElements.get(id)
+      if (arrow) {
+        const arrowVisible = Boolean(focusName) && highlighted && opacity > 0.03
+        arrow.style.opacity = arrowVisible
+          ? Math.min(0.72, opacity * 1.05).toFixed(2)
+          : '0'
+        if (arrowVisible) {
+          const dx = targetProjected.x - controlX
+          const dy = targetProjected.y - controlY
+          const length = Math.hypot(dx, dy) || 1
+          const ux = dx / length
+          const uy = dy / length
+          const nodeDepth = targetMeta?.depth ?? 1
+          const offset = targetMeta?.isRoot
+            ? 25
+            : nodeDepth <= 1
+              ? 20
+              : nodeDepth === 2
+                ? 16
+                : 12
+          const tipX = targetProjected.x - ux * offset
+          const tipY = targetProjected.y - uy * offset
+          const angle = (Math.atan2(dy, dx) * 180) / Math.PI
+          arrow.setAttribute('transform', `translate(${tipX.toFixed(1)} ${tipY.toFixed(1)}) rotate(${angle.toFixed(1)})`)
+        }
+        arrow.classList.toggle('is-highlighted', arrowVisible)
+      }
     }
     zoomLevel.textContent = `${Math.round(cameraZoom.value * 100)}%`
   }
@@ -857,12 +952,6 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
       <span class="graph-inspector-kind">${escapeHtml(kinds || detail)}</span>
       ${score
         ? `<span class="graph-inspector-score">${escapeHtml(score)}</span>`
-        : ''}
-    </div>
-    <div class="graph-inspector-meta">
-      <span>深度 ${node.depth}</span>
-      ${node.kind && node.semanticScore !== undefined && node.visualScore !== undefined
-        ? `<span>语义 ${Math.round(node.semanticScore * 100)}%</span><span>视觉 ${Math.round(node.visualScore * 100)}%</span>`
         : ''}
       ${icon
         ? `<button type="button" class="graph-seg" data-graph-open="${escapeHtml(node.name)}" aria-label="${escapeHtml(openLabel)}">详情</button>`
@@ -991,6 +1080,16 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
       }
       return
     }
+    const levelButton = target?.closest<HTMLButtonElement>('[data-graph-level]')
+    if (levelButton) {
+      const parsed = Number(levelButton.getAttribute('data-graph-level'))
+      if (Number.isFinite(parsed)) {
+        levels = Math.max(GRAPH_MIN_LEVELS, Math.min(GRAPH_MAX_LEVELS, parsed))
+        updateLevelButtons()
+        rebuild()
+      }
+      return
+    }
     const zoomButton = target?.closest<HTMLButtonElement>('[data-graph-zoom]')
     if (zoomButton) {
       const action = zoomButton.getAttribute('data-graph-zoom')
@@ -1005,14 +1104,7 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
 
   stage.addEventListener('change', (event) => {
     const target = event.target as HTMLElement | null
-    if (target === levelsSelect) {
-      const parsed = Number(levelsSelect.value)
-      if (Number.isFinite(parsed)) {
-        levels = Math.max(GRAPH_MIN_LEVELS, Math.min(GRAPH_MAX_LEVELS, parsed))
-        rebuild()
-      }
-    }
-    else if (target === searchOnlyInput) {
+    if (target === searchOnlyInput) {
       searchOnly = searchOnlyInput.checked
       rebuild()
     }
@@ -1021,7 +1113,7 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
   fisheyeInput.addEventListener('input', () => {
     const parsed = Number(fisheyeInput.value)
     fisheyeTarget = Number.isFinite(parsed)
-      ? clamp(parsed, 0, 1.4)
+      ? clamp(parsed, 0, 2.6)
       : 0
     requestFrame()
   })
