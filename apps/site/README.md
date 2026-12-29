@@ -53,3 +53,9 @@ pnpm --filter @iconsome/site preview  # 预览构建产物
 - `sets/<prefix>/relations.json`（可选）提供 Carbon metadata 派生的语义关键词；Vite 构建期把每个命名空间图标 path 栅格化为 16×16 紧凑视觉描述子，输出懒加载 `icons/<prefix>/relations.json`（含 keywords、visual base64 与 alias 映射），不影响首页 JS。
 - `src/relations.ts` 提供纯 TS 关系引擎（浏览器安全）：名称分词/词干化/自有同义词表 + 关键词 IDF 加权余弦语义相似度；视觉描述子 8 种镜像/旋转 Dice 相似度；合并为 `semantic` / `visual` / `both`，带阈值/limit/缓存与 alias 解析。
 - 构建后 `icons/one/relations.json` 约 467KB（gzip 117KB），首页入口 JS 保持约 136KB/gzip 39.5KB。
+
+## M56 网格关联高亮与详情关联（摘要）
+
+- 图标网格支持 pointerover 与键盘 focusin 触发关联高亮（触屏忽略 pointer 事件）：约 90ms 防抖，懒加载 `relations-*.js` 分块（约 6.2KB）与 `icons/<prefix>/relations.json`，按当前 hover/focus 图标的 canonical 名称计算 top 20 相关图标并给对应 tile 添加 `.icon-tile.is-related`（虚线描边 + 强调色）；pointerout / 失焦 / 滚动 / 重渲染自动清理，别名解析到 canonical 后映射到当前已渲染 tile。
+- 图标详情弹窗新增「相关图标」区（limit 8），点击可切换查看相关图标并同步 URL 深链；复用同一关系引擎与缓存。
+- 关系数据与 chunk 全部按需加载，首页入口 JS 仅增加约 5KB（gzip 约 1.5KB）。
