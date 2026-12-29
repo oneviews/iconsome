@@ -63,6 +63,7 @@ site     ──▶ iconify, lexicon, ui
   pnpm --filter @iconsome/site dev            # 首页 / #/icons 集合页 / #/manage 命名空间管理 / 主题 / 图标详情与下载
   ```
 - 贡献图标：`pnpm iconify --help`（`validate` / `build` / `init` / `add` / `show` / `search` / `export` / `import` / `clone` / `rename` / `delete` / `edit` / `alias` / `remove` / `meta` / `list` / `derived`），详见 [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md)。
+- 站点图标关联：在命名空间/全部图标页悬停或键盘聚焦图标会自动高亮相关图标；图标详情弹窗展示「相关图标」列表。
 - 站点命名空间管理：https://icon.thousandone.io/#/manage （浏览器本地创建/导入/编辑/导出命名空间，标准 Iconify JSON 可经 CLI 落库；静态站点不直接写仓库）。
 
 ## 文档
