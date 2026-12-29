@@ -1,5 +1,11 @@
 # @iconsome/site
 
+## 0.12.5
+
+### Patch Changes
+
+- 06d703e: unify namespace pages with the clean Carbon collection view and add icones-style dome projection physics animation to the fisheye graph
+
 ## 0.12.4
 
 ### Patch Changes
