@@ -2,6 +2,7 @@ import type { PreviewNamespace } from '@iconsome/iconify/preview'
 import type { RelationIndex } from '@iconsome/iconify/relation-types'
 import type { IconifyAlias, IconifyIcon, IconifyInfo, IconifyJSON } from '@iconsome/iconify/schema'
 import type { GlyphSemantics, NamespaceLexicon } from '@iconsome/lexicon'
+import type { GraphViewHandle } from './graph.ts'
 import type { LocalNamespaceRecord, LocalNamespacesStorage } from './local-namespaces.ts'
 import type { RelationEngine } from './relations.ts'
 import type { SiteRoute, SiteRouteQuery } from './routes.ts'
@@ -244,6 +245,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   let collectionKind: SiteIconKind = 'all'
   let namespaceQuery = ''
   let namespaceKind: SiteIconKind = 'all'
+  let namespaceGraph = false
+  let graphHandle: GraphViewHandle | null = null
+  let graphLoadGeneration = 0
+  let graphSearchTimer: number | undefined
   let currentIcon: SiteIcon | null = null
   let toastTimer: number | undefined
   let confirmCallback: (() => void) | null = null
@@ -368,6 +373,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       return ''
     return JSON.stringify([
       query.s ?? '',
+      query.view ?? '',
       query.kind ?? '',
       query.category ?? '',
       query.tag ?? '',
@@ -386,7 +392,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       return 'manage'
     if (next.view === 'manage-namespace')
       return `manage:${next.prefix}`
-    return `namespace:${next.prefix}:${querySignature(next.query)}`
+    const iconKey = next.query?.view === 'graph'
+      ? `:${next.icon ?? ''}`
+      : ''
+    return `namespace:${next.prefix}${iconKey}:${querySignature(next.query)}`
   }
 
   function applyRouteQuery(next: SiteRoute): void {
@@ -412,6 +421,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     else if (next.view === 'namespace') {
       namespaceQuery = query.s ?? ''
       namespaceKind = query.kind ?? 'all'
+      namespaceGraph = query.view === 'graph'
+    }
+    else {
+      namespaceGraph = false
     }
   }
 
@@ -452,6 +465,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         query.s = namespaceQuery
       if (namespaceKind !== 'all')
         query.kind = namespaceKind
+      if (namespaceGraph)
+        query.view = 'graph'
     }
     return query
   }
@@ -491,6 +506,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       query.s = namespaceQuery
     if (namespaceKind !== 'all')
       query.kind = namespaceKind
+    if (namespaceGraph)
+      query.view = 'graph'
     return query
   }
 
@@ -682,6 +699,112 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     return false
   }
 
+  function destroyGraphView(): void {
+    graphLoadGeneration++
+    window.clearTimeout(graphSearchTimer)
+    graphSearchTimer = undefined
+    if (graphHandle) {
+      graphHandle.destroy()
+      graphHandle = null
+    }
+  }
+
+  function graphSearchMatchesFor(namespace: SiteNamespace): Set<string> {
+    if (namespaceQuery.trim() === '')
+      return new Set()
+    const results = searchSiteIcons(data, namespaceQuery, { namespace: namespace.prefix })
+    return new Set(results.map(icon => icon.canonicalName))
+  }
+
+  function graphRootFor(namespace: SiteNamespace): string | null {
+    if (route.view === 'namespace' && route.icon) {
+      const icon = findSiteIcon(data, `${namespace.prefix}:${route.icon}`)
+      if (icon)
+        return icon.canonicalName
+    }
+    if (namespaceQuery.trim() !== '') {
+      const results = searchSiteIcons(data, namespaceQuery, { namespace: namespace.prefix })
+      const first = results.find(icon => !icon.isAlias) ?? results[0]
+      if (first)
+        return first.canonicalName
+    }
+    const visible = namespace.icons.find(icon => !icon.hidden) ?? namespace.icons[0]
+    return visible?.name ?? null
+  }
+
+  function updateGraphFocusHash(prefix: string, name: string): void {
+    const query: SiteRouteQuery = { view: 'graph' }
+    if (namespaceQuery.trim() !== '')
+      query.s = namespaceQuery
+    const hash = buildSiteHash({
+      view: 'namespace',
+      prefix,
+      icon: name,
+      query,
+    })
+    if (window.location.hash !== hash)
+      window.history.replaceState(null, '', hash)
+    document.title = `${name} · 图谱 · iconsome site`
+  }
+
+  function renderGraphRoute(namespace: SiteNamespace): void {
+    const generation = ++graphLoadGeneration
+    graphHandle?.destroy()
+    graphHandle = null
+    view.innerHTML = `<nav class="breadcrumb"><a href="#/">← 所有命名空间</a></nav>
+      <section class="namespace-header graph-header">
+        <div class="namespace-title">
+          <h1>${escapeHtml(namespace.name)}</h1>
+          <code class="prefix-chip">${escapeHtml(namespace.prefix)}</code>
+          <span class="badge alias">图谱</span>
+          <button type="button" class="mini-button" data-action="close-graph">返回图标网格</button>
+          <a class="mini-button namespace-compose-link" href="${resolveSiteAssetUrl(window.location.href, buildComposeEditorPath({ namespace: namespace.prefix }))}">在 Compose 中打开</a>
+        </div>
+        <div class="search-box">
+          <input type="search" class="ui-input" data-role="site-search" value="${escapeHtml(namespaceQuery)}" placeholder="搜索图标以聚焦图谱（名称 / 别名 / 标签）" aria-label="在图谱中搜索图标" autocomplete="off" />
+        </div>
+      </section>
+      <div class="graph-shell" data-role="graph-shell"><div class="ui-empty" role="status" aria-live="polite"><strong>正在加载关系图谱…</strong><span>首次加载会获取关系索引并计算邻域。</span></div></div>`
+    const shell = queryElement<HTMLElement>(view, '[data-role="graph-shell"]')
+    void loadRelationEngine(namespace.prefix).then(async (engine) => {
+      if (generation !== graphLoadGeneration)
+        return
+      if (!engine) {
+        shell.innerHTML = '<div class="ui-empty" role="alert"><strong>关系图谱加载失败</strong><span>当前命名空间暂无可用的关系索引。</span></div>'
+        return
+      }
+      const rootName = graphRootFor(namespace)
+      if (!rootName) {
+        shell.innerHTML = '<div class="ui-empty" role="status"><strong>没有可展示的图标</strong><span>请尝试调整搜索或筛选条件。</span></div>'
+        return
+      }
+      const iconMap = new Map(namespace.icons.map(icon => [icon.name, icon]))
+      const module = await import('./graph.ts')
+      if (generation !== graphLoadGeneration)
+        return
+      graphHandle = module.mountGraphView(shell, {
+        prefix: namespace.prefix,
+        namespaceName: namespace.name,
+        iconsByName: iconMap,
+        engine,
+        rootName,
+        searchQuery: namespaceQuery,
+        searchMatches: graphSearchMatchesFor(namespace),
+        onOpenIcon: (icon) => {
+          window.location.hash = buildSiteHash({
+            view: 'namespace',
+            prefix: icon.namespace,
+            icon: icon.name,
+          })
+        },
+        onFocusChange: name => updateGraphFocusHash(namespace.prefix, name),
+      })
+    }).catch(() => {
+      if (generation === graphLoadGeneration)
+        shell.innerHTML = '<div class="ui-empty" role="alert"><strong>关系图谱加载失败</strong><span>请稍后重试。</span></div>'
+    })
+  }
+
   function renderRoute(): void {
     const generation = ++loadGeneration
     const next = parseSiteHash(window.location.hash)
@@ -690,6 +813,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     route = next
     applyRouteQuery(next)
     updateNavState()
+    if (graphHandle && (next.view !== 'namespace' || next.query?.view !== 'graph' || !sameView))
+      destroyGraphView()
     const missing = missingNamespacesForRoute(next)
     if (missing.length > 0) {
       if (loadingKey === nextKey)
@@ -740,20 +865,30 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     else if (route.view === 'namespace') {
       const namespace = findNamespace(data, route.prefix)
       if (namespace) {
-        if (!sameView) {
-          renderedViewKey = nextKey
-          renderNamespaceView(namespace)
-        }
-        document.title = `${namespace.name} (${namespace.prefix}) · iconsome site`
-        if (route.icon) {
-          const icon = findSiteIcon(data, `${namespace.prefix}:${route.icon}`)
-          if (icon)
-            openIconDialog(icon)
-          else
-            closeDialogWithoutSync()
+        if (namespaceGraph) {
+          if (!sameView) {
+            renderedViewKey = nextKey
+            renderGraphRoute(namespace)
+          }
+          document.title = `${namespace.name} (${namespace.prefix}) 图谱 · iconsome site`
+          closeDialogWithoutSync()
         }
         else {
-          closeDialogWithoutSync()
+          if (!sameView) {
+            renderedViewKey = nextKey
+            renderNamespaceView(namespace)
+          }
+          document.title = `${namespace.name} (${namespace.prefix}) · iconsome site`
+          if (route.icon) {
+            const icon = findSiteIcon(data, `${namespace.prefix}:${route.icon}`)
+            if (icon)
+              openIconDialog(icon)
+            else
+              closeDialogWithoutSync()
+          }
+          else {
+            closeDialogWithoutSync()
+          }
         }
       }
       else {
@@ -1677,6 +1812,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
           <code class="prefix-chip">${escapeHtml(namespace.prefix)}</code>
           ${renderSourceBadge(namespace.source)}
           <span class="version-chip">${escapeHtml(namespace.version ?? '未声明版本')}</span>
+          <button type="button" class="mini-button namespace-graph-link" data-action="open-graph" title="Fisheye graph（图标关系图谱）">Fisheye graph</button>
           ${namespace.source === 'local'
             ? ''
             : `<a class="mini-button namespace-compose-link" href="${resolveSiteAssetUrl(window.location.href, buildComposeEditorPath({ namespace: namespace.prefix }))}">在 Compose 中打开</a>`}
@@ -1714,6 +1850,14 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     clearRelatedHighlight()
     if (!ensureCurrentRouteDataLoaded())
       return
+    if (route.view === 'namespace' && namespaceGraph) {
+      if (graphHandle) {
+        const namespace = findNamespace(data, route.prefix)
+        if (namespace)
+          graphHandle.updateSearch(namespaceQuery, graphSearchMatchesFor(namespace))
+      }
+      return
+    }
     if (route.view === 'home') {
       renderHomeContent()
       return
@@ -2094,6 +2238,32 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       renderRoute()
       return
     }
+    if (action === 'open-graph' || action === 'close-graph') {
+      if (route.view !== 'namespace')
+        return
+      namespaceGraph = action === 'open-graph'
+      const query: SiteRouteQuery = {}
+      if (namespaceQuery.trim() !== '')
+        query.s = namespaceQuery
+      if (namespaceGraph)
+        query.view = 'graph'
+      const keepIcon = action === 'open-graph' && route.icon !== undefined
+      const target = buildSiteHash({
+        view: 'namespace',
+        prefix: route.prefix,
+        ...(keepIcon
+          ? { icon: route.icon }
+          : {}),
+        ...(Object.keys(query).length > 0
+          ? { query }
+          : {}),
+      })
+      if (window.location.hash !== target)
+        window.location.hash = target
+      else
+        renderRoute()
+      return
+    }
     if (action === 'export-namespace') {
       const prefix = actionElement?.getAttribute('data-prefix') ?? ''
       const record = localRecord(prefix)
@@ -2313,6 +2483,30 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       namespaceQuery = input.value
     else
       return
+    if (route.view === 'namespace' && namespaceGraph) {
+      syncRouteQuery()
+      const namespace = findNamespace(data, route.prefix)
+      if (!namespace)
+        return
+      graphHandle?.updateSearch(namespaceQuery, graphSearchMatchesFor(namespace))
+      window.clearTimeout(graphSearchTimer)
+      if (namespaceQuery.trim() !== '') {
+        graphSearchTimer = window.setTimeout(() => {
+          if (route.view !== 'namespace' || !namespaceGraph || !graphHandle)
+            return
+          const currentInput = view.querySelector<HTMLInputElement>('[data-role="site-search"]')
+          if (!currentInput || currentInput.value.trim() === '')
+            return
+          const results = searchSiteIcons(data, currentInput.value, { namespace: namespace.prefix })
+          const first = results.find(icon => !icon.isAlias) ?? results[0]
+          if (first && graphHandle.getState().root !== first.canonicalName) {
+            graphHandle.focus(first.canonicalName)
+            updateGraphFocusHash(namespace.prefix, first.canonicalName)
+          }
+        }, 180)
+      }
+      return
+    }
     refreshResults()
     syncRouteQuery()
   })

@@ -6,6 +6,7 @@ export type SiteRouteSort = 'name' | 'icons' | 'aliases' | 'total'
 
 export interface SiteRouteQuery {
   s?: string
+  view?: 'graph'
   kind?: SiteRouteKindFilter
   category?: string
   tag?: string
@@ -119,6 +120,9 @@ function parseRouteQuery(rawQuery: string): SiteRouteQuery {
   const s = params.get('s')
   if (s !== null && s !== '')
     query.s = s
+  const view = params.get('view')
+  if (view === 'graph')
+    query.view = 'graph'
   const kind = params.get('kind')
   if (kind === 'icons' || kind === 'aliases')
     query.kind = kind
@@ -144,6 +148,8 @@ function serializeRouteQuery(query: SiteRouteQuery): string {
   const params = new URLSearchParams()
   if (query.s)
     params.set('s', query.s)
+  if (query.view)
+    params.set('view', query.view)
   if (query.kind)
     params.set('kind', query.kind)
   if (query.category)

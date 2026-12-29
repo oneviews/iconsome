@@ -59,3 +59,10 @@ pnpm --filter @iconsome/site preview  # 预览构建产物
 - 图标网格支持 pointerover 与键盘 focusin 触发关联高亮（触屏忽略 pointer 事件）：约 90ms 防抖，懒加载 `relations-*.js` 分块（约 6.2KB）与 `icons/<prefix>/relations.json`，按当前 hover/focus 图标的 canonical 名称计算 top 20 相关图标并给对应 tile 添加 `.icon-tile.is-related`（虚线描边 + 强调色）；pointerout / 失焦 / 滚动 / 重渲染自动清理，别名解析到 canonical 后映射到当前已渲染 tile。
 - 图标详情弹窗新增「相关图标」区（limit 8），点击可切换查看相关图标并同步 URL 深链；复用同一关系引擎与缓存。
 - 关系数据与 chunk 全部按需加载，首页入口 JS 仅增加约 5KB（gzip 约 1.5KB）。
+
+## M57-1 Fisheye 图谱基础视图（摘要）
+
+- 路由扩展：`#/<prefix>?view=graph` 进入图谱视图，`#/<prefix>/<icon>?view=graph` 聚焦指定图标，`s` 查询作为图谱搜索词；命名空间标题区提供「Fisheye graph」入口与「返回图标网格」。
+- 图谱模块 `src/graph.ts` 按需动态加载（构建产物约 13KB / gzip 4.8KB，不进入首页/网格首屏）；加载关系引擎与 `icons/<prefix>/relations.json` 后按根图标（选中图标 / 搜索首项 / 首个可见图标）构建 2 层（可调 2–5）语义/视觉/双关系邻域。
+- 采用确定性径向布局 + SVG 曲线边（semantic 实线 / visual 虚线 / both 加粗）+ 图标节点；支持拖拽平移、滚轮/按钮缩放、复位、关系模式切换、层级切换、fisheye 强度滑杆、历史前进/后退、节点 hover/focus 邻接高亮、点击重根、双击打开图标详情、Search-only 过滤与节点详情。
+- 新增 `src/graph-data.ts` 纯函数（邻域构建/去重/限流、径向布局、fisheye 坐标）与单测；路由 query 支持 `view=graph`。
