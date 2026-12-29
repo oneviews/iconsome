@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url'
 const CLI_PATH = fileURLToPath(new URL('../src/cli.ts', import.meta.url))
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const SETS_ROOT = fileURLToPath(new URL('../../../sets/', import.meta.url))
-const DERIVED_MANIFEST = fileURLToPath(new URL('../../../derived/registry.json', import.meta.url))
 
 function runCli(args: string[]) {
   return spawnSync(process.execPath, [
@@ -24,7 +23,7 @@ function runCli(args: string[]) {
 test('cli evaluates expressions to SVG and JSON', () => {
   const svgResult = runCli([
     'eval',
-    'overlay(example:check, interface:heart)',
+    'overlay(one:checkmark, one:favorite)',
     '--sets',
     SETS_ROOT,
   ])
@@ -34,21 +33,21 @@ test('cli evaluates expressions to SVG and JSON', () => {
 
   const jsonResult = runCli([
     'eval',
-    'row(example:check, interface:heart, gap=2)',
+    'row(one:checkmark, one:favorite, gap=2)',
     '--sets',
     SETS_ROOT,
     '--json',
   ])
   assert.equal(jsonResult.status, 0, jsonResult.stderr)
   const parsed = JSON.parse(jsonResult.stdout) as { source: string, width: number, height: number, references: unknown[] }
-  assert.equal(parsed.source, 'row(example:check, interface:heart, gap=2)')
+  assert.equal(parsed.source, 'row(one:checkmark, one:favorite, gap=2)')
   assert.equal(parsed.width, 50)
   assert.equal(parsed.height, 24)
   assert.equal(parsed.references.length, 2)
 
   const failed = runCli([
     'eval',
-    'unknownop(example:check)',
+    'unknownop(one:checkmark)',
     '--sets',
     SETS_ROOT,
   ])
@@ -67,7 +66,7 @@ test('cli derives glyphs, supports closure, checks drift and overwrites', () => 
     const first = runCli([
       'derive',
       'heart-check',
-      'row(example:check, interface:heart, gap=2)',
+      'row(one:checkmark, one:favorite, gap=2)',
       '--sets',
       SETS_ROOT,
       '--manifest',
@@ -85,7 +84,7 @@ test('cli derives glyphs, supports closure, checks drift and overwrites', () => 
     const second = runCli([
       'derive',
       'marked-arrow',
-      'row(derived:heart-check, example:arrow-right, gap=2)',
+      'row(derived:heart-check, one:arrow-right, gap=2)',
       '--sets',
       SETS_ROOT,
       '--manifest',
@@ -108,7 +107,7 @@ test('cli derives glyphs, supports closure, checks drift and overwrites', () => 
     const duplicate = runCli([
       'derive',
       'heart-check',
-      'example:check',
+      'one:checkmark',
       '--sets',
       SETS_ROOT,
       '--manifest',
@@ -120,7 +119,7 @@ test('cli derives glyphs, supports closure, checks drift and overwrites', () => 
     const overwrite = runCli([
       'derive',
       'heart-check',
-      'interface:heart',
+      'one:favorite',
       '--sets',
       SETS_ROOT,
       '--manifest',
@@ -151,62 +150,102 @@ test('cli derives glyphs, supports closure, checks drift and overwrites', () => 
 })
 
 test('cli eval resolves derived glyph definitions and their semantic anchors', () => {
-  const direct = runCli([
-    'eval',
-    'derived:heart-check',
-    '--sets',
-    SETS_ROOT,
-    '--json',
-  ])
-  assert.equal(direct.status, 0, direct.stderr)
-  const parsed = JSON.parse(direct.stdout) as { width: number, height: number, references: unknown[] }
-  assert.equal(parsed.width, 50)
-  assert.equal(parsed.height, 24)
-  assert.equal(parsed.references.length, 2)
+  const dir = mkdtempSync(join(tmpdir(), 'iconsome-derived-eval-'))
+  try {
+    const manifestPath = join(dir, 'derived.json')
+    const semanticsPath = join(dir, 'semantics.json')
+    writeFileSync(semanticsPath, JSON.stringify({
+      senses: [
+        {
+          id: 'emotion.love-check',
+          labels: { zh: '心形勾选', en: 'heart check' },
+          roles: ['symbol', 'marker'],
+        },
+      ],
+      roles: ['marker', 'symbol'],
+      anchors: ['center'],
+    }))
+    const derived = runCli([
+      'derive',
+      'heart-check',
+      'row(one:checkmark, one:favorite, gap=2)',
+      '--sets',
+      SETS_ROOT,
+      '--manifest',
+      manifestPath,
+      '--semantics',
+      semanticsPath,
+    ])
+    assert.equal(derived.status, 0, derived.stderr)
 
-  const combined = runCli([
-    'eval',
-    'row(derived:heart-check, example:arrow-right, gap=2)',
-    '--sets',
-    SETS_ROOT,
-    '--json',
-  ])
-  assert.equal(combined.status, 0, combined.stderr)
-  assert.equal((JSON.parse(combined.stdout) as { width: number }).width, 76)
+    const direct = runCli([
+      'eval',
+      'derived:heart-check',
+      '--sets',
+      SETS_ROOT,
+      '--derived',
+      manifestPath,
+      '--json',
+    ])
+    assert.equal(direct.status, 0, direct.stderr)
+    const parsed = JSON.parse(direct.stdout) as { width: number, height: number, references: unknown[] }
+    assert.equal(parsed.width, 50)
+    assert.equal(parsed.height, 24)
+    assert.equal(parsed.references.length, 2)
 
-  const anchorAllowed = runCli([
-    'eval',
-    'mark(derived:heart-check, example:check, anchor=center)',
-    '--sets',
-    SETS_ROOT,
-  ])
-  assert.equal(anchorAllowed.status, 0, anchorAllowed.stderr)
-  const anchorRejected = runCli([
-    'eval',
-    'mark(derived:heart-check, example:check, anchor=bottom-right)',
-    '--sets',
-    SETS_ROOT,
-  ])
-  assert.equal(anchorRejected.status, 1)
-  assert.match(anchorRejected.stderr, /anchor-not-allowed|锚点/)
+    const combined = runCli([
+      'eval',
+      'row(derived:heart-check, one:arrow-right, gap=2)',
+      '--sets',
+      SETS_ROOT,
+      '--derived',
+      manifestPath,
+      '--json',
+    ])
+    assert.equal(combined.status, 0, combined.stderr)
+    assert.equal((JSON.parse(combined.stdout) as { width: number }).width, 76)
 
-  const explicit = runCli([
-    'eval',
-    'derived:heart-check',
-    '--sets',
-    SETS_ROOT,
-    '--derived',
-    DERIVED_MANIFEST,
-  ])
-  assert.equal(explicit.status, 0, explicit.stderr)
-  const missing = runCli([
-    'eval',
-    'derived:heart-check',
-    '--sets',
-    SETS_ROOT,
-    '--derived',
-    'derived/missing.json',
-  ])
-  assert.equal(missing.status, 1)
-  assert.match(missing.stderr, /派生字清单不存在/)
+    const anchorAllowed = runCli([
+      'eval',
+      'mark(derived:heart-check, one:checkmark, anchor=center)',
+      '--sets',
+      SETS_ROOT,
+      '--derived',
+      manifestPath,
+    ])
+    assert.equal(anchorAllowed.status, 0, anchorAllowed.stderr)
+    const anchorRejected = runCli([
+      'eval',
+      'mark(derived:heart-check, one:checkmark, anchor=bottom-right)',
+      '--sets',
+      SETS_ROOT,
+      '--derived',
+      manifestPath,
+    ])
+    assert.equal(anchorRejected.status, 1)
+    assert.match(anchorRejected.stderr, /anchor-not-allowed|锚点/)
+
+    const explicit = runCli([
+      'eval',
+      'derived:heart-check',
+      '--sets',
+      SETS_ROOT,
+      '--derived',
+      manifestPath,
+    ])
+    assert.equal(explicit.status, 0, explicit.stderr)
+    const missing = runCli([
+      'eval',
+      'derived:heart-check',
+      '--sets',
+      SETS_ROOT,
+      '--derived',
+      'derived/missing.json',
+    ])
+    assert.equal(missing.status, 1)
+    assert.match(missing.stderr, /派生字清单不存在/)
+  }
+  finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

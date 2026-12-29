@@ -4,7 +4,7 @@ import type { NamespaceLexicon } from '@iconsome/lexicon'
 import type { Plugin } from 'vite'
 import { fileURLToPath } from 'node:url'
 import { loadDerivedRuntime } from '@iconsome/expression/derived-node'
-import { buildSetsRoot, createCollectionEntry, DEFAULT_NAMESPACE_BUDGET, normalizedIconToSvg, optimizeIconArtifact } from '@iconsome/iconify'
+import { buildSetsRoot, createCollectionEntry, DEFAULT_NAMESPACE_BUDGET, normalizedIconToSvg, optimizeIconArtifact, resolveNamespaceBudget } from '@iconsome/iconify'
 import { loadSetsLexicons } from '@iconsome/lexicon/node'
 import { defineConfig } from 'vite'
 import { buildIconAssetPath, buildNamespaceAssetPath } from './src/assets.ts'
@@ -147,7 +147,9 @@ function buildOptimizedSets(setsDirectory: string): OptimizedSets {
   const namespacesMetrics: Array<{ prefix: string, metrics: NamespaceOptimizationMetrics }> = []
   const previews: PreviewNamespace[] = []
   for (const item of sources) {
-    const optimized = optimizeIconArtifact(item.artifact)
+    const optimized = optimizeIconArtifact(item.artifact, {
+      budget: resolveNamespaceBudget(Object.keys(item.artifact.icons).length),
+    })
     namespacesMetrics.push({ prefix: item.prefix, metrics: optimized.metrics })
     const artifact = optimized.artifact
     files.set(buildNamespaceAssetPath(item.prefix), `${JSON.stringify(artifact, null, 2)}\n`)

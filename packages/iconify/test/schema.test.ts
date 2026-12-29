@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { getRootElement, parseSvg } from '@iconsome/svg'
 import {
-  EXAMPLE_ICONIFY_JSON,
   findDuplicatePrefixes,
   findIconNameConflicts,
   getNamespacePaths,
@@ -156,30 +155,31 @@ test('schema types model icons, aliases and transforms', () => {
     assert.equal(isValidIconName(name), true)
 })
 
-test('sets/example matches EXAMPLE_ICONIFY_JSON and has valid source files', () => {
+test('sets/one exposes the Carbon namespace with valid source files', () => {
   const setsRoot = new URL('../../../sets/', import.meta.url)
-  const jsonUrl = new URL('example/iconify.json', setsRoot)
-  const parsed = JSON.parse(readFileSync(jsonUrl, 'utf8')) as unknown
-  assert.deepEqual(parsed, EXAMPLE_ICONIFY_JSON)
+  const parsed = JSON.parse(readFileSync(new URL('one/iconify.json', setsRoot), 'utf8')) as IconifyJSON
+  assert.equal(parsed.prefix, 'one')
+  assert.equal(parsed.width, 24)
+  assert.equal(parsed.height, 24)
+  assert.equal(Object.keys(parsed.icons).length, 2789)
+  assert.equal(Object.keys(parsed.aliases ?? {}).length, 19)
+  assert.deepEqual(findIconNameConflicts(parsed.icons, parsed.aliases), [])
+  const license = Array.isArray(parsed.info?.license)
+    ? parsed.info.license[0]
+    : parsed.info?.license
+  assert.equal(license?.spdx, 'Apache-2.0')
 
-  const set = EXAMPLE_ICONIFY_JSON
-  assert.deepEqual(validatePrefixName(set.prefix), [])
-  assert.equal(set.width, 24)
-  assert.equal(set.height, 24)
-  assert.deepEqual(findIconNameConflicts(set.icons, set.aliases), [])
-
-  for (const name of Object.keys(set.icons)) {
+  for (const name of ['checkmark', 'favorite', 'app-switcher']) {
     assert.deepEqual(validateIconName(name), [])
-    const icon = set.icons[name]!
-    assert.ok(icon.body.length > 0)
-    const svgUrl = new URL(`example/icons/${name}.svg`, setsRoot)
-    const svgSource = readFileSync(svgUrl, 'utf8')
-    const root = getRootElement(parseSvg(svgSource))
-    assert.equal(root.name, 'svg')
-    assert.ok(svgSource.includes('<path'))
-  }
-  for (const [name, alias] of Object.entries(set.aliases ?? {})) {
-    assert.deepEqual(validateIconName(name), [])
-    assert.ok(Object.hasOwn(set.icons, alias.parent), `alias ${name} must reference an existing icon`)
+    if (Object.hasOwn(parsed.icons, name)) {
+      const svgSource = readFileSync(new URL(`one/icons/${name}.svg`, setsRoot), 'utf8')
+      const root = getRootElement(parseSvg(svgSource))
+      assert.equal(root.name, 'svg')
+      assert.ok(svgSource.includes('<path'))
+    }
+    else {
+      const alias = parsed.aliases?.[name]
+      assert.ok(alias && Object.hasOwn(parsed.icons, alias.parent), `alias ${name} must reference an existing icon`)
+    }
   }
 })

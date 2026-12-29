@@ -124,6 +124,7 @@ export {
   measureCompression,
   optimizeIconArtifact,
   optimizeIconBody,
+  resolveNamespaceBudget,
 } from './optimize.ts'
 export type {
   CompressionMetrics,
