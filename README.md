@@ -59,9 +59,10 @@ site     ──▶ iconify, lexicon, ui
   pnpm smoke                                  # 全部单测/关键路径 smoke + sets 校验 + 指标/派生字清单校验 + 全部应用构建
   pnpm --filter @iconsome/draw dev            # 空白新建 → 矩形/椭圆/线段绘制 → 变换/导出
   pnpm --filter @iconsome/compose dev         # 拖入图标 → 多选/对齐/分组/布尔/画布手柄
-  pnpm --filter @iconsome/site dev            # 首页 / #/icons 集合页 / 主题 / 图标详情与下载
+  pnpm --filter @iconsome/site dev            # 首页 / #/icons 集合页 / #/manage 命名空间管理 / 主题 / 图标详情与下载
   ```
-- 贡献图标：`pnpm iconify --help`（`init` / `add` / `alias` / `remove` / `meta` / `list`），详见 [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md)。
+- 贡献图标：`pnpm iconify --help`（`validate` / `build` / `init` / `add` / `show` / `search` / `export` / `import` / `clone` / `rename` / `delete` / `edit` / `alias` / `remove` / `meta` / `list` / `derived`），详见 [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md)。
+- 站点命名空间管理：https://icon.thousandone.io/#/manage （浏览器本地创建/导入/编辑/导出命名空间，标准 Iconify JSON 可经 CLI 落库；静态站点不直接写仓库）。
 
 ## 文档
 
@@ -118,6 +119,14 @@ pnpm iconify alias acme tick circle   # 添加/更新别名
 pnpm iconify remove acme circle       # 移除图标或别名（--force 级联）
 pnpm iconify meta acme --tag ui       # 更新命名空间 info 元数据
 pnpm iconify list acme                # 列出命名空间条目
+pnpm iconify show acme                # 查看命名空间/条目详情（依赖引用、lexicon、校验）
+pnpm iconify search "acme check"      # 跨命名空间搜索（共享 fzf-lite 语法）
+pnpm iconify export acme --bundle --out ./acme-bundle # 导出 bundle 目录
+pnpm iconify import acme-copy ./acme-bundle --mode create # 导入 JSON/bundle/SVG 目录
+pnpm iconify clone acme acme-fork     # 复制到新 prefix
+pnpm iconify edit acme circle --hidden # 编辑条目元数据/改名
+pnpm iconify rename acme acme-old     # 重命名 prefix（--update-derived 显式改写引用）
+pnpm iconify delete acme-old --force  # 删除命名空间（必须显式 --force）
 ```
 
 编辑器推荐扩展见 `.vscode/extensions.json`；保存时由 ESLint 自动修复，格式约定由 `.editorconfig` 统一。

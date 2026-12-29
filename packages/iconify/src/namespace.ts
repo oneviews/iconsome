@@ -629,6 +629,7 @@ function finalizeManifest(manifest: IconifyJSON): IconifyJSON {
     info.version = `0.1.0+${contentHash(artifactBase)}`
   }
   const issues = validateIconifyData(next)
+    .filter(issue => !(issue.code === 'empty-icons' && Object.keys(next.icons).length === 0))
   if (issues.length > 0)
     throw new NamespaceOperationError('build-failed', issues.map(formatIssue).join('\n'), 'iconify.json')
   return next

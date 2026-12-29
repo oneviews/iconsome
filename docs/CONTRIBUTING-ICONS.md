@@ -17,10 +17,19 @@
 | `pnpm build:sets` | 生成可发布产物与预览数据到 `dist/iconify/`（不改源文件） |
 | `pnpm iconify init <prefix>` | 创建命名空间脚手架（`iconify.json` + `icons/`），支持 `--name/--author/--license/--category/--tag/--palette/--width/--height` |
 | `pnpm iconify add <prefix> <icon-name> <svg-file>` | 规范化 SVG 写入 `icons/<name>.svg` 并同步 `iconify.json`（`--force` 覆盖） |
+| `pnpm iconify add <prefix> --from-dir <dir>` / `<name>=<file.svg>...` | 批量添加 SVG（`--force` / `--dry-run` / `--json`，整体原子回滚） |
+| `pnpm iconify show <prefix> [name] [--json]` | 查看命名空间或条目详情（lexicon/derived 依赖、校验状态、源路径） |
+| `pnpm iconify search [query] [--namespace/--kind/--category/--tag/--palette/--hidden/--limit]` | 使用共享搜索语法跨命名空间检索图标/别名 |
+| `pnpm iconify export <prefix> [--out <file>/--bundle --out <dir>]` | 导出标准 Iconify JSON 或 bundle 目录（`--with-lexicon` / `--json`） |
+| `pnpm iconify import <prefix> <source> [--mode create|merge|replace]` | 从 Iconify JSON / bundle 目录 / 裸 SVG 目录导入（`--force` / `--dry-run` / `--json`） |
+| `pnpm iconify clone <source> <target> [--name/--with-lexicon/--force]` | 复制命名空间到新 prefix（复制 README，可选 lexicon 重写 prefix） |
+| `pnpm iconify rename <old> <new> [--update-derived/--force]` | 重命名 prefix 并迁移 manifest/lexicon；derived/lexicon 引用默认保护，显式 `--update-derived` 改写 |
+| `pnpm iconify delete <prefix> [--force]` | 删除命名空间（必须显式 `--force`，删除前报告 derived/lexicon 引用） |
+| `pnpm iconify edit <prefix> <name> [--rename/--hidden/--rotate/--h-flip/--v-flip/--width/--height/--reset-width/--reset-height]` | 编辑图标/别名元数据或重命名条目（迁移源 SVG、alias parent、lexicon/derived 引用） |
 | `pnpm iconify alias <prefix> <alias-name> <parent>` | 添加/更新别名（`--rotate` / `--h-flip` / `--v-flip` / `--hidden` / `--width` / `--height`） |
 | `pnpm iconify remove <prefix> <name>` | 移除图标或别名（移除图标需 `--force` 处理依赖别名；不能移除最后一个图标） |
-| `pnpm iconify meta <prefix>` | 更新 `info` 元数据（`--name/--author/--license/--version/--category/--tag/--clear-tags/--palette/--palette-only/--no-palette`） |
-| `pnpm iconify list [prefix] [--json]` | 列出命名空间概览或指定命名空间的图标/别名 |
+| `pnpm iconify meta <prefix>` | 更新 `info` 元数据（`--name/--author/--author-url/--author-email/--license/--license-spdx/--license-url/--version/--category/--tag/--clear-tags/--samples/--clear-samples/--clear/--width/--height/--palette/--palette-only/--no-palette`） |
+| `pnpm iconify list [prefix] [--query/--kind/--category/--tag/--palette/--sort/--json]` | 列出/筛选/排序命名空间概览或指定命名空间的图标/别名 |
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` | 代码检查（改动 `apps/*`、`packages/*`、配置时运行） |
 
 ## 快速开始（CLI）
@@ -51,6 +60,22 @@ pnpm iconify meta acme --name "Acme Pro" --category Interface --tag ui --palette
 - `init` 创建 `sets/<prefix>/iconify.json`（默认 `24×24`，可用 `--width` / `--height` 指定；空 `icons`）与 `icons/`；空 `icons` 需至少添加一个图标后才能通过 `validate`。
 - `add` 会调用构建流程更新 `body`、尺寸覆盖、`info.total` 与 `info.version`；构建失败会回滚源文件，不留下半成品；同名图标需 `--force` 覆盖（保留已有元数据）。
 - `alias` / `remove` / `meta` 同样通过构建同步 `iconify.json`，失败回滚源文件与 manifest；`remove` 不允许移除最后一个图标，`alias` 不允许与图标同名或指向不存在的 parent；`meta` 只更新指定的 `info` 字段（`--tag` 替换并按大小写不敏感去重，`--clear-tags` 清空，`--palette` / `--palette-only` / `--no-palette` 设置多色标记）；`list` 可加 `--json` 供脚本消费。
+- 批量与迁移（所有写命令支持 `--dry-run` 查看影响、`--json` 机器输出，失败回滚）：
+  ```sh
+  # 批量添加目录内 SVG；导入/克隆/替换命名空间
+  pnpm iconify add acme --from-dir ./svgs --dry-run
+  pnpm iconify export acme --bundle --out ./acme-bundle --with-lexicon
+  pnpm iconify import acme-copy ./acme-bundle --mode create
+  pnpm iconify import acme ./updates.iconify.json --mode merge --force
+  pnpm iconify clone acme acme-fork --name "Acme Fork" --with-lexicon
+  # 编辑/重命名/删除（rename/edit 遇 derived/lexicon 引用默认拒绝，需显式 --update-derived）
+  pnpm iconify edit acme circle --hidden --rotate 1 --dry-run
+  pnpm iconify edit acme circle --rename ring
+  pnpm iconify rename acme acme-old
+  pnpm iconify delete acme-old --dry-run
+  pnpm iconify delete acme-old --force
+  ```
+- 站点侧可在 `#/manage`（本地命名空间管理工作台）创建/导入/编辑/导出命名空间；静态站点不直接写仓库，导出标准 Iconify JSON 后用 `pnpm iconify import <prefix> <file> --mode create|merge` 落库并提交 PR。详见 [docs/NAMESPACE_CRUD_PLAN.md](NAMESPACE_CRUD_PLAN.md) 与 [apps/site/README.md](../apps/site/README.md)。
 - 退出码：`0` 成功、`1` 失败（含 `namespace-exists` / `icon-exists` / `icon-conflict` / `alias-conflict` / `parent-not-found` / `alias-dependency` / `last-icon` / `entry-not-found` / `invalid-source` / `build-failed` 等错误码）、`2` 参数错误。
 
 ## 场景一：在已有命名空间新增图标
