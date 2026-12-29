@@ -212,7 +212,7 @@ site     ──▶ iconify, lexicon, expression, ui
     - CSS 质量门禁与三应用视觉基线（[#292](https://github.com/oneviews/iconsome/issues/292)）· ✅ 已完成
   - M49 站点体验升级
     - 站点门户/集合/详情体验升级（[#291](https://github.com/oneviews/iconsome/issues/291)）· ✅ 已完成
-    - 命名空间管理工作台 UX 升级（[#294](https://github.com/oneviews/iconsome/issues/294)）· ⏳ 待开始
+    - 命名空间管理工作台 UX 升级（[#294](https://github.com/oneviews/iconsome/issues/294)）· ✅ 已完成
   - M50 draw 编辑器 UX 精修
     - draw 视觉与信息层级精修（[#290](https://github.com/oneviews/iconsome/issues/290)）· ⏳ 待开始
     - draw 快捷键、引导与可访问性打磨（[#289](https://github.com/oneviews/iconsome/issues/289)）· ⏳ 待开始
