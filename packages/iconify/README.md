@@ -23,6 +23,7 @@ Iconify 命名空间（icon set / `prefix`）的 schema、校验、构建、导�
 - `@iconsome/iconify/preview`：纯 `createPreviewNamespace`（根入口与 `build.ts` 继续再导出）。
 - `@iconsome/iconify/search`：共享搜索 `tokenizeSearchQuery` / `matchesSearchTokens` / `matchesSearchQuery`，兼容现有语法（空格 AND、`-` 排除、双引号短语），新增 fzf-lite 运算符 `!` 排除、`|` OR、`^` 前缀、`$` 后缀（前缀/后缀按空格分隔字段匹配）。
 - 纯校验：`validateIconifyData` 位于无 Node 依赖的 `validate-data.ts`，由 `validate.ts` 与根入口继续再导出；`build.ts` 与纯内核共用无 Node 依赖的 `hash.ts`。
+- 关系索引（M55）：`@iconsome/iconify/relation-types`（关系索引/元数据类型）、`@iconsome/iconify/relation-visual`（16×16 视觉描述子 base64 编解码、8 种二面体变换与 Dice 相似度，浏览器安全）、`@iconsome/iconify/relation-descriptor`（构建期将 path 栅格化为视觉描述子并组装 `RelationIndex`）。
 
 根入口 `@iconsome/iconify` 同时导出上述纯函数，Node CLI / 贡献 API 保持兼容。
 

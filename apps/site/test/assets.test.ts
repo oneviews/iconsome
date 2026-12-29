@@ -7,6 +7,7 @@ import {
   buildIconDownloadName,
   buildNamespaceAssetPath,
   buildNamespaceDownloadName,
+  buildRelationAssetPath,
   resolveSiteAssetUrl,
   SITE_ASSETS_DIRECTORY,
 } from '../src/assets.ts'
@@ -15,6 +16,7 @@ test('builds encoded icon and namespace asset paths', () => {
   assert.equal(SITE_ASSETS_DIRECTORY, 'icons')
   assert.equal(buildIconAssetPath('example', 'check'), 'icons/example/check.svg')
   assert.equal(buildNamespaceAssetPath('brand'), 'icons/brand/iconify.json')
+  assert.equal(buildRelationAssetPath('one'), 'icons/one/relations.json')
   assert.equal(buildIconAssetPath('a b', 'c/d'), 'icons/a%20b/c%2Fd.svg')
   assert.equal(buildNamespaceAssetPath('a b'), 'icons/a%20b/iconify.json')
   assert.equal(buildIconDownloadName('example', 'check'), 'example-check.svg')

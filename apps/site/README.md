@@ -47,3 +47,9 @@ pnpm --filter @iconsome/site preview  # 预览构建产物
 - `virtual:iconsome-preview` 改为输出命名空间元数据 + 最多 6 个可见示例图标（并用 `declaredIconCount` / `declaredAliasCount` 保留真实计数），首屏不再内联全部图标 body；Vite 预览构建缓存 `buildOptimizedSets` 结果避免重复构建。
 - 完整命名空间按需通过现有静态资产 `icons/<prefix>/iconify.json` 异步加载（`createPreviewNamespace` 还原 preview）并在本次会话内缓存：首页默认仅加载元数据；首页搜索/筛选、`#/icons` 集合页、`#/<prefix>`、`#/manage/<prefix>` 与图标深链在需要时加载对应命名空间；加载中/失败提供 `.ui-empty` 状态与重试按钮。
 - 构建后首屏 JS 由约 2.8MB（gzip 412KB）降至约 136KB（gzip 39.5KB），完整图标数据保持为独立可缓存 JSON 资产。
+
+## M55 关系索引与引擎（摘要）
+
+- `sets/<prefix>/relations.json`（可选）提供 Carbon metadata 派生的语义关键词；Vite 构建期把每个命名空间图标 path 栅格化为 16×16 紧凑视觉描述子，输出懒加载 `icons/<prefix>/relations.json`（含 keywords、visual base64 与 alias 映射），不影响首页 JS。
+- `src/relations.ts` 提供纯 TS 关系引擎（浏览器安全）：名称分词/词干化/自有同义词表 + 关键词 IDF 加权余弦语义相似度；视觉描述子 8 种镜像/旋转 Dice 相似度；合并为 `semantic` / `visual` / `both`，带阈值/limit/缓存与 alias 解析。
+- 构建后 `icons/one/relations.json` 约 467KB（gzip 117KB），首页入口 JS 保持约 136KB/gzip 39.5KB。
