@@ -1,6 +1,7 @@
 import lexicons from 'virtual:iconsome-lexicon'
 import namespaces from 'virtual:iconsome-sets'
 import { mountComposeApp } from './app.ts'
+import '@iconsome/ui/styles.css'
 import './styles.css'
 
 const root = document.querySelector<HTMLElement>('#app')

@@ -24,7 +24,11 @@
       "types": "./src/styles.ts",
       "import": "./src/styles.ts",
       "default": "./src/styles.ts"
-    }
+    },
+    "./styles.css": "./src/styles.css",
+    "./styles/tokens.css": "./src/styles/tokens.css",
+    "./styles/base.css": "./src/styles/base.css",
+    "./styles/components.css": "./src/styles/components.css"
   },
   "types": "./src/index.ts",
   "scripts": {
