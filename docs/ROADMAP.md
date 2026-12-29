@@ -353,7 +353,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
      - draw 快捷键、引导与可访问性打磨（#289）· ✅ 已完成
    - M51 compose 编辑器 UX 精修
      - compose 布局、视觉统一与响应式（#295）· ✅ 已完成
-     - compose 图层/表达式/导出交互精修（#296）· ⏳ 待开始
+     - compose 图层/表达式/导出交互精修（#296）· ✅ 已完成
    - M52 UI/UX 验收与发布
      - 跨应用视觉/可访问性验收、文档与发布（#297）· ⏳ 待开始
 2. **命名空间增删改查（CRUD）能力与站点工作台**（Epic [#264](https://github.com/oneviews/iconsome/issues/264)，计划 [NAMESPACE_CRUD_PLAN.md](NAMESPACE_CRUD_PLAN.md)）· ✅ 已完成
