@@ -1,5 +1,19 @@
 # @iconsome/iconify
 
+## 0.9.0
+
+### Minor Changes
+
+- 84d552d: 新增 `iconify show` / `search` / `export` 命令、`list` 元数据筛选与排序，以及 `collections.json` 集合索引与富化 `index.json` 产物；补充 `inspectNamespace` / `searchNamespaceEntries` / `exportNamespace` API。
+- 451411c: 新增浏览器安全的命名空间纯内核子路径（`@iconsome/iconify/namespace`、`/search`、`/preview`）与共享搜索语法（兼容原语法并新增 `!`、`|`、`^`、`$`）；站点搜索改用共享实现。
+- cb7411e: 新增 `iconify edit` 与 `editNamespaceEntry` API（图标/别名元数据编辑、尺寸缩放/重置、条目重命名与源文件/alias parent/lexicon/derived 引用迁移及保护）；扩展 `iconify meta` 支持 author/license 细项、samples、字段清空与默认尺寸更新。
+- 0980ce3: 新增 `iconify import`（标准 Iconify JSON / bundle 目录 / 裸 SVG 目录，create/merge/replace）、`iconify clone`、`iconify add --from-dir` 与 `name=file.svg` 批量导入，以及 `importNamespace` / `cloneNamespace` / `addIconsBatch` API；写操作支持 `--dry-run` / `--json` 与原子回滚。
+- e3698af: 新增 `iconify rename` / `iconify delete` 与 `renameNamespace` / `deleteNamespace` API：支持目录/manifest/lexicon 迁移、derived 与 lexicon 外部引用保护及 `--update-derived` 显式改写、强制删除确认、`--dry-run` / `--json` 与失败回滚。
+
+### Patch Changes
+
+- ee66fa5: 新增浏览器本地命名空间存储与冲突/容量容错（`iconsome-namespaces-local-v1`）、站点数据来源标记（builtin/derived/local）与本地命名空间跨应用/静态资源安全降级；`@iconsome/iconify/namespace` 再导出纯 `validateIconifyData`。
+
 ## 0.8.1
 
 ### Patch Changes
