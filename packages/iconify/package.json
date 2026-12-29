@@ -50,6 +50,21 @@
       "import": "./src/preview.ts",
       "default": "./src/preview.ts"
     },
+    "./relation-types": {
+      "types": "./src/relation-types.ts",
+      "import": "./src/relation-types.ts",
+      "default": "./src/relation-types.ts"
+    },
+    "./relation-visual": {
+      "types": "./src/relation-visual.ts",
+      "import": "./src/relation-visual.ts",
+      "default": "./src/relation-visual.ts"
+    },
+    "./relation-descriptor": {
+      "types": "./src/relation-descriptor.ts",
+      "import": "./src/relation-descriptor.ts",
+      "default": "./src/relation-descriptor.ts"
+    },
     "./search": {
       "types": "./src/search.ts",
       "import": "./src/search.ts",

@@ -10,6 +10,11 @@ export function buildNamespaceAssetPath(prefix: string): string {
   return `${SITE_ASSETS_DIRECTORY}/${encodeURIComponent(prefix)}/iconify.json`
 }
 
+/** Relative URL path to the precomputed namespace relation index artifact. */
+export function buildRelationAssetPath(prefix: string): string {
+  return `${SITE_ASSETS_DIRECTORY}/${encodeURIComponent(prefix)}/relations.json`
+}
+
 export function buildIconDownloadName(prefix: string, name: string): string {
   return `${prefix}-${name}.svg`
 }

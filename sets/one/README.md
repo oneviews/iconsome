@@ -26,3 +26,17 @@
 6. 统一每个路径的 `fill="currentColor"`，确保主题色适配。
 
 除上述规范化与缩放外，图形内容与 Carbon 上游保持一致。
+
+## 关系元数据（`relations.json`）
+
+为站点「关联图标 / Fisheye 图谱」提供的可选语义关键词元数据，不修改 Iconify 标准 `iconify.json`：
+
+- 来源：`@carbon/icons@11.94.0` 的 `metadata.json`（Apache-2.0），提取每个图标的 `friendlyName`、`aliases`、`category`、`subcategory` 词项并按图标名归并；共 **2776** 个图标（12 个无 32px metadata 的图标在运行时回退为按名称分词；其余图标回退名称分词）。
+- 字段：`{ format: "iconsome-relation-metadata", formatVersion: 1, prefix: "one", source, keywords: { "<icon>": ["token", ...] } }`。
+- 重新生成（需要 @carbon/icons 包内 `metadata.json`）：
+
+  ```sh
+  node scripts/generate-carbon-relations.mjs path/to/metadata.json sets/one/iconify.json sets/one/relations.json
+  ```
+
+- 该文件只作为构建期输入；站点构建会结合图标 path 几何生成紧凑视觉签名，输出懒加载的 `icons/one/relations.json` 关系索引。

@@ -1,13 +1,17 @@
 import type { DerivedRuntimeMetadata } from '@iconsome/expression/derived-node'
 import type { NamespaceOptimizationMetrics, PreviewNamespace } from '@iconsome/iconify'
+import type { RelationKeywordMetadata } from '@iconsome/iconify/relation-types'
 import type { NamespaceLexicon } from '@iconsome/lexicon'
 import type { Plugin } from 'vite'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadDerivedRuntime } from '@iconsome/expression/derived-node'
 import { buildSetsRoot, createCollectionEntry, DEFAULT_NAMESPACE_BUDGET, normalizedIconToSvg, optimizeIconArtifact, resolveNamespaceBudget } from '@iconsome/iconify'
+import { buildRelationIndex } from '@iconsome/iconify/relation-descriptor'
 import { loadSetsLexicons } from '@iconsome/lexicon/node'
 import { defineConfig } from 'vite'
-import { buildIconAssetPath, buildNamespaceAssetPath } from './src/assets.ts'
+import { buildIconAssetPath, buildNamespaceAssetPath, buildRelationAssetPath } from './src/assets.ts'
 import { createSiteMetadataPreview } from './src/site-data.ts'
 
 const VIRTUAL_MODULE_ID = 'virtual:iconsome-preview'
@@ -119,6 +123,29 @@ function previewPlugin(): Plugin {
   }
 }
 
+function loadRelationMetadata(setsDirectory: string, prefix: string): RelationKeywordMetadata | null {
+  const file = join(setsDirectory, prefix, 'relations.json')
+  if (!existsSync(file))
+    return null
+  let data: unknown
+  try {
+    data = JSON.parse(readFileSync(file, 'utf8'))
+  }
+  catch (error) {
+    throw new Error(`无法解析 sets/${prefix}/relations.json：${error instanceof Error
+      ? error.message
+      : String(error)}`)
+  }
+  if (typeof data !== 'object' || data === null || (data as { format?: unknown }).format !== 'iconsome-relation-metadata')
+    throw new Error(`sets/${prefix}/relations.json 格式无效`)
+  const metadata = data as RelationKeywordMetadata
+  if (metadata.prefix !== prefix)
+    throw new Error(`sets/${prefix}/relations.json 的 prefix 与目录不一致`)
+  if (typeof metadata.keywords !== 'object' || metadata.keywords === null || Array.isArray(metadata.keywords))
+    throw new Error(`sets/${prefix}/relations.json 缺少 keywords 映射`)
+  return metadata
+}
+
 function buildOptimizedSets(setsDirectory: string): OptimizedSets {
   const built = buildSetsRoot(setsDirectory, { displayPath: 'sets' })
   const baseNamespaces = built.map(item => item.artifact)
@@ -173,6 +200,9 @@ function buildOptimizedSets(setsDirectory: string): OptimizedSets {
       }),
     }
     previews.push(preview)
+    const relationMetadata = loadRelationMetadata(setsDirectory, item.prefix)
+    const relationIndex = buildRelationIndex(item.prefix, preview, relationMetadata)
+    files.set(buildRelationAssetPath(item.prefix), `${JSON.stringify(relationIndex)}\n`)
     const iconsByName = new Map(preview.icons.map(icon => [icon.name, icon]))
     for (const icon of preview.icons)
       files.set(buildIconAssetPath(item.prefix, icon.name), `${icon.svg}\n`)
