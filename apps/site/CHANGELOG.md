@@ -1,5 +1,25 @@
 # @iconsome/site
 
+## 0.11.0
+
+### Minor Changes
+
+- ee66fa5: 新增浏览器本地命名空间存储与冲突/容量容错（`iconsome-namespaces-local-v1`）、站点数据来源标记（builtin/derived/local）与本地命名空间跨应用/静态资源安全降级；`@iconsome/iconify/namespace` 再导出纯 `validateIconifyData`。
+- 68f6103: 站点搜索改用共享语法并新增 palette/license 筛选、命名空间排序、hash URL 查询参数（`s/kind/category/tag/palette/license/sort`）与 `/icons/collections.json` 集合索引输出。
+- 612d50a: 新增站点命名空间管理工作台：`#/manage` 与 `#/manage/<prefix>` 路由、本地命名空间创建/元信息与条目编辑/别名/SVG 导入、Iconify JSON 导入导出、fork 内置集合、删除确认与 CLI 落库命令；修改保存后即时重建站点数据并刷新视图。
+
+### Patch Changes
+
+- 451411c: 新增浏览器安全的命名空间纯内核子路径（`@iconsome/iconify/namespace`、`/search`、`/preview`）与共享搜索语法（兼容原语法并新增 `!`、`|`、`^`、`$`）；站点搜索改用共享实现。
+- Updated dependencies [84d552d]
+- Updated dependencies [451411c]
+- Updated dependencies [cb7411e]
+- Updated dependencies [0980ce3]
+- Updated dependencies [e3698af]
+- Updated dependencies [ee66fa5]
+  - @iconsome/iconify@0.9.0
+  - @iconsome/expression@0.6.3
+
 ## 0.10.11
 
 ### Patch Changes
