@@ -27,6 +27,14 @@ pnpm iconify alias acme tick circle --rotate 1 --h-flip --hidden
 pnpm iconify remove acme tick
 pnpm iconify remove acme circle --force   # 图标被别名引用时需 --force 级联移除
 pnpm iconify list acme                    # 列出命名空间图标与别名（--json 可用）
+pnpm iconify show acme                    # 查看命名空间详情（--json 可用）
+pnpm iconify search "acme check"          # 跨命名空间搜索（共享 fzf-lite 语法）
+pnpm iconify export acme --bundle --out ./acme-bundle # 导出 bundle 目录
+pnpm iconify import acme-fork ./acme-bundle --mode create # 从 bundle/JSON/SVG 目录导入
+pnpm iconify clone acme acme-fork         # 复制到新 prefix（--with-lexicon 可复制 lexicon）
+pnpm iconify edit acme circle --hidden --rotate 1 # 编辑条目元数据/改名
+pnpm iconify rename acme acme-old         # 重命名（--update-derived 显式改写引用）
+pnpm iconify delete acme-old --force      # 删除命名空间（必须显式 --force）
 
 pnpm validate:sets
 ```
@@ -35,6 +43,7 @@ pnpm validate:sets
 - `pnpm iconify add <prefix> <icon-name> <svg-file>` 支持 `--sets <dir>` 与 `--force`；`--force` 覆盖同名图标并保留 `iconify.json` 中已有的图标元数据（如 `hidden`/`rotate`）。
 - `pnpm iconify alias <prefix> <alias-name> <parent>` 支持 `--rotate <0-3>`、`--h-flip`、`--v-flip`、`--hidden`、`--width`、`--height`、`--sets`；`pnpm iconify remove <prefix> <name>` 支持 `--force`（级联移除依赖别名，禁止移除最后一个图标）；`pnpm iconify meta <prefix>` 更新 `info` 元数据（`--name` / `--author` / `--license` / `--version` / `--category` / `--tag` / `--clear-tags` / `--palette` / `--palette-only` / `--no-palette`）；`pnpm iconify list [prefix] [--json]` 查看概览与条目。
 - 也可继续手动编辑 `sets/<prefix>/icons/*.svg` 与 `iconify.json` 后执行 `pnpm sync:sets`；CLI 细节见 [packages/iconify/README.md](../packages/iconify/README.md)。
+- 站点 `#/manage` 提供浏览器本地命名空间工作台（创建/导入/编辑/导出，不直接写仓库；导出标准 Iconify JSON 后用 `pnpm iconify import` 落库）。
 
 ## 目录结构
 

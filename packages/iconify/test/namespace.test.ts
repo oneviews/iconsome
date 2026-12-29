@@ -321,6 +321,16 @@ test('parse/serialize/export helpers round-trip standard Iconify JSON', () => {
   expectError('invalid-import', () => parseNamespaceJson(serialized, { expectedPrefix: 'other' }))
 })
 
+test('pure metadata updates allow empty namespace drafts', () => {
+  const draft = createNamespaceManifest({ prefix: 'draft', name: 'Draft' })
+  const updated = updateNamespaceManifestMeta(draft, { name: 'Draft 2', category: 'Local' })
+  assert.equal(updated.manifest.info?.name, 'Draft 2')
+  assert.equal(updated.manifest.info?.category, 'Local')
+  assert.equal(updated.manifest.info?.total, 0)
+  assert.deepEqual(updated.manifest.icons, {})
+  assert.match(updated.manifest.info?.version ?? '', /^0\.1\.0\+[0-9a-f]{8}$/)
+})
+
 test('pure manifest operations do not mutate the input manifest', () => {
   const namespace = sampleNamespace()
   const snapshot = JSON.stringify(namespace)

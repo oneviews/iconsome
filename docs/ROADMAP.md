@@ -340,7 +340,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 以下方向均已纳入 Project #2 看板 `Todo`，任务编排原则见 [AGENTS.md](../AGENTS.md)「任务编排原则（Todo 队列）」：
 
-1. **命名空间增删改查（CRUD）能力与站点工作台**（Epic [#264](https://github.com/oneviews/iconsome/issues/264)，计划 [NAMESPACE_CRUD_PLAN.md](NAMESPACE_CRUD_PLAN.md)）· 🚧 进行中
+1. **命名空间增删改查（CRUD）能力与站点工作台**（Epic [#264](https://github.com/oneviews/iconsome/issues/264)，计划 [NAMESPACE_CRUD_PLAN.md](NAMESPACE_CRUD_PLAN.md)）· ✅ 已完成
    - 落盘命名空间 CRUD 计划与看板编排（#265）· 随规划 PR 合并
    - M44 命名空间纯内核与查询导出基座
      - 命名空间纯内核与共享搜索模块（#266）· ✅ 已完成
@@ -354,7 +354,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
      - 站点本地命名空间存储与数据合并（#273）· ✅ 已完成
      - 站点命名空间管理工作台 UI（#274）· ✅ 已完成
    - M47 闭环文档与端到端验证
-     - 闭环文档、changeset 与端到端验证（#275）· ⏳ 待开始
+     - 闭环文档、changeset 与端到端验证（#275）· ✅ 已完成
 2. **outline 轮廓化规范与 stroke-to-outline**（Epic [#243](https://github.com/oneviews/iconsome/issues/243)，计划 [OUTLINE_CONTOUR_PLAN.md](OUTLINE_CONTOUR_PLAN.md)）· ✅ 已完成
    - 落盘 outline 轮廓化规范与计划（#244）· ✅ 已完成
    - M39 轮廓几何基座
@@ -391,7 +391,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
 
 > 已完成的 Path-first 与造字组合语言（Epic #172）M22–M27 见 [PATH_COMPOSITION_PLAN.md](PATH_COMPOSITION_PLAN.md)。
 
-> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；draw 编辑体验升级（Epic #215）M33–M36 已全部完成；compose 输出与资产闭环增强（Epic #230）M37–M38 已全部完成；outline 轮廓化规范与 stroke-to-outline（Epic #243）M39–M42 已全部完成；标准轮廓图标替换（M43）已完成。当前波次为命名空间增删改查（CRUD）能力与站点工作台（Epic #264，M44–M47），计划见 [NAMESPACE_CRUD_PLAN.md](NAMESPACE_CRUD_PLAN.md)。
+> draw path-first 编辑器打磨（Epic #197）M28–M32 已全部完成；draw 编辑体验升级（Epic #215）M33–M36 已全部完成；compose 输出与资产闭环增强（Epic #230）M37–M38 已全部完成；outline 轮廓化规范与 stroke-to-outline（Epic #243）M39–M42 已全部完成；标准轮廓图标替换（M43）已完成。命名空间增删改查（CRUD）能力与站点工作台（Epic #264，M44–M47）已全部完成，计划见 [NAMESPACE_CRUD_PLAN.md](NAMESPACE_CRUD_PLAN.md)。
 
 > 新增方向或调整顺序时，同步更新 Project #2 `Todo`、本节列表与 AGENTS.md 的当前队列。
 

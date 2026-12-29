@@ -203,8 +203,8 @@ site     ──▶ iconify, lexicon, expression, ui
     - 站点本地命名空间存储与数据合并（[#273](https://github.com/oneviews/iconsome/issues/273)）· ✅ 已完成
     - 站点命名空间管理工作台 UI（[#274](https://github.com/oneviews/iconsome/issues/274)）· ✅ 已完成
   - M47 闭环文档与端到端验证
-    - 闭环文档、changeset 与端到端验证（[#275](https://github.com/oneviews/iconsome/issues/275)）· ⏳ 待开始
-- **当前 Todo 队列**：按上方命名空间 CRUD 波次顺序推进（M44 → M45 → M46 → M47）。
+    - 闭环文档、changeset 与端到端验证（[#275](https://github.com/oneviews/iconsome/issues/275)）· ✅ 已完成
+- **当前 Todo 队列**：暂无待推进项（M43 与命名空间 CRUD M44–M47 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
 ## 看板规则（Project #2）

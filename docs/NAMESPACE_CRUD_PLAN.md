@@ -1,6 +1,6 @@
 # 命名空间增删改查（CRUD）能力计划（M44–M47）
 
-状态：规划中（Epic [#264](https://github.com/oneviews/iconsome/issues/264)，M44–M47 待展开）
+状态：已完成（Epic [#264](https://github.com/oneviews/iconsome/issues/264)，M44–M47 全部完成）
 规划任务：[Task #265 落盘命名空间 CRUD 计划与看板编排](https://github.com/oneviews/iconsome/issues/265)
 参考：[icones.js.org](https://icones.js.org/)（[llms.txt](https://icones.js.org/llms.txt)、[collections.json](https://icones.js.org/collections.json)）
 
