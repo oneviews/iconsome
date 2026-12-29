@@ -1,5 +1,17 @@
 # @iconsome/site
 
+## 0.12.3
+
+### Patch Changes
+
+- 7546d34: Fisheye 图谱交互精修与验收：邻域展开次数上限（默认 24，层级 5 仍受 96 节点上限控制）与性能优化；补充 `Escape` 键清除高亮、移动端/深浅色/reduced-motion 复核、节点详情/搜索/层级/fisheye 滑杆/历史/缩放交互验收与文档。
+- 5eab82e: site 新增懒加载 Fisheye 关系图谱视图：路由支持 `?view=graph` 与图标聚焦深链；图谱模块按需加载，提供邻域构建（2–5 层/限流）、径向布局、SVG 语义/视觉/双关系边、拖拽平移/缩放、关系模式/层级/fisheye 强度、历史前进后退、搜索匹配与 Search-only、节点邻接高亮/重根/双击详情及节点详情面板。
+- a3699d3: 新增图标关系引擎与构建期关系索引：`@iconsome/iconify/relation-types` / `relation-visual` / `relation-descriptor` 提供 16×16 视觉描述子、8 种镜像/旋转变换 Dice 相似度与构建期 `RelationIndex` 组装；site 为 `sets/one` 增加 Carbon metadata 派生的 `relations.json` 语义关键词，构建输出懒加载 `icons/<prefix>/relations.json`，并实现纯 TS 语义+视觉关系引擎（token/词干/同义词/IDF 余弦 + 视觉相似度，semantic/visual/both 分类与缓存）。
+- 65db054: site 新增图标悬停/键盘聚焦关联高亮：按需加载关系引擎与 `icons/<prefix>/relations.json`，90ms 防抖计算 top 20 相关图标并高亮 `.icon-tile.is-related`（虚线/强调色，别名映射、移出/失焦/滚动清理）；图标详情弹窗新增「相关图标」列表（limit 8，点击切换并同步深链）。
+- Updated dependencies [a3699d3]
+  - @iconsome/iconify@0.11.0
+  - @iconsome/expression@0.6.5
+
 ## 0.12.2
 
 ### Patch Changes
