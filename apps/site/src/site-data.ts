@@ -12,8 +12,11 @@ export interface SiteDerivedGlyph {
   local?: boolean
 }
 
+export type SiteNamespaceSource = 'builtin' | 'derived' | 'local'
+
 export interface SiteIcon {
   namespace: string
+  source: SiteNamespaceSource
   name: string
   reference: string
   /** Underlying icon name (differs from `name` for aliases). */
@@ -35,6 +38,7 @@ export interface SiteIcon {
 
 export interface SiteNamespace {
   prefix: string
+  source: SiteNamespaceSource
   name: string
   version: string | null
   total: number
@@ -66,8 +70,12 @@ export type SitePaletteFilter = '' | 'palette' | 'mono' | 'only'
 export type SiteNamespaceSort = 'name' | 'icons' | 'aliases' | 'total'
 
 /** Built derived glyphs have static `/icons/<prefix>/<name>.svg` assets; locally saved derived glyphs do not. */
-export function canOpenIconInDraw(icon: Pick<SiteIcon, 'derived'>): boolean {
-  return icon.derived?.local !== true
+export function canOpenIconInDraw(icon: Pick<SiteIcon, 'derived' | 'source'>): boolean {
+  return icon.derived?.local !== true && icon.source !== 'local'
+}
+
+export function canUseIconInCompose(icon: Pick<SiteIcon, 'derived' | 'source'>): boolean {
+  return icon.derived !== undefined || icon.source !== 'local'
 }
 
 export interface SiteSearchOptions {
@@ -99,10 +107,11 @@ export function buildSiteData(
   previews: PreviewNamespace[],
   lexicons: readonly NamespaceLexicon[] = [],
   derivedMetadata: Readonly<Record<string, SiteDerivedGlyph>> = {},
+  options: { sources?: Readonly<Record<string, SiteNamespaceSource>> } = {},
 ): SiteData {
   const namespaces = [...previews]
     .sort((a, b) => compareStrings(a.prefix, b.prefix))
-    .map(preview => buildNamespace(preview, lexicons, derivedMetadata))
+    .map(preview => buildNamespace(preview, lexicons, derivedMetadata, options.sources))
   return {
     namespaces,
     iconCount: namespaces.reduce((sum, namespace) => sum + namespace.iconCount, 0),
@@ -228,13 +237,21 @@ function buildNamespace(
   preview: PreviewNamespace,
   lexicons: readonly NamespaceLexicon[],
   derivedMetadata: Readonly<Record<string, SiteDerivedGlyph>>,
+  sources: Readonly<Record<string, SiteNamespaceSource>> | undefined,
 ): SiteNamespace {
+  const source = sources?.[preview.prefix]
+    ?? (preview.prefix === 'derived'
+      ? 'derived'
+      : preview.prefix === 'local'
+        ? 'local'
+        : 'builtin')
   const icons: SiteIcon[] = preview.icons
     .map((icon) => {
       const reference = `${preview.prefix}:${icon.name}`
       const derived = derivedMetadata[reference]
       return {
         namespace: preview.prefix,
+        source,
         name: icon.name,
         reference,
         canonicalName: icon.name,
@@ -279,6 +296,7 @@ function buildNamespace(
   const authors = collectAuthorNames(preview.info)
   return {
     prefix: preview.prefix,
+    source,
     name: preview.name,
     version: preview.version,
     total: preview.total,

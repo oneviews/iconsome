@@ -22,6 +22,8 @@ M4 **命名空间静态预览与文档站点**：将 `sets/` 中各命名空间�
 - **静态资源直链**：站点构建时为每个图标/别名输出 `icons/<prefix>/<name>.svg` 独立 SVG，为每个命名空间（含 `derived`）输出 `icons/<prefix>/iconify.json` 完整清单，并输出 `/icons/collections.json` 集合索引（含 `source: builtin | derived`、category/tags/palette/author/license 等）与 `icons/metrics.json` 压缩预算报告；开发服务器提供相同路径（不存在返回 404），可直接用于 `<img>`、下载或外部引用。
 - **键盘快捷键**：`/` 聚焦当前视图搜索框并全选（在输入控件内不触发）；`Esc` 关闭图标弹窗。
 - **可访问性**：顶部提供「跳到主要内容」跳过链接；导航使用 `aria-current="page"` 标记当前视图；结果统计区使用 `role="status"` / `aria-live="polite"`；图标弹窗通过 `aria-labelledby` 关联标题并在打开时聚焦关闭按钮；全站提供可见 `:focus-visible` 焦点环并遵循 `prefers-reduced-motion`。
+- **本地命名空间存储（M46）**：`src/local-namespaces.ts` 读写同源 `localStorage`（key `iconsome-namespaces-local-v1`，`iconsome-namespaces` v1），记录 `{ prefix, manifest, sources?, updatedAt? }`；空草稿与已添加图标均可保存，损坏/非法记录、重复 prefix 与系统保留（`derived` / `local`）/内置冲突 prefix 在加载时安全跳过；写入捕获配额/安全错误并返回明确提示；提供 `createLocalNamespaceRecord` / `upsertLocalNamespaceRecord` / `removeLocalNamespaceRecord` / `validateLocalNamespacePrefix` 纯函数供工作台使用。
+- **来源标记与本地安全降级（M46）**：`SiteNamespace` / `SiteIcon` 带 `source: builtin | derived | local`，卡片与命名空间页显示「本地 / 派生」徽标；本地命名空间图标使用 data URL 下载 SVG、隐藏静态 JSON 下载与复制 SVG 链接，隐藏 Draw/Compose 跨应用入口（本地派生字保留 Compose 表达式入口），命名空间页隐藏「在 Compose 中打开」。
 - **数据来源**：开发与构建时通过 Vite 插件调用 `@iconsome/iconify` 的 `buildSetsRoot` 与 `@iconsome/expression/derived-node` 读取 `sets/<prefix>/iconify.json` 与 `derived/registry.json` 生成 `preview`/`lexicons`/`derived` 数据，经 `virtual:iconsome-preview` 注入浏览器；开发服务器监听 `sets/` 与派生字清单变更并自动刷新。
 - **静态产物**：`vite build` 输出 `dist/` 纯静态文件（`base: './'`，资源相对路径），可直接部署到任意静态托管。
 

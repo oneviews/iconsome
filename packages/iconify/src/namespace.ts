@@ -5,6 +5,9 @@ import { IconNormalizeError, normalizedIconToSvg, normalizeIconSvg } from './nor
 import { validateIconName, validatePrefixName } from './schema.ts'
 import { validateIconifyData } from './validate-data.ts'
 
+export { validateIconifyData } from './validate-data.ts'
+export type { ValidateIconifyDataOptions, ValidationIssue } from './validate-data.ts'
+
 export type NamespaceOperationErrorCode
   = | 'invalid-prefix'
     | 'invalid-icon-name'

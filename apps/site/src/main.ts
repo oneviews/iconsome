@@ -1,6 +1,7 @@
 import previews, { derived as builtDerived, lexicons } from 'virtual:iconsome-preview'
 import { mountSiteApp } from './app.ts'
 import { loadLocalDerived } from './local-derived.ts'
+import { loadLocalNamespaces } from './local-namespaces.ts'
 import './styles.css'
 
 const root = document.querySelector<HTMLElement>('#app')
@@ -16,11 +17,25 @@ function readStorage(): Storage | null {
   }
 }
 
-const localDerived = loadLocalDerived(readStorage())
+const storage = readStorage()
+const localDerived = loadLocalDerived(storage)
+const localNamespaces = loadLocalNamespaces(storage, {
+  reservedPrefixes: [
+    ...previews.map(preview => preview.prefix),
+    ...localDerived.previews.map(preview => preview.prefix),
+  ],
+})
+const sources: Record<string, 'local'> = {}
+for (const preview of [
+  ...localDerived.previews,
+  ...localNamespaces.previews,
+])
+  sources[preview.prefix] = 'local'
 mountSiteApp(root, {
   namespaces: [
     ...previews,
     ...localDerived.previews,
+    ...localNamespaces.previews,
   ],
   lexicons: [
     ...lexicons,
@@ -30,4 +45,5 @@ mountSiteApp(root, {
     ...builtDerived,
     ...localDerived.derived,
   },
+  sources,
 })

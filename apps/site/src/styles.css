@@ -514,6 +514,16 @@ code {
   background: var(--accent-soft);
 }
 
+.badge.source-local {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+.badge.source-derived {
+  background: color-mix(in srgb, var(--muted) 25%, transparent);
+  color: var(--muted);
+}
+
 .empty-hint {
   margin: 18px 0;
   font-size: 13px;

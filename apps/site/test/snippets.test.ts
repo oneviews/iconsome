@@ -5,6 +5,7 @@ import { buildIconifyHtmlSnippet, buildIconJsonSnippet } from '../src/snippets.t
 
 const ICON: SiteIcon = {
   namespace: 'example',
+  source: 'builtin',
   name: 'check',
   reference: 'example:check',
   canonicalName: 'check',
