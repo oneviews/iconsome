@@ -215,7 +215,7 @@ site     ──▶ iconify, lexicon, expression, ui
     - 命名空间管理工作台 UX 升级（[#294](https://github.com/oneviews/iconsome/issues/294)）· ✅ 已完成
   - M50 draw 编辑器 UX 精修
     - draw 视觉与信息层级精修（[#290](https://github.com/oneviews/iconsome/issues/290)）· ✅ 已完成
-    - draw 快捷键、引导与可访问性打磨（[#289](https://github.com/oneviews/iconsome/issues/289)）· ⏳ 待开始
+    - draw 快捷键、引导与可访问性打磨（[#289](https://github.com/oneviews/iconsome/issues/289)）· ✅ 已完成
   - M51 compose 编辑器 UX 精修
     - compose 布局、视觉统一与响应式（[#295](https://github.com/oneviews/iconsome/issues/295)）· ⏳ 待开始
     - compose 图层/表达式/导出交互精修（[#296](https://github.com/oneviews/iconsome/issues/296)）· ⏳ 待开始

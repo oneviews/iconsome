@@ -1,3 +1,4 @@
+import { renderShortcutHelpHtml } from '../shortcuts.ts'
 import { renderCanvasPanelHtml } from './canvas-panel.ts'
 import { renderInspectorHtml } from './inspector.ts'
 import { renderLeftDockHtml } from './left-dock.ts'
@@ -11,6 +12,7 @@ export const DRAW_SHELL_HTML = `
   <main class="workspace" data-role="workspace">${renderLeftRailHtml()}${renderLeftDockHtml()}${renderCanvasPanelHtml()}${renderInspectorHtml()}
   </main>${renderStatusBarHtml()}
   <div class="toast-region" data-role="toast-region" aria-live="polite" aria-atomic="false"></div>
+  ${renderShortcutHelpHtml()}
   <div class="modal-backdrop" data-role="confirm" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
       <h2 id="confirm-title" class="modal-title">放弃未保存的更改？</h2>
