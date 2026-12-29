@@ -2,6 +2,7 @@ import previews, { derived as builtDerived, lexicons } from 'virtual:iconsome-pr
 import { mountSiteApp } from './app.ts'
 import { loadLocalDerived } from './local-derived.ts'
 import { loadLocalNamespaces } from './local-namespaces.ts'
+import '@iconsome/ui/styles.css'
 import './styles.css'
 
 const root = document.querySelector<HTMLElement>('#app')

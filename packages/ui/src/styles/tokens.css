@@ -1,0 +1,249 @@
+/*
+ * iconsome design tokens (single source of truth)
+ * Light theme is the default; dark theme overrides semantic tokens.
+ * Legacy app variables are mapped to the shared semantic tokens for gradual migration.
+ */
+:root {
+  color-scheme: light;
+
+  /* Color: surfaces & text */
+  --ui-color-bg: #f6f7fb;
+  --ui-color-canvas-bg: #e9ecf1;
+  --ui-color-surface: #ffffff;
+  --ui-color-surface-muted: #f3f4f6;
+  --ui-color-surface-soft: #f8fafc;
+  --ui-color-panel-subtle: #fafbfc;
+  --ui-color-inset-bg: #f8fafc;
+  --ui-color-border: #e2e5ea;
+  --ui-color-control-border: #cbd5e1;
+  --ui-color-text: #1f2328;
+  --ui-color-muted: #6b7280;
+
+  /* Color: brand & semantic */
+  --ui-color-accent: #2563eb;
+  --ui-color-accent-strong: #1d4ed8;
+  --ui-color-accent-soft: #eff6ff;
+  --ui-color-accent-contrast: #ffffff;
+  --ui-color-accent-border: #93c5fd;
+  --ui-color-hover-border: #bfdbfe;
+  --ui-color-focus-ring: #2563eb;
+  --ui-color-focus-ring-soft: #bfdbfe;
+  --ui-color-success: #15803d;
+  --ui-color-success-soft: #dcfce7;
+  --ui-color-warning: #b45309;
+  --ui-color-warning-text: #92400e;
+  --ui-color-warning-bg: #fef3c7;
+  --ui-color-info: #1d4ed8;
+  --ui-color-info-text: #1e40af;
+  --ui-color-info-bg: #eff6ff;
+  --ui-color-info-border: #bfdbfe;
+  --ui-color-danger: #dc2626;
+  --ui-color-danger-text: #991b1b;
+  --ui-color-danger-bg: #fef2f2;
+  --ui-color-danger-border: #fecaca;
+
+  /* Color: special states */
+  --ui-color-alias-text: #6d28d9;
+  --ui-color-alias-bg: #f3e8ff;
+  --ui-color-hidden-text: #92400e;
+  --ui-color-hidden-bg: #fef3c7;
+  --ui-color-chip-bg: #f1f5f9;
+  --ui-color-code-text: #334155;
+  --ui-color-overlay: rgb(255 255 255 / 60%);
+  --ui-color-overlay-strong: rgb(15 23 42 / 45%);
+  --ui-color-header-bg: rgb(255 255 255 / 92%);
+  --ui-color-button-bg: #ffffff;
+  --ui-color-button-hover-bg: #f8fafc;
+  --ui-color-button-hover-border: #cbd5e1;
+  --ui-color-toast-bg: #0f172a;
+  --ui-color-toast-text: #ffffff;
+  --ui-color-checker: #dfe3e9;
+  --ui-color-grid-dot: #cfd5df;
+  --ui-color-keyline-live-fill: rgb(37 99 235 / 5%);
+  --ui-color-keyline-live-stroke: rgb(37 99 235 / 38%);
+  --ui-color-keyline-square-stroke: rgb(124 58 237 / 36%);
+  --ui-color-keyline-circle-stroke: rgb(79 70 229 / 40%);
+  --ui-color-keyline-vertical-stroke: rgb(2 132 199 / 35%);
+  --ui-color-keyline-horizontal-stroke: rgb(13 148 136 / 38%);
+  --ui-color-keyline-center-stroke: rgb(71 85 105 / 42%);
+  --ui-brand-gradient: linear-gradient(135deg, #2563eb, #7c3aed);
+
+  /* Typography */
+  --ui-font-sans: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --ui-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --ui-text-xs: 11px;
+  --ui-text-sm: 12px;
+  --ui-text-md: 13px;
+  --ui-text-lg: 15px;
+  --ui-text-xl: 18px;
+  --ui-leading-tight: 1.3;
+  --ui-leading-normal: 1.5;
+  --ui-weight-regular: 400;
+  --ui-weight-medium: 500;
+  --ui-weight-semibold: 600;
+
+  /* Spacing (4px base) */
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+  --ui-space-8: 32px;
+  --ui-space-10: 40px;
+
+  /* Radius */
+  --ui-radius-sm: 4px;
+  --ui-radius-md: 8px;
+  --ui-radius-lg: 12px;
+  --ui-radius-full: 999px;
+
+  /* Shadows */
+  --ui-shadow-search: 0 1px 2px rgb(15 23 42 / 4%);
+  --ui-shadow-hover: 0 10px 24px rgb(37 99 235 / 10%);
+  --ui-shadow-sm: 0 1px 2px rgb(15 23 42 / 6%);
+  --ui-shadow-md: 0 8px 20px rgb(15 23 42 / 12%);
+  --ui-shadow-lg: 0 24px 60px rgb(15 23 42 / 24%);
+  --ui-shadow-toast: 0 10px 30px rgb(15 23 42 / 25%);
+
+  /* Motion & layering */
+  --ui-duration-fast: 120ms;
+  --ui-duration-normal: 180ms;
+  --ui-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ui-z-dropdown: 100;
+  --ui-z-sticky: 200;
+  --ui-z-overlay: 300;
+  --ui-z-dialog: 400;
+  --ui-z-toast: 500;
+  --ui-touch-target: 44px;
+
+  /* Legacy app variable aliases (migration compatibility) */
+  --bg: var(--ui-color-bg);
+  --panel: var(--ui-color-surface);
+  --surface: var(--ui-color-surface);
+  --surface-muted: var(--ui-color-surface-muted);
+  --surface-soft: var(--ui-color-surface-soft);
+  --panel-subtle: var(--ui-color-panel-subtle);
+  --border: var(--ui-color-border);
+  --control-border: var(--ui-color-control-border);
+  --text: var(--ui-color-text);
+  --muted: var(--ui-color-muted);
+  --accent: var(--ui-color-accent);
+  --accent-strong: var(--ui-color-accent-strong);
+  --accent-soft: var(--ui-color-accent-soft);
+  --accent-contrast: var(--ui-color-accent-contrast);
+  --accent-border: var(--ui-color-accent-border);
+  --hover-border: var(--ui-color-hover-border);
+  --focus-ring: var(--ui-color-focus-ring-soft);
+  --hover-shadow: var(--ui-shadow-hover);
+  --search-shadow: var(--ui-shadow-search);
+  --canvas-bg: var(--ui-color-canvas-bg);
+  --chip-bg: var(--ui-color-chip-bg);
+  --header-bg: var(--ui-color-header-bg);
+  --inset-bg: var(--ui-color-inset-bg);
+  --alias-text: var(--ui-color-alias-text);
+  --alias-bg: var(--ui-color-alias-bg);
+  --hidden-text: var(--ui-color-hidden-text);
+  --hidden-bg: var(--ui-color-hidden-bg);
+  --button-bg: var(--ui-color-button-bg);
+  --button-hover-bg: var(--ui-color-button-hover-bg);
+  --button-hover-border: var(--ui-color-button-hover-border);
+  --code-text: var(--ui-color-code-text);
+  --dialog-backdrop: var(--ui-color-overlay-strong);
+  --dialog-shadow: var(--ui-shadow-lg);
+  --toast-bg: var(--ui-color-toast-bg);
+  --toast-text: var(--ui-color-toast-text);
+  --toast-shadow: var(--ui-shadow-toast);
+  --brand-gradient: var(--ui-brand-gradient);
+  --danger: var(--ui-color-danger);
+  --warning-text: var(--ui-color-warning-text);
+  --warning-bg: var(--ui-color-warning-bg);
+  --info-text: var(--ui-color-info-text);
+  --info-bg: var(--ui-color-info-bg);
+  --info-border: var(--ui-color-info-border);
+  --danger-text: var(--ui-color-danger-text);
+  --danger-bg: var(--ui-color-danger-bg);
+  --danger-border: var(--ui-color-danger-border);
+  --overlay: var(--ui-color-overlay);
+  --checker: var(--ui-color-checker);
+  --grid-dot: var(--ui-color-grid-dot);
+  --keyline-live-fill: var(--ui-color-keyline-live-fill);
+  --keyline-live-stroke: var(--ui-color-keyline-live-stroke);
+  --keyline-square-stroke: var(--ui-color-keyline-square-stroke);
+  --keyline-circle-stroke: var(--ui-color-keyline-circle-stroke);
+  --keyline-vertical-stroke: var(--ui-color-keyline-vertical-stroke);
+  --keyline-horizontal-stroke: var(--ui-color-keyline-horizontal-stroke);
+  --keyline-center-stroke: var(--ui-color-keyline-center-stroke);
+  --radius: var(--ui-radius-lg);
+
+  font-family: var(--ui-font-sans);
+  font-synthesis: none;
+  color: var(--ui-color-text);
+  background: var(--ui-color-bg);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ui-color-bg: #0b1020;
+  --ui-color-canvas-bg: #0b1220;
+  --ui-color-surface: #111827;
+  --ui-color-surface-muted: #1e293b;
+  --ui-color-surface-soft: #1e293b;
+  --ui-color-panel-subtle: #0f172a;
+  --ui-color-inset-bg: #0b1220;
+  --ui-color-border: #263143;
+  --ui-color-control-border: #475569;
+  --ui-color-text: #e5e7eb;
+  --ui-color-muted: #94a3b8;
+  --ui-color-accent: #60a5fa;
+  --ui-color-accent-strong: #93c5fd;
+  --ui-color-accent-soft: #172554;
+  --ui-color-accent-contrast: #0b1020;
+  --ui-color-accent-border: #3b82f6;
+  --ui-color-hover-border: #3b82f6;
+  --ui-color-focus-ring: #93c5fd;
+  --ui-color-focus-ring-soft: #1d4ed8;
+  --ui-color-success: #4ade80;
+  --ui-color-success-soft: #14532d;
+  --ui-color-warning: #fcd34d;
+  --ui-color-warning-text: #fcd34d;
+  --ui-color-warning-bg: #451a03;
+  --ui-color-info: #93c5fd;
+  --ui-color-info-text: #bfdbfe;
+  --ui-color-info-bg: #172554;
+  --ui-color-info-border: #1d4ed8;
+  --ui-color-danger: #f87171;
+  --ui-color-danger-text: #fecaca;
+  --ui-color-danger-bg: #450a0a;
+  --ui-color-danger-border: #991b1b;
+  --ui-color-alias-text: #d8b4fe;
+  --ui-color-alias-bg: #3b0764;
+  --ui-color-hidden-text: #fcd34d;
+  --ui-color-hidden-bg: #451a03;
+  --ui-color-chip-bg: #1e293b;
+  --ui-color-code-text: #cbd5e1;
+  --ui-color-overlay: rgb(15 23 42 / 75%);
+  --ui-color-overlay-strong: rgb(0 0 0 / 65%);
+  --ui-color-header-bg: rgb(15 23 42 / 88%);
+  --ui-color-button-bg: #111827;
+  --ui-color-button-hover-bg: #1e293b;
+  --ui-color-button-hover-border: #475569;
+  --ui-color-toast-bg: #e2e8f0;
+  --ui-color-toast-text: #0f172a;
+  --ui-color-checker: #334155;
+  --ui-color-grid-dot: #334155;
+  --ui-color-keyline-live-fill: rgb(96 165 250 / 8%);
+  --ui-color-keyline-live-stroke: rgb(147 197 253 / 42%);
+  --ui-color-keyline-square-stroke: rgb(196 181 253 / 42%);
+  --ui-color-keyline-circle-stroke: rgb(165 180 252 / 44%);
+  --ui-color-keyline-vertical-stroke: rgb(125 211 252 / 38%);
+  --ui-color-keyline-horizontal-stroke: rgb(94 234 212 / 38%);
+  --ui-color-keyline-center-stroke: rgb(148 163 184 / 45%);
+  --ui-brand-gradient: linear-gradient(135deg, #3b82f6, #8b5cf6);
+  --ui-shadow-search: 0 1px 2px rgb(0 0 0 / 25%);
+  --ui-shadow-hover: 0 10px 24px rgb(0 0 0 / 35%);
+  --ui-shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
+  --ui-shadow-md: 0 8px 20px rgb(0 0 0 / 40%);
+  --ui-shadow-lg: 0 24px 60px rgb(0 0 0 / 55%);
+  --ui-shadow-toast: 0 10px 30px rgb(0 0 0 / 45%);
+}

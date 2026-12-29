@@ -1,39 +1,3 @@
-:root {
-  --bg: #f4f5f7;
-  --panel: #ffffff;
-  --border: #e2e5ea;
-  --text: #1f2328;
-  --muted: #6b7280;
-  --accent: #2563eb;
-  --accent-strong: #1d4ed8;
-  --canvas-bg: #e9ecf1;
-  --surface: #ffffff;
-  --surface-muted: #f3f4f6;
-  --panel-subtle: #fafbfc;
-  --control-border: #cbd5e1;
-  --accent-soft: #eff6ff;
-  --accent-border: #93c5fd;
-  --warning-text: #92400e;
-  --warning-bg: #fef3c7;
-  --info-text: #1e40af;
-  --info-bg: #eff6ff;
-  --info-border: #bfdbfe;
-  --danger-text: #991b1b;
-  --danger-bg: #fef2f2;
-  --danger-border: #fecaca;
-  --overlay: rgb(255 255 255 / 60%);
-  --grid-dot: #cfd5df;
-  --keyline-live-fill: rgb(37 99 235 / 5%);
-  --keyline-live-stroke: rgb(37 99 235 / 38%);
-  --keyline-square-stroke: rgb(124 58 237 / 36%);
-  --keyline-circle-stroke: rgb(79 70 229 / 40%);
-  --keyline-vertical-stroke: rgb(2 132 199 / 35%);
-  --keyline-horizontal-stroke: rgb(13 148 136 / 38%);
-  --keyline-center-stroke: rgb(71 85 105 / 42%);
-  font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  font-synthesis: none;
-}
-
 * {
   box-sizing: border-box;
 }
@@ -821,43 +785,7 @@ select.prop-input {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-:root[data-theme='dark'] {
-  --bg: #0b1020;
-  --panel: #111827;
-  --border: #263143;
-  --text: #e5e7eb;
-  --muted: #94a3b8;
-  --accent: #60a5fa;
-  --accent-strong: #93c5fd;
-  --canvas-bg: #0b1220;
-  --surface: #111827;
-  --surface-muted: #1e293b;
-  --panel-subtle: #0f172a;
-  --control-border: #475569;
-  --accent-soft: #172554;
-  --accent-border: #3b82f6;
-  --warning-text: #fcd34d;
-  --warning-bg: #451a03;
-  --info-text: #bfdbfe;
-  --info-bg: #172554;
-  --info-border: #1d4ed8;
-  --danger-text: #fecaca;
-  --danger-bg: #450a0a;
-  --danger-border: #991b1b;
-  --overlay: rgb(15 23 42 / 75%);
-  --grid-dot: #334155;
-  --keyline-live-fill: rgb(96 165 250 / 8%);
-  --keyline-live-stroke: rgb(147 197 253 / 42%);
-  --keyline-square-stroke: rgb(196 181 253 / 42%);
-  --keyline-circle-stroke: rgb(165 180 252 / 44%);
-  --keyline-vertical-stroke: rgb(125 211 252 / 38%);
-  --keyline-horizontal-stroke: rgb(94 234 212 / 38%);
-  --keyline-center-stroke: rgb(148 163 184 / 45%);
-}
-
-.icon-content {
+}.icon-content {
   color: #1f2328;
 }
 
