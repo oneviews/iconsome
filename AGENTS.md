@@ -201,7 +201,7 @@ site     ──▶ iconify, lexicon, expression, ui
     - CLI 图标元数据编辑与 meta 扩展（[#272](https://github.com/oneviews/iconsome/issues/272)）· ✅ 已完成
   - M46 站点命名空间工作台
     - 站点本地命名空间存储与数据合并（[#273](https://github.com/oneviews/iconsome/issues/273)）· ✅ 已完成
-    - 站点命名空间管理工作台 UI（[#274](https://github.com/oneviews/iconsome/issues/274)）· ⏳ 待开始
+    - 站点命名空间管理工作台 UI（[#274](https://github.com/oneviews/iconsome/issues/274)）· ✅ 已完成
   - M47 闭环文档与端到端验证
     - 闭环文档、changeset 与端到端验证（[#275](https://github.com/oneviews/iconsome/issues/275)）· ⏳ 待开始
 - **当前 Todo 队列**：按上方命名空间 CRUD 波次顺序推进（M44 → M45 → M46 → M47）。

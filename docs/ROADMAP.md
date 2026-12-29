@@ -352,7 +352,7 @@ M22–M27 已全部完成（[#173](https://github.com/oneviews/iconsome/issues/1
      - CLI 图标元数据编辑与 meta 扩展（#272）· ✅ 已完成
    - M46 站点命名空间工作台
      - 站点本地命名空间存储与数据合并（#273）· ✅ 已完成
-     - 站点命名空间管理工作台 UI（#274）· ⏳ 待开始
+     - 站点命名空间管理工作台 UI（#274）· ✅ 已完成
    - M47 闭环文档与端到端验证
      - 闭环文档、changeset 与端到端验证（#275）· ⏳ 待开始
 2. **outline 轮廓化规范与 stroke-to-outline**（Epic [#243](https://github.com/oneviews/iconsome/issues/243)，计划 [OUTLINE_CONTOUR_PLAN.md](OUTLINE_CONTOUR_PLAN.md)）· ✅ 已完成
