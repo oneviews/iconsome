@@ -43,7 +43,7 @@ export interface GraphBuildOptions {
 
 export const GRAPH_MIN_LEVELS = 2
 export const GRAPH_MAX_LEVELS = 5
-export const GRAPH_DEFAULT_LEVELS = 2
+export const GRAPH_DEFAULT_LEVELS = 4
 export const GRAPH_DEFAULT_BRANCH_LIMIT = 6
 export const GRAPH_DEFAULT_MAX_NODES = 96
 export const GRAPH_DEFAULT_EXPANSION_LIMIT = 24

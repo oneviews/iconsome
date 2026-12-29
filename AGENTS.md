@@ -222,7 +222,12 @@ site     ──▶ iconify, lexicon, expression, ui
 - **当前 Todo 波次（已完成）**：站点命名空间集合页统一与穹顶物理图谱（Milestone M59，Task [#332](https://github.com/oneviews/iconsome/issues/332)，Area docs）
   - `#/<prefix>`（如 `#/one`）与 `#/icons` 统一为干净集合页：仅图标网格、悬停/聚焦展示细节与关联高亮，复刻 Actions / Brand / Enterprise / Organization / Person / Planning / Tools 分类多选与 Regular / Filled 变体筛选，并同步 URL 查询。
   - 两个页面的 Fisheye graph 升级为 icones 风格完整穹顶投影与物理动画：穹顶经纬网格、节点/边穹顶投影与 3D 倾斜、阻尼弹簧相机、拖拽惯性、节点与边弹簧进出场、平滑 fisheye 强度过渡与 reduced-motion 降级；`#/icons` 增加 Fisheye graph 入口（`#/icons?view=graph` 跳转至命名空间图谱）。
-- **当前 Todo 队列**：暂无待推进项（M59 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 波次（已完成）**：icones 集合页与图谱细节复刻（Milestone M60，Task [#335](https://github.com/oneviews/iconsome/issues/335)，Area docs）
+  - 集合页（`#/icons`、`#/one`）按 icones Carbon 复刻：默认图标 24×24px、40×40px 网格单元（8px 内边距 = 图标间 16px 间距）；基础色 `#777`（暗色 `#aaa`），hover/focus 强调色 `#329672` + 1px 实线外框（inset 4px、opacity .4/.65）；related 图标使用 `oklch(0.605587 0.0839998 213.3)` 配色 + 虚线框（opacity .55）。
+  - 新增统一固定 tooltip（浅色白底/深色 `#1e1e1e`、12px 字号、5px 8px padding、6px 圆角、6px 间距、视口翻转/夹取、滚动与失焦隐藏），集合页显示图标名、图谱节点显示引用/关系/深度/分数详情。
+  - 图谱页面全高布局：紧凑图谱标题栏、隐藏 footer、`.site-app.is-graph-route` 占满 `100dvh`，图谱 stage 填充剩余纵向空间；底部控制条统一为毛玻璃胶囊（关系模式带图例点、Levels 2–5 分段按钮、Fisheye 滑杆、检查器、缩放 −/100%/＋复位），Search only 移至顶部胶囊；节点仅显示图标无文字，按深度设定图标尺寸与卡片 padding，hover/focus 缩放 1.14。
+  - 连线按 icones 配色：semantic 实线 / visual 虚线 `4 3.5` / both 加粗实线；基础透明度按深度分层（.18/.12/.08/.05），高亮切换 active 色并显示 4.5px 三角箭头；穹顶经纬网格使用 `--graph-line` 低透明度 + edge SVG 边缘渐隐 mask；桌面默认 Levels 4（移动端默认 2 避免重叠）。
+- **当前 Todo 队列**：暂无待推进项（M60 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **已完成方向**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52）已全部完成，计划与验收见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
