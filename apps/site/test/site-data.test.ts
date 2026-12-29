@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import {
   buildSiteData,
   canOpenIconInDraw,
+  canUseIconInCompose,
   filterSiteNamespaces,
   findNamespace,
   findSiteIcon,
@@ -418,4 +419,63 @@ test('supports palette/license filters and namespace sorting', () => {
   assert.equal(byIcons[0]?.prefix, 'example')
   const byTotal = sortSiteNamespaces(data.namespaces, 'total')
   assert.equal(byTotal[0]?.prefix, 'example')
+})
+
+test('marks namespace sources and disables local cross-app links safely', () => {
+  const localPreview: PreviewNamespace = {
+    ...EXAMPLE_NAMESPACE,
+    prefix: 'mine',
+    name: 'Mine',
+    total: 1,
+    icons: [
+      {
+        name: 'check',
+        body: '<path d="M2 2H22V22H2Z" fill="currentColor"/>',
+        width: 24,
+        height: 24,
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 2H22V22H2Z" fill="currentColor"/></svg>',
+        hidden: false,
+      },
+    ],
+    aliases: [],
+  }
+  const data = buildSiteData(
+    [EXAMPLE_NAMESPACE, localPreview],
+    [],
+    {},
+    {
+      sources: { mine: 'local' },
+    },
+  )
+  const builtinNamespace = findNamespace(data, 'example')!
+  const localNamespace = findNamespace(data, 'mine')!
+  assert.equal(builtinNamespace.source, 'builtin')
+  assert.equal(localNamespace.source, 'local')
+  assert.equal(localNamespace.entries[0]?.source, 'local')
+
+  const builtinIcon = findSiteIcon(data, 'example:check')!
+  const localIcon = findSiteIcon(data, 'mine:check')!
+  assert.equal(canOpenIconInDraw(builtinIcon), true)
+  assert.equal(canOpenIconInDraw(localIcon), false)
+  assert.equal(canUseIconInCompose(builtinIcon), true)
+  assert.equal(canUseIconInCompose(localIcon), false)
+  assert.equal(canUseIconInCompose({
+    derived: {
+      expression: 'row(example:check)',
+      references: [],
+      dependencies: [],
+      stale: false,
+      local: true,
+    },
+    source: 'local',
+  }), true)
+
+  const derivedData = buildSiteData([
+    { ...EXAMPLE_NAMESPACE, prefix: 'derived' },
+  ])
+  assert.equal(findNamespace(derivedData, 'derived')?.source, 'derived')
+  const localNamedData = buildSiteData([
+    { ...EXAMPLE_NAMESPACE, prefix: 'local' },
+  ])
+  assert.equal(findNamespace(localNamedData, 'local')?.source, 'local')
 })

@@ -1,7 +1,7 @@
 import type { PreviewNamespace } from '@iconsome/iconify'
 import type { GlyphSemantics, NamespaceLexicon } from '@iconsome/lexicon'
 import type { SiteRoute, SiteRouteQuery } from './routes.ts'
-import type { SiteData, SiteDerivedGlyph, SiteIcon, SiteIconKind, SiteNamespace, SiteNamespaceSort, SitePaletteFilter } from './site-data.ts'
+import type { SiteData, SiteDerivedGlyph, SiteIcon, SiteIconKind, SiteNamespace, SiteNamespaceSort, SiteNamespaceSource, SitePaletteFilter } from './site-data.ts'
 import { applySiteThemeToDocument, mountWorkbenchNav } from '@iconsome/ui'
 import {
   buildComposeEditorPath,
@@ -23,6 +23,7 @@ import { buildSiteHash, parseSiteHash } from './routes.ts'
 import {
   buildSiteData,
   canOpenIconInDraw,
+  canUseIconInCompose,
   findNamespace,
   findSiteIcon,
   listSiteCategories,
@@ -44,6 +45,7 @@ export interface SiteAppOptions {
   namespaces: PreviewNamespace[]
   lexicons?: readonly NamespaceLexicon[]
   derived?: Readonly<Record<string, SiteDerivedGlyph>>
+  sources?: Readonly<Record<string, SiteNamespaceSource>>
 }
 
 export interface SiteAppHandle {
@@ -124,7 +126,7 @@ const SHELL_HTML = `
 export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAppHandle {
   root.innerHTML = SHELL_HTML
 
-  const data = buildSiteData(options.namespaces, options.lexicons ?? [], options.derived ?? {})
+  const data = buildSiteData(options.namespaces, options.lexicons ?? [], options.derived ?? {}, { sources: options.sources })
   const view = queryElement<HTMLElement>(root, '[data-role="view"]')
   const navHome = queryElement<HTMLAnchorElement>(root, '[data-role="nav-home"]')
   const navCollection = queryElement<HTMLAnchorElement>(root, '[data-role="nav-collection"]')
@@ -734,8 +736,11 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         <div class="namespace-title">
           <h1>${escapeHtml(namespace.name)}</h1>
           <code class="prefix-chip">${escapeHtml(namespace.prefix)}</code>
+          ${renderSourceBadge(namespace.source)}
           <span class="version-chip">${escapeHtml(namespace.version ?? '未声明版本')}</span>
-          <a class="mini-button namespace-compose-link" href="${resolveSiteAssetUrl(window.location.href, buildComposeEditorPath({ namespace: namespace.prefix }))}">在 Compose 中打开</a>
+          ${namespace.source === 'local'
+            ? ''
+            : `<a class="mini-button namespace-compose-link" href="${resolveSiteAssetUrl(window.location.href, buildComposeEditorPath({ namespace: namespace.prefix }))}">在 Compose 中打开</a>`}
         </div>
         <dl class="namespace-meta">
           ${meta.map(item => `<div><dt>${escapeHtml(item.label)}</dt><dd>${escapeHtml(item.value)}</dd></div>`).join('')}
@@ -826,6 +831,14 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     </button>`
   }
 
+  function renderSourceBadge(source: SiteNamespaceSource): string {
+    if (source === 'builtin')
+      return ''
+    return `<span class="badge source-${source}">${source === 'local'
+      ? '本地'
+      : '派生'}</span>`
+  }
+
   function renderNamespaceCard(namespace: SiteNamespace): string {
     const meta = describeNamespace(namespace)
     const previews = namespace.entries.slice(0, 6).map(icon => `<span class="card-icon" aria-hidden="true">${icon.svg}</span>`).join('')
@@ -837,6 +850,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     return `<a class="namespace-card" href="${buildSiteHash({ view: 'namespace', prefix: namespace.prefix })}">
       <span class="card-head">
         <span class="prefix-chip">${escapeHtml(namespace.prefix)}</span>
+        ${renderSourceBadge(namespace.source)}
         <span class="version-chip">${escapeHtml(namespace.version ?? '未声明版本')}</span>
       </span>
       <span class="card-title">${escapeHtml(namespace.name)}</span>
@@ -940,8 +954,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       dialogExpression.hidden = true
     }
     dialogSvg.textContent = icon.svg
-    const localDerived = icon.derived?.local === true
-    if (localDerived) {
+    const localSource = icon.source === 'local'
+    if (localSource) {
       downloadSvgLink.href = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(icon.svg)}`
       downloadJsonLink.hidden = true
     }
@@ -956,12 +970,16 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     downloadSvgLink.download = buildIconDownloadName(icon.namespace, icon.name)
     editDrawLink.hidden = !canOpenIconInDraw(icon)
     editDrawLink.href = resolveSiteAssetUrl(window.location.href, buildDrawEditorPath(icon.reference))
+    useComposeLink.hidden = !canUseIconInCompose(icon)
     useComposeLink.href = resolveSiteAssetUrl(
       window.location.href,
       icon.derived
         ? buildComposeEditorPath({ expression: icon.derived.expression })
         : buildComposeEditorPath({ namespace: icon.namespace, reference: icon.reference }),
     )
+    const copySvgLinkButton = dialog.querySelector<HTMLElement>('[data-action="copy-svg-link"]')
+    if (copySvgLinkButton)
+      copySvgLinkButton.hidden = localSource
     if (typeof dialog.showModal === 'function') {
       if (!dialog.open) {
         dialog.showModal()
