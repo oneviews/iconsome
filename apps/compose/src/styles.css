@@ -62,9 +62,9 @@ select {
   width: 26px;
   height: 26px;
   font-size: 14px;
-  color: #fff;
-  background: linear-gradient(135deg, #2563eb, #7c3aed);
-  border-radius: 8px;
+  color: var(--ui-color-accent-contrast);
+  background: var(--brand-gradient);
+  border-radius: var(--ui-radius-md);
 }
 
 .toolbar-actions {
@@ -98,7 +98,7 @@ select {
 }
 
 .tool-button.primary {
-  color: #fff;
+  color: var(--ui-color-accent-contrast);
   background: var(--accent);
   border-color: var(--accent);
 }
@@ -199,8 +199,8 @@ select {
   padding: 8px 16px;
   font-size: 13px;
   color: var(--warning-text);
-  background: #fffbeb;
-  border-bottom: 1px solid #fde68a;
+  background: var(--warning-bg);
+  border-bottom: 1px solid var(--ui-color-warning-bg);
 }
 
 .reference-message {
@@ -214,7 +214,7 @@ select {
 .reference-details {
   overflow: hidden;
   font-size: 12px;
-  color: #a16207;
+  color: var(--warning-text);
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 70vw;
@@ -898,7 +898,7 @@ select {
 }
 
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--accent, #2563eb);
+  outline: 2px solid var(--ui-color-focus-ring);
   outline-offset: 2px;
 }
 
@@ -914,5 +914,208 @@ select {
     transition-duration: 0.01ms !important;
     /* stylelint-disable-next-line declaration-no-important -- legacy accessibility/override exception */
     scroll-behavior: auto !important;
+  }
+}
+
+
+/* M51 compose layout, token and responsive polish */
+.compose-app :is(button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ui-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.compose-app .toolbar {
+  gap: var(--ui-space-3);
+  padding: 9px 14px;
+  background: var(--ui-color-surface);
+  border-bottom: 1px solid var(--ui-color-border);
+  box-shadow: var(--ui-shadow-sm);
+}
+
+.compose-app .tool-button,
+.compose-app .mini-button {
+  border-radius: var(--ui-radius-md);
+  transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), border-color var(--ui-duration-fast) var(--ui-ease-standard), color var(--ui-duration-fast) var(--ui-ease-standard);
+}
+
+.compose-app .tool-button.primary {
+  border-color: var(--ui-color-accent);
+}
+
+.compose-app .panel {
+  background: var(--ui-color-surface);
+}
+
+.compose-app .panel-header {
+  padding: var(--ui-space-3);
+  border-bottom: 1px solid var(--ui-color-border);
+}
+
+.compose-app .panel-title {
+  font-size: var(--ui-text-md);
+  font-weight: var(--ui-weight-semibold);
+}
+
+.compose-app .browser-controls {
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-3);
+  border-bottom: 1px solid var(--ui-color-border);
+}
+
+.compose-app .field-label select,
+.compose-app .field-label input,
+.compose-app .dimension-field input,
+.compose-app .dimension-field select {
+  min-height: 32px;
+  border-color: var(--ui-color-control-border);
+  border-radius: var(--ui-radius-md);
+}
+
+.compose-app .field-label input:focus-visible,
+.compose-app .field-label select:focus-visible,
+.compose-app .dimension-field input:focus-visible,
+.compose-app .dimension-field select:focus-visible,
+.compose-app .doc-name-input:focus-visible {
+  border-color: var(--ui-color-accent);
+  outline: 2px solid var(--ui-color-focus-ring);
+  outline-offset: 1px;
+}
+
+.compose-app .icon-item {
+  border-radius: var(--ui-radius-md);
+  transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), border-color var(--ui-duration-fast) var(--ui-ease-standard);
+}
+
+.compose-app .icon-item:focus-visible {
+  border-color: var(--ui-color-accent);
+}
+
+.compose-app .icon-grid .empty-hint,
+.compose-app .layer-list .empty-hint {
+  padding: var(--ui-space-4) var(--ui-space-2);
+  color: var(--ui-color-muted);
+  border: 1px dashed var(--ui-color-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-color-surface-muted);
+}
+
+.compose-app .canvas-stage {
+  padding: var(--ui-space-5);
+}
+
+.compose-app .canvas-panel .panel-header {
+  background: var(--ui-color-surface);
+}
+
+.compose-app .expression-panel {
+  background: var(--ui-color-surface);
+  border-top: 1px solid var(--ui-color-border);
+}
+
+.compose-app .expression-input {
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-sm);
+  border-color: var(--ui-color-control-border);
+  border-radius: var(--ui-radius-md);
+}
+
+.compose-app .expression-input:focus-visible {
+  border-color: var(--ui-color-accent);
+  outline: 2px solid var(--ui-color-focus-ring);
+  outline-offset: 1px;
+}
+
+.compose-app .expression-error {
+  color: var(--ui-color-danger-text);
+  background: var(--ui-color-danger-bg);
+  border: 1px solid var(--ui-color-danger-border);
+  border-radius: var(--ui-radius-md);
+}
+
+.compose-app .inspector-panel {
+  border-left: 1px solid var(--ui-color-border);
+}
+
+.compose-app .layer-row {
+  border-radius: var(--ui-radius-md);
+}
+
+.compose-app .layer-row.selected {
+  background: var(--ui-color-accent-soft);
+  border-color: var(--ui-color-accent-border);
+}
+
+.compose-app .layer-row:focus-visible {
+  outline: 2px solid var(--ui-color-focus-ring);
+  outline-offset: -2px;
+}
+
+.compose-app .inspector-section {
+  border-top: 1px solid var(--ui-color-border);
+}
+
+.compose-app .layer-prop-row input,
+.compose-app .layer-prop-toggles input,
+.compose-app .transform-grid input {
+  border-color: var(--ui-color-control-border);
+  border-radius: var(--ui-radius-md);
+}
+
+.compose-app .banner {
+  border-radius: 0;
+}
+
+.compose-app .inspector-toggle {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  .compose-app .workspace {
+    grid-template-columns: 220px minmax(0, 1fr) 260px;
+  }
+}
+
+@media (max-width: 900px) {
+  .compose-app .workspace {
+    position: relative;
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  .compose-app .inspector-toggle {
+    display: inline-flex;
+  }
+
+  .compose-app .inspector-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 22;
+    display: flex;
+    width: min(300px, 88vw);
+    box-shadow: var(--ui-shadow-md);
+  }
+
+  .compose-app .workspace.is-inspector-collapsed .inspector-panel {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .compose-app .workspace {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+
+  .compose-app .toolbar {
+    padding: 8px 10px;
+  }
+
+  .compose-app .tool-button,
+  .compose-app .mini-button {
+    min-height: var(--ui-touch-target);
+  }
+
+  .compose-app .canvas-stage {
+    padding: var(--ui-space-3);
   }
 }

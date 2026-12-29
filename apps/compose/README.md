@@ -64,3 +64,9 @@ pnpm --filter @iconsome/compose dev      # 启动 Vite 开发服务器
 pnpm --filter @iconsome/compose build    # 构建生产产物到 dist/
 pnpm --filter @iconsome/compose preview  # 预览构建产物
 ```
+
+## M51 布局、视觉统一与响应式（摘要）
+
+- compose 在应用样式前引入 `@iconsome/ui/styles.css`，顶栏品牌/主按钮/警告条/焦点环与关键面板、输入、图标卡、表达式区、错误提示、图层选中态、检查器分区、空状态统一消费 `--ui-*` 语义令牌与共享圆角/阴影/间距。
+- 新增窄屏「图层」开关（`[data-action="toggle-inspector"]`）与 `.workspace.is-inspector-collapsed`：≤900px 时图层面板改为右侧覆盖抽屉（`min(300px, 88vw)`）并可显隐，画布保持可用；≤1180px 收窄两侧面板；≤680px 按钮统一 ≥44px 触控高度与画布间距收敛。
+- 表达式输入使用 `--ui-font-mono`/令牌边框与 focus ring；画布/表达式/检查器背景与分隔线统一。
