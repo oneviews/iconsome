@@ -166,3 +166,22 @@ test('parses Carbon category and variant query parameters', () => {
     '#/icons?category=Actions%2CBrand&variant=Regular%2CFilled',
   )
 })
+
+test('parses and builds namespace category and variant query parameters', () => {
+  assert.deepEqual(parseSiteHash('#/one?category=Actions,Brand&variant=Filled'), {
+    view: 'namespace',
+    prefix: 'one',
+    query: {
+      category: 'Actions,Brand',
+      variant: 'Filled',
+    },
+  })
+  assert.equal(
+    buildSiteHash({
+      view: 'namespace',
+      prefix: 'one',
+      query: { category: 'Actions', variant: 'Regular' },
+    }),
+    '#/one?category=Actions&variant=Regular',
+  )
+})

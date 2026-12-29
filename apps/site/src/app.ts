@@ -249,6 +249,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   let collectionKind: SiteIconKind = 'all'
   let namespaceQuery = ''
   let namespaceKind: SiteIconKind = 'all'
+  let namespaceCategory = ''
+  let namespaceVariant = ''
   let namespaceGraph = false
   let graphHandle: GraphViewHandle | null = null
   let graphLoadGeneration = 0
@@ -430,6 +432,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     else if (next.view === 'namespace') {
       namespaceQuery = query.s ?? ''
       namespaceKind = query.kind ?? 'all'
+      namespaceCategory = query.category ?? ''
+      namespaceVariant = query.variant ?? ''
       namespaceGraph = query.view === 'graph'
     }
     else {
@@ -476,6 +480,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         query.s = namespaceQuery
       if (namespaceKind !== 'all')
         query.kind = namespaceKind
+      if (namespaceCategory)
+        query.category = namespaceCategory
+      if (namespaceVariant)
+        query.variant = namespaceVariant
       if (namespaceGraph)
         query.view = 'graph'
     }
@@ -517,6 +525,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       query.s = namespaceQuery
     if (namespaceKind !== 'all')
       query.kind = namespaceKind
+    if (namespaceCategory)
+      query.category = namespaceCategory
+    if (namespaceVariant)
+      query.variant = namespaceVariant
     if (namespaceGraph)
       query.view = 'graph'
     return query
@@ -747,6 +759,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     const query: SiteRouteQuery = { view: 'graph' }
     if (namespaceQuery.trim() !== '')
       query.s = namespaceQuery
+    if (namespaceCategory)
+      query.category = namespaceCategory
+    if (namespaceVariant)
+      query.variant = namespaceVariant
     const hash = buildSiteHash({
       view: 'namespace',
       prefix,
@@ -845,39 +861,57 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     ]
   }
 
-  function selectedCollectionCategories(): string[] {
-    return splitCollectionFilter(collectionCategory)
+  function collectionFilterState(scope: 'collection' | 'namespace'): {
+    categories: string[]
+    variants: string[]
+    set: (field: 'category' | 'variant', values: string[]) => void
+  } {
+    if (scope === 'namespace') {
+      return {
+        categories: splitCollectionFilter(namespaceCategory),
+        variants: splitCollectionFilter(namespaceVariant),
+        set: (field, values) => {
+          const joined = [
+            ...new Set(values),
+          ].join(',')
+          if (field === 'category')
+            namespaceCategory = joined
+          else
+            namespaceVariant = joined
+        },
+      }
+    }
+    return {
+      categories: splitCollectionFilter(collectionCategory),
+      variants: splitCollectionFilter(collectionVariant),
+      set: (field, values) => {
+        const joined = [
+          ...new Set(values),
+        ].join(',')
+        if (field === 'category')
+          collectionCategory = joined
+        else
+          collectionVariant = joined
+      },
+    }
   }
 
-  function selectedCollectionVariants(): string[] {
-    return splitCollectionFilter(collectionVariant)
-  }
-
-  function setCollectionFilterValue(scope: 'category' | 'variant', values: string[]): void {
-    const joined = [
-      ...new Set(values),
-    ].join(',')
-    if (scope === 'category')
-      collectionCategory = joined
-    else
-      collectionVariant = joined
-  }
-
-  function toggleCollectionFilterValue(scope: 'category' | 'variant', value: string): void {
+  function toggleCollectionFilterValue(scope: 'category' | 'variant', value: string, stateScope: 'collection' | 'namespace' = 'collection'): void {
+    const state = collectionFilterState(stateScope)
     if (value === '') {
-      setCollectionFilterValue(scope, [])
+      state.set(scope, [])
       return
     }
     const current = scope === 'category'
-      ? selectedCollectionCategories()
-      : selectedCollectionVariants()
+      ? state.categories
+      : state.variants
     const next = current.includes(value)
       ? current.filter(item => item !== value)
       : [...current, value]
-    setCollectionFilterValue(scope, next)
+    state.set(scope, next)
   }
 
-  function collectionTaxonomy(): {
+  function collectionTaxonomy(prefix?: string): {
     categories: Array<{ name: string, count: number }>
     variants: Array<{ name: string, count: number }>
   } {
@@ -885,6 +919,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     const variantCounts = new Map<string, number>()
     const variantOrder: string[] = []
     for (const namespace of data.namespaces) {
+      if (prefix && namespace.prefix !== prefix)
+        continue
       const index = collectionIndexes.get(namespace.prefix)
       if (!index)
         continue
@@ -922,6 +958,19 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     }
   }
 
+  function namespaceUsesCollectionUI(namespace: SiteNamespace): boolean {
+    const index = collectionIndexes.get(namespace.prefix)
+    if (!index)
+      return false
+    return Object.keys(index.categories).length > 0 || index.variants.length > 0
+  }
+
+  function graphNamespaceForCollection(): SiteNamespace | undefined {
+    return data.namespaces.find(namespace => namespace.source !== 'local' && namespace.prefix === 'one')
+      ?? data.namespaces.find(namespace => namespace.source !== 'local')
+      ?? data.namespaces[0]
+  }
+
   function renderRoute(): void {
     const generation = ++loadGeneration
     const next = parseSiteHash(window.location.hash)
@@ -953,30 +1002,49 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       })
       return
     }
-    if (route.view === 'collection') {
-      const missingMetadata = data.namespaces
-        .filter(namespace => namespace.source !== 'local' && !collectionMetadataLoaded.has(namespace.prefix))
-        .map(namespace => namespace.prefix)
-      if (missingMetadata.length > 0) {
-        if (loadingKey === nextKey)
-          return
-        loadingKey = nextKey
-        renderedViewKey = null
-        closeDialogWithoutSync()
-        renderLoading(next)
-        document.title = '正在加载 · iconsome site'
-        void Promise.all(missingMetadata.map(prefix => loadCollectionMetadata(prefix))).then(() => {
-          if (generation !== loadGeneration)
-            return
-          loadingKey = null
-          renderedViewKey = null
-          renderRoute()
-        }).catch((error: unknown) => {
-          if (generation === loadGeneration)
-            renderLoadError(error)
+    if (route.view === 'collection' && route.query?.view === 'graph') {
+      const targetNamespace = graphNamespaceForCollection()
+      if (targetNamespace) {
+        const targetHash = buildSiteHash({
+          view: 'namespace',
+          prefix: targetNamespace.prefix,
+          query: { view: 'graph' },
         })
+        window.history.replaceState(null, '', targetHash)
+        renderRoute()
         return
       }
+    }
+    let missingMetadata: string[] = []
+    if (route.view === 'collection') {
+      missingMetadata = data.namespaces
+        .filter(namespace => namespace.source !== 'local' && !collectionMetadataLoaded.has(namespace.prefix))
+        .map(namespace => namespace.prefix)
+    }
+    else if (route.view === 'namespace' && route.query?.view !== 'graph') {
+      const namespace = findNamespace(data, route.prefix)
+      if (namespace && namespace.source !== 'local' && !collectionMetadataLoaded.has(namespace.prefix))
+        missingMetadata = [namespace.prefix]
+    }
+    if (missingMetadata.length > 0) {
+      if (loadingKey === nextKey)
+        return
+      loadingKey = nextKey
+      renderedViewKey = null
+      closeDialogWithoutSync()
+      renderLoading(next)
+      document.title = '正在加载 · iconsome site'
+      void Promise.all(missingMetadata.map(prefix => loadCollectionMetadata(prefix))).then(() => {
+        if (generation !== loadGeneration)
+          return
+        loadingKey = null
+        renderedViewKey = null
+        renderRoute()
+      }).catch((error: unknown) => {
+        if (generation === loadGeneration)
+          renderLoadError(error)
+      })
+      return
     }
     loadingKey = null
     clearRelatedHighlight()
@@ -1018,7 +1086,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         else {
           if (!sameView) {
             renderedViewKey = nextKey
-            renderNamespaceView(namespace)
+            if (namespaceUsesCollectionUI(namespace))
+              renderNamespaceCollectionView(namespace)
+            else
+              renderNamespaceView(namespace)
           }
           document.title = `${namespace.name} (${namespace.prefix}) · iconsome site`
           if (route.icon) {
@@ -1576,7 +1647,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     }
   }
 
-  function renderActiveFilterChips(scope: 'home' | 'collection'): string {
+  function renderActiveFilterChips(scope: 'home' | 'collection' | 'namespace'): string {
     const chips: string[] = []
     const addChip = (key: string, label: string, value: string): void => {
       chips.push(`<button type="button" class="ui-chip active-filter" data-action="clear-filter" data-scope="${scope}" data-key="${key}" aria-label="移除筛选 ${escapeHtml(label)}：${escapeHtml(value)}">${escapeHtml(label)}：${escapeHtml(value)} <span aria-hidden="true">×</span></button>`)
@@ -1593,7 +1664,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       if (homeLicense)
         addChip('license', '许可', homeLicense)
     }
-    else {
+    else if (scope === 'collection') {
       if (collectionQuery.trim() !== '')
         addChip('query', '搜索', collectionQuery.trim())
       if (collectionKind !== 'all') {
@@ -1601,16 +1672,31 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
           ? '仅图标'
           : '仅别名')
       }
-      if (collectionCategory)
-        addChip('category', '分类', selectedCollectionCategories().join('、'))
-      if (collectionVariant)
-        addChip('variant', '变体', selectedCollectionVariants().join('、'))
+      const state = collectionFilterState('collection')
+      if (state.categories.length > 0)
+        addChip('category', '分类', state.categories.join('、'))
+      if (state.variants.length > 0)
+        addChip('variant', '变体', state.variants.join('、'))
       if (collectionTag)
         addChip('tag', '标签', collectionTag)
       if (collectionPalette)
         addChip('palette', '色彩', collectionPalette)
       if (collectionLicense)
         addChip('license', '许可', collectionLicense)
+    }
+    else {
+      if (namespaceQuery.trim() !== '')
+        addChip('query', '搜索', namespaceQuery.trim())
+      if (namespaceKind !== 'all') {
+        addChip('kind', '类型', namespaceKind === 'icons'
+          ? '仅图标'
+          : '仅别名')
+      }
+      const state = collectionFilterState('namespace')
+      if (state.categories.length > 0)
+        addChip('category', '分类', state.categories.join('、'))
+      if (state.variants.length > 0)
+        addChip('variant', '变体', state.variants.join('、'))
     }
     if (chips.length === 0)
       return ''
@@ -1806,12 +1892,13 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       : ''}</div>${renderIconGrid(results, true)}`
   }
 
-  function renderCollectionFilters(): string {
-    const taxonomy = collectionTaxonomy()
-    const activeCategories = selectedCollectionCategories()
-    const activeVariants = selectedCollectionVariants()
-    const active = collectionFiltersActive()
-    return `<div class="collection-filters" data-role="collection-filters">
+  function renderCollectionFilters(scope: 'collection' | 'namespace', prefix?: string): string {
+    const taxonomy = collectionTaxonomy(prefix)
+    const state = collectionFilterState(scope)
+    const activeCategories = state.categories
+    const activeVariants = state.variants
+    const active = collectionFiltersActive(scope)
+    return `<div class="collection-filters" data-role="collection-filters" data-filter-scope="${scope}">
       <div class="collection-filter-row" role="group" aria-label="按分类筛选">
         <span class="collection-filter-label">分类</span>
         <div class="filter-pills">
@@ -1836,7 +1923,9 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     </div>`
   }
 
-  function collectionFiltersActive(): boolean {
+  function collectionFiltersActive(scope: 'collection' | 'namespace' = 'collection'): boolean {
+    if (scope === 'namespace')
+      return namespaceQuery.trim() !== '' || namespaceCategory !== '' || namespaceVariant !== '' || namespaceKind !== 'all'
     return collectionQuery.trim() !== '' || collectionCategory !== '' || collectionVariant !== '' || collectionKind !== 'all' || collectionTag !== '' || collectionPalette !== '' || collectionLicense !== ''
   }
 
@@ -1849,30 +1938,63 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       </section>`
       return
     }
+    const graphNamespace = graphNamespaceForCollection()
     view.innerHTML = `<section class="collection-header">
       <div class="collection-heading">
         <div class="collection-title-row">
           <nav class="breadcrumb"><a href="#/">← 所有命名空间</a></nav>
           <h1>全部图标</h1>
+          ${graphNamespace
+            ? `<a class="mini-button namespace-graph-link" href="${buildSiteHash({
+              view: 'namespace',
+              prefix: graphNamespace.prefix,
+              query: { view: 'graph' },
+            })}" title="Fisheye graph（图标关系图谱）">Fisheye graph</a>`
+            : ''}
         </div>
         <div class="results-meta" data-role="results-meta" role="status" aria-live="polite"></div>
       </div>
       <div class="search-box collection-search">
         <input type="search" class="ui-input" data-role="site-search" value="${escapeHtml(collectionQuery)}" placeholder="搜索全部图标（名称 / 引用；支持 -排除与 "短语"）" aria-label="搜索全部图标" autocomplete="off" />
       </div>
-      ${renderCollectionFilters()}
+      ${renderCollectionFilters('collection')}
       <div data-role="collection-chips"></div>
     </section>
     <div data-role="collection-results"></div>`
     refreshCollectionResults()
   }
 
-  function refreshCollectionResults(): void {
+  function renderNamespaceCollectionView(namespace: SiteNamespace): void {
+    view.innerHTML = `<section class="collection-header">
+      <div class="collection-heading">
+        <div class="collection-title-row">
+          <nav class="breadcrumb"><a href="#/">← 所有命名空间</a></nav>
+          <h1>${escapeHtml(namespace.name)}</h1>
+          <code class="prefix-chip">${escapeHtml(namespace.prefix)}</code>
+          <button type="button" class="mini-button namespace-graph-link" data-action="open-graph" title="Fisheye graph（图标关系图谱）">Fisheye graph</button>
+          ${namespace.source === 'local'
+            ? ''
+            : `<a class="mini-button namespace-compose-link" href="${resolveSiteAssetUrl(window.location.href, buildComposeEditorPath({ namespace: namespace.prefix }))}">在 Compose 中打开</a>`}
+        </div>
+        <div class="results-meta" data-role="results-meta" role="status" aria-live="polite"></div>
+      </div>
+      <div class="search-box collection-search">
+        <input type="search" class="ui-input" data-role="site-search" value="${escapeHtml(namespaceQuery)}" placeholder="在 ${escapeHtml(namespace.prefix)} 中搜索（名称 / 引用；支持 -排除与 "短语"）" aria-label="在命名空间中搜索图标" autocomplete="off" />
+      </div>
+      ${renderCollectionFilters('namespace', namespace.prefix)}
+      <div data-role="namespace-chips"></div>
+    </section>
+    <div data-role="namespace-results"></div>`
+    refreshNamespaceCollectionResults(namespace)
+  }
+
+  function refreshCleanCollectionResults(scope: 'collection' | 'namespace', namespace?: SiteNamespace): void {
+    const state = collectionFilterState(scope)
+    const activeCategories = state.categories
+    const activeVariants = state.variants
     const clearButton = view.querySelector<HTMLButtonElement>('[data-action="clear-collection-filters"]')
     if (clearButton)
-      clearButton.disabled = !collectionFiltersActive()
-    const activeCategories = selectedCollectionCategories()
-    const activeVariants = selectedCollectionVariants()
+      clearButton.disabled = !collectionFiltersActive(scope)
     for (const button of view.querySelectorAll<HTMLButtonElement>('[data-collection-category]')) {
       const value = button.getAttribute('data-collection-category') ?? ''
       button.setAttribute('aria-pressed', String(value === ''
@@ -1886,8 +2008,16 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         : activeVariants.includes(value)))
     }
 
-    const baseResults = searchSiteIcons(data, collectionQuery, {})
-    const visibleBase = baseResults.filter(icon => collectionKind === 'aliases'
+    const query = scope === 'namespace'
+      ? namespaceQuery
+      : collectionQuery
+    const kind = scope === 'namespace'
+      ? namespaceKind
+      : collectionKind
+    const baseResults = searchSiteIcons(data, query, namespace
+      ? { namespace: namespace.prefix }
+      : {})
+    const visibleBase = baseResults.filter(icon => kind === 'aliases'
       ? icon.isAlias && !icon.hidden
       : !icon.isAlias && !icon.hidden)
     const results = visibleBase.filter((icon) => {
@@ -1903,21 +2033,36 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       }
       return true
     })
-    const totalBase = data.namespaces.reduce((sum, namespace) => sum + namespace.entries.filter(icon => collectionKind === 'aliases'
+    const entries = namespace
+      ? namespace.entries
+      : data.namespaces.flatMap(item => item.entries)
+    const totalBase = entries.filter(icon => kind === 'aliases'
       ? icon.isAlias && !icon.hidden
-      : !icon.isAlias && !icon.hidden).length, 0)
+      : !icon.isAlias && !icon.hidden).length
     const meta = view.querySelector<HTMLElement>('[data-role="results-meta"]')
     if (meta) {
-      meta.textContent = collectionFiltersActive()
+      meta.textContent = collectionFiltersActive(scope)
         ? `匹配 ${results.length} / ${totalBase} 个图标`
         : `共 ${results.length} 个图标`
     }
-    const chips = view.querySelector<HTMLElement>('[data-role="collection-chips"]')
+    const chips = view.querySelector<HTMLElement>(`[data-role="${scope === 'namespace'
+      ? 'namespace-chips'
+      : 'collection-chips'}"]`)
     if (chips)
-      chips.innerHTML = renderActiveFilterChips('collection')
-    const container = view.querySelector<HTMLElement>('[data-role="collection-results"]')
+      chips.innerHTML = renderActiveFilterChips(scope)
+    const container = view.querySelector<HTMLElement>(`[data-role="${scope === 'namespace'
+      ? 'namespace-results'
+      : 'collection-results'}"]`)
     if (container)
-      container.innerHTML = renderIconGrid(results, true, true)
+      container.innerHTML = renderIconGrid(results, scope === 'collection', true)
+  }
+
+  function refreshCollectionResults(): void {
+    refreshCleanCollectionResults('collection')
+  }
+
+  function refreshNamespaceCollectionResults(namespace: SiteNamespace): void {
+    refreshCleanCollectionResults('namespace', namespace)
   }
 
   function renderNamespaceView(namespace: SiteNamespace): void {
@@ -1988,6 +2133,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     const namespace = findNamespace(data, route.prefix)
     if (!namespace)
       return
+    if (namespaceUsesCollectionUI(namespace)) {
+      refreshNamespaceCollectionResults(namespace)
+      return
+    }
     const results = searchSiteIcons(data, namespaceQuery, {
       namespace: namespace.prefix,
       kind: namespaceKind,
@@ -2373,11 +2522,9 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       if (route.view !== 'namespace')
         return
       namespaceGraph = action === 'open-graph'
-      const query: SiteRouteQuery = {}
-      if (namespaceQuery.trim() !== '')
-        query.s = namespaceQuery
-      if (namespaceGraph)
-        query.view = 'graph'
+      const query: SiteRouteQuery = namespaceRouteQuery()
+      if (!namespaceGraph)
+        delete query.view
       const keepIcon = action === 'open-graph' && route.icon !== undefined
       const target = buildSiteHash({
         view: 'namespace',
@@ -2552,6 +2699,25 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         refreshResults()
         syncRouteQuery()
       }
+      else if (scope === 'namespace') {
+        if (key === 'query') {
+          namespaceQuery = ''
+          const input = view.querySelector<HTMLInputElement>('[data-role="site-search"]')
+          if (input)
+            input.value = ''
+        }
+        else if (key === 'kind') {
+          namespaceKind = 'all'
+        }
+        else if (key === 'category') {
+          namespaceCategory = ''
+        }
+        else if (key === 'variant') {
+          namespaceVariant = ''
+        }
+        refreshResults()
+        syncRouteQuery()
+      }
       return
     }
     if (action === 'clear-home-filters') {
@@ -2568,13 +2734,21 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       return
     }
     if (action === 'clear-collection-filters') {
-      collectionQuery = ''
-      collectionCategory = ''
-      collectionVariant = ''
-      collectionKind = 'all'
-      collectionTag = ''
-      collectionPalette = ''
-      collectionLicense = ''
+      if (route.view === 'namespace') {
+        namespaceQuery = ''
+        namespaceCategory = ''
+        namespaceVariant = ''
+        namespaceKind = 'all'
+      }
+      else {
+        collectionQuery = ''
+        collectionCategory = ''
+        collectionVariant = ''
+        collectionKind = 'all'
+        collectionTag = ''
+        collectionPalette = ''
+        collectionLicense = ''
+      }
       const searchInput = view.querySelector<HTMLInputElement>('[data-role="site-search"]')
       if (searchInput)
         searchInput.value = ''
@@ -2582,16 +2756,19 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       syncRouteQuery()
       return
     }
+    const filterScope: 'collection' | 'namespace' = route.view === 'namespace'
+      ? 'namespace'
+      : 'collection'
     const categoryButton = target?.closest<HTMLElement>('[data-collection-category]')
     if (categoryButton) {
-      toggleCollectionFilterValue('category', categoryButton.getAttribute('data-collection-category') ?? '')
+      toggleCollectionFilterValue('category', categoryButton.getAttribute('data-collection-category') ?? '', filterScope)
       refreshResults()
       syncRouteQuery()
       return
     }
     const variantButton = target?.closest<HTMLElement>('[data-collection-variant]')
     if (variantButton) {
-      toggleCollectionFilterValue('variant', variantButton.getAttribute('data-collection-variant') ?? '')
+      toggleCollectionFilterValue('variant', variantButton.getAttribute('data-collection-variant') ?? '', filterScope)
       refreshResults()
       syncRouteQuery()
       return

@@ -81,3 +81,13 @@ pnpm --filter @iconsome/site preview  # 预览构建产物
 - 新增可选 `sets/<prefix>/collection.json`（`iconsome-collection-metadata` v1）并在构建期输出 `icons/<prefix>/collection.json`，页面进入集合路由时懒加载；`src/collection-metadata.ts` 负责校验、分类索引与 `-filled` 后缀变体解析。
 - 分类筛选（多选，空选为全部）：Actions 636、Brand 70、Enterprise 391、Organization 927、Person 95、Planning 336、Tools 189；变体筛选（多选）：Regular 2495、Filled 149；`category` / `variant` 写入 URL 查询并支持清除筛选与激活筛选 chips。
 - 集合页仍保留搜索（名称/引用）、清除筛选与结果计数；旧 `kind` 查询参数向后兼容。
+
+
+## M59 命名空间集合页统一与穹顶物理图谱（摘要）
+
+- `#/<prefix>`（`#/one`）在具备 `collection.json` 时复用与 `#/icons` 相同的干净集合页：仅可见图标的干净网格，hover / focus-visible 显示名称 tooltip，`title` / `aria-label` 提供引用、分类与变体细节，保留关联高亮与详情弹窗。
+- 分类多选（Actions / Brand / Enterprise / Organization / Person / Planning / Tools）与变体多选（Regular / Filled）在 `#/one` 同样可用，分别对应 `category` / `variant` URL 查询；`#/one?category=Actions&variant=Filled` 直接恢复筛选；旧 `kind` 查询向后兼容。
+- `#/icons` 增加 Fisheye graph 入口；`#/icons?view=graph` 跳转到集合对应命名空间的图谱（当前为 `#/one?view=graph`），图谱与筛选状态互不丢失。
+- 图谱升级为 icones 风格完整穹顶投影：`projectDomePoint` 将世界坐标经穹顶径向映射到 3D 位置（缩放/倾斜/透明度/可见性），`layoutDomeGrid` 生成 5 条纬线环与 8 条经线组成的穹顶网格（随相机/缩放/fisheye 联动）；节点使用 `perspective(1100px) rotateX/rotateY` 倾斜。
+- 物理动画：相机 x/y/zoom 使用解析阻尼弹簧（`GRAPH_CAMERA_SPRING`，ω 9.2 / ζ 0.91）平滑跟随目标；拖拽产生惯性动量（衰减 0.88/16ms，限速 26px/帧）；节点使用临界阻尼弹簧（`GRAPH_NODE_SPRING`，ω 8.6 / ζ 1）与分深度延迟进出场；边随节点投影弯曲并做淡入淡出；滚动 wheel/按钮缩放、fisheye 滑杆（默认 0.85）平滑过渡；`prefers-reduced-motion` 下直接吸附终态。
+- 图谱模块继续懒加载（约 22KB / gzip 8KB），移动端 375/390px 无横向溢出。

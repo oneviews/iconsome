@@ -1,15 +1,22 @@
 import type { RelationKind, RelationMode } from '@iconsome/iconify/relation-types'
-import type { GraphData, GraphEdge } from './graph-data.ts'
+import type { GraphData, GraphEdge, GraphNode } from './graph-data.ts'
 import type { RelationEngine } from './relations.ts'
 import type { SiteIcon } from './site-data.ts'
 import {
-  applyFisheye,
   buildGraphData,
+  GRAPH_CAMERA_SPRING,
+  GRAPH_DEFAULT_DOME,
   GRAPH_DEFAULT_LEVELS,
   GRAPH_MAX_LEVELS,
+  GRAPH_MAX_ZOOM,
   GRAPH_MIN_LEVELS,
+  GRAPH_MIN_ZOOM,
+  GRAPH_NODE_SPRING,
   graphNodeRadiusScale,
+  layoutDomeGrid,
   layoutGraphNodes,
+  projectDomePoint,
+  stepSpring,
 } from './graph-data.ts'
 
 export interface GraphViewOptions {
@@ -39,7 +46,38 @@ export interface GraphViewHandle {
   getState: () => GraphViewState
 }
 
+interface NodeMotion {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  tx: number
+  ty: number
+  alpha: number
+  targetAlpha: number
+  moveAt: number
+  alphaAt: number
+  leaving: boolean
+}
+
+interface EdgeMotion {
+  edge: GraphEdge
+  alpha: number
+  targetAlpha: number
+  alphaAt: number
+  leaving: boolean
+}
+
+interface CameraAxis {
+  value: number
+  velocity: number
+}
+
 const HISTORY_LIMIT = 30
+const PAN_LIMIT = 1600
+const DRAG_THRESHOLD = 5
+const DOME_MERIDIAN_COUNT = 8
+const DOME_RING_COUNT = 5
 
 function escapeHtml(value: string): string {
   return value
@@ -57,6 +95,19 @@ function kindLabel(kind: RelationKind): string {
     : 'Semantic'
 }
 
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value))
+}
+
+function hashUnit(value: string): number {
+  let hash = 2166136261
+  for (let index = 0; index < value.length; index++) {
+    hash ^= value.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return (hash >>> 0) / 4294967295
+}
+
 export function mountGraphView(container: HTMLElement, options: GraphViewOptions): GraphViewHandle {
   container.innerHTML = `<div class="graph-view">
     <div class="graph-stage" data-role="graph-stage" tabindex="0" aria-label="Interactive fisheye icon relation graph">
@@ -68,7 +119,11 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
           <button type="button" class="graph-icon-button" data-graph-history="forward" aria-label="Next icon" title="Forward (Alt+→)">→</button>
         </div>
       </div>
-      <svg class="graph-edges" data-role="graph-edges" aria-hidden="true"></svg>
+      <svg class="graph-edges" data-role="graph-edges" aria-hidden="true">
+        <g class="dome-meridians" data-role="dome-meridians">${Array.from({ length: DOME_MERIDIAN_COUNT }, (_, index) => `<path class="dome-line" data-dome-meridian="${index}"></path>`).join('')}</g>
+        <g class="dome-rings" data-role="dome-rings">${Array.from({ length: DOME_RING_COUNT }, (_, index) => `<path class="dome-ring" data-dome-ring="${index}"></path>`).join('')}</g>
+        <g class="graph-edge-layer" data-role="graph-edge-layer"></g>
+      </svg>
       <div class="graph-nodes" data-role="graph-nodes"></div>
       <div class="graph-hud graph-hud-bottom">
         <div class="graph-group" role="group" aria-label="Relation mode">
@@ -86,7 +141,7 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
         </label>
         <label class="graph-control graph-range-control">
           <span>Fisheye</span>
-          <input type="range" data-role="graph-fisheye" min="0" max="1.4" step="0.05" value="0.55" aria-label="Fisheye lens distortion strength" />
+          <input type="range" data-role="graph-fisheye" min="0" max="1.4" step="0.05" value="${GRAPH_DEFAULT_DOME}" aria-label="Fisheye dome lens distortion strength" />
         </label>
         <label class="graph-control graph-search-only">
           <input type="checkbox" data-role="graph-search-only" />
@@ -105,6 +160,9 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
 
   const stage = container.querySelector<HTMLElement>('[data-role="graph-stage"]')!
   const edgesSvg = container.querySelector<SVGSVGElement>('[data-role="graph-edges"]')!
+  const edgeLayer = container.querySelector<SVGGElement>('[data-role="graph-edge-layer"]')!
+  const domeRingPaths = Array.from(container.querySelectorAll<SVGPathElement>('[data-dome-ring]'))
+  const domeMeridianPaths = Array.from(container.querySelectorAll<SVGPathElement>('[data-dome-meridian]'))
   const nodesLayer = container.querySelector<HTMLElement>('[data-role="graph-nodes"]')!
   const stats = container.querySelector<HTMLElement>('[data-role="graph-stats"]')!
   const inspector = container.querySelector<HTMLElement>('[data-role="graph-inspector"]')!
@@ -115,17 +173,17 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
   const historyBack = container.querySelector<HTMLButtonElement>('[data-graph-history="back"]')!
   const historyForward = container.querySelector<HTMLButtonElement>('[data-graph-history="forward"]')!
 
+  const reduceMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
   let destroyed = false
   let mode: RelationMode = 'all'
   let levels = GRAPH_DEFAULT_LEVELS
-  let fisheye = 0.55
+  let fisheyeTarget = GRAPH_DEFAULT_DOME
+  let fisheye = GRAPH_DEFAULT_DOME
   let searchQuery = options.searchQuery
   let searchMatches = new Set(options.searchMatches)
   let searchOnly = false
   let hovered: string | null = null
-  let panX = 0
-  let panY = 0
-  let zoom = 1
   let rootName = options.rootName
   let graph: GraphData = { root: null, nodes: [], edges: [] }
   let layout = new Map<string, { x: number, y: number, depth: number, angle: number }>()
@@ -133,10 +191,26 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
   let layoutHeight = 0
   let history: string[] = []
   let historyIndex = -1
-  let drag: { pointerId: number, startX: number, startY: number, panX: number, panY: number } | null = null
+  let drag: { pointerId: number, startX: number, startY: number, lastX: number, lastY: number, lastTime: number, moved: boolean } | null = null
+  let momentumX = 0
+  let momentumY = 0
+  let animationFrame: number | undefined
+  let lastFrameTime = 0
+  let lastDomeKey = ''
 
+  const cameraX: CameraAxis = { value: 0, velocity: 0 }
+  const cameraY: CameraAxis = { value: 0, velocity: 0 }
+  const cameraZoom: CameraAxis = { value: 1, velocity: 0 }
+  const cameraTarget = { x: 0, y: 0, zoom: 1 }
+  const nodeMotions = new Map<string, NodeMotion>()
+  const edgeMotions = new Map<string, EdgeMotion>()
+  const nodeMeta = new Map<string, GraphNode>()
   const nodeElements = new Map<string, HTMLButtonElement>()
   const edgeElements = new Map<string, SVGPathElement>()
+
+  let highlightFocus: string | null = null
+  let highlightNeighbors = new Set<string>()
+  let highlightEdges = new Set<string>()
 
   function iconFor(name: string): SiteIcon | undefined {
     return options.iconsByName.get(name)
@@ -185,7 +259,126 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
     stats.textContent = `${graph.nodes.length} icons · ${graph.edges.length} links${matchNote}`
   }
 
+  function createNodeElement(name: string, meta: GraphNode): HTMLButtonElement {
+    const icon = iconFor(name)
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'graph-node'
+    button.dataset.graphNode = name
+    button.style.left = '0'
+    button.style.top = '0'
+    button.addEventListener('click', () => {
+      setRoot(name, true)
+    })
+    button.addEventListener('dblclick', (event) => {
+      event.preventDefault()
+      if (icon)
+        options.onOpenIcon(icon)
+    })
+    button.addEventListener('pointerenter', () => {
+      hovered = name
+      updateHighlight()
+    })
+    button.addEventListener('pointerleave', () => {
+      if (hovered === name) {
+        hovered = null
+        updateHighlight()
+      }
+    })
+    button.addEventListener('focus', () => {
+      hovered = name
+      updateHighlight()
+    })
+    button.addEventListener('blur', () => {
+      if (hovered === name) {
+        hovered = null
+        updateHighlight()
+      }
+    })
+    button.innerHTML = `<span class="graph-node-icon" aria-hidden="true">${icon?.svg ?? ''}</span><span class="graph-node-label">${escapeHtml(meta.name)}</span>`
+    return button
+  }
+
+  function syncNodeElement(name: string, meta: GraphNode): void {
+    let element = nodeElements.get(name)
+    if (!element) {
+      element = createNodeElement(name, meta)
+      nodeElements.set(name, element)
+      nodesLayer.append(element)
+    }
+    element.title = `${meta.reference}（深度 ${meta.depth}）`
+    element.setAttribute('aria-label', `${meta.reference}${meta.isRoot ? '（当前焦点）' : ''}`)
+    element.classList.toggle('is-root', meta.isRoot)
+    element.classList.toggle('is-search', searchMatches.has(name))
+    if (meta.kind) {
+      element.classList.remove('kind-semantic', 'kind-visual', 'kind-both')
+      element.classList.add(`kind-${meta.kind}`)
+    }
+  }
+
+  function syncElements(): void {
+    for (const [name, meta] of nodeMeta) {
+      if (!nodeMotions.has(name))
+        continue
+      syncNodeElement(name, meta)
+    }
+    for (const [name, element] of nodeElements) {
+      if (!nodeMotions.has(name)) {
+        element.remove()
+        nodeElements.delete(name)
+      }
+    }
+    for (const [id, motion] of edgeMotions) {
+      let path = edgeElements.get(id)
+      if (!path) {
+        path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+        path.setAttribute('class', `graph-edge edge-${motion.edge.kind}`)
+        path.dataset.graphEdge = id
+        edgeLayer.append(path)
+        edgeElements.set(id, path)
+      }
+      else {
+        path.setAttribute('class', `graph-edge edge-${motion.edge.kind}`)
+      }
+    }
+    for (const [id, path] of edgeElements) {
+      if (!edgeMotions.has(id)) {
+        path.remove()
+        edgeElements.delete(id)
+      }
+    }
+  }
+
+  function nodeMotionFor(name: string): NodeMotion | undefined {
+    return nodeMotions.get(name)
+  }
+
+  function enterDelay(depth: number, name: string): number {
+    return Math.round(Math.min(4, Math.max(0, depth)) * 34 + hashUnit(name) * 28)
+  }
+
+  function moveDelay(depth: number): number {
+    return Math.round(25 + Math.min(4, Math.max(0, depth)) * 16)
+  }
+
+  function advanceAxis(axis: CameraAxis, target: number, dt: number): boolean {
+    return stepSpring(axis, target, dt, GRAPH_CAMERA_SPRING)
+  }
+
+  function advanceNodeMotion(motion: NodeMotion, dt: number): boolean {
+    const xAxis: CameraAxis = { value: motion.x, velocity: motion.vx }
+    const yAxis: CameraAxis = { value: motion.y, velocity: motion.vy }
+    const activeX = stepSpring(xAxis, motion.tx, dt, GRAPH_NODE_SPRING)
+    const activeY = stepSpring(yAxis, motion.ty, dt, GRAPH_NODE_SPRING)
+    motion.x = xAxis.value
+    motion.vx = xAxis.velocity
+    motion.y = yAxis.value
+    motion.vy = yAxis.velocity
+    return activeX || activeY
+  }
+
   function rebuild(options2: { resetHistory?: boolean } = {}): void {
+    const now = performance.now()
     graph = buildGraphData({
       engine: options.engine,
       rootName,
@@ -196,10 +389,13 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
     })
     if (!graph.root) {
       rootName = options.rootName
+      nodeMotions.clear()
+      edgeMotions.clear()
+      nodeMeta.clear()
       nodeElements.clear()
       edgeElements.clear()
       nodesLayer.innerHTML = ''
-      edgesSvg.innerHTML = ''
+      edgeLayer.innerHTML = ''
       layout = new Map()
       layoutWidth = 0
       layoutHeight = 0
@@ -214,98 +410,255 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
     layout = new Map()
     layoutWidth = 0
     layoutHeight = 0
-    renderElements()
+    const { width, height } = stageSize()
+    ensureLayout(width, height)
+
+    const newNodeNames = new Set(graph.nodes.map(node => node.name))
+    for (const [name, meta] of nodeMeta) {
+      if (newNodeNames.has(name))
+        continue
+      const motion = nodeMotions.get(name)
+      if (!motion || motion.leaving)
+        continue
+      motion.leaving = true
+      motion.targetAlpha = 0
+      motion.alphaAt = now + 18 + Math.round(hashUnit(name) * 22)
+      motion.moveAt = now
+      motion.vx = 0
+      motion.vy = 0
+      const distance = Math.hypot(motion.x, motion.y)
+      const angle = distance > 0.01
+        ? Math.atan2(motion.y, motion.x)
+        : hashUnit(name) * Math.PI * 2
+      motion.tx = motion.x + Math.cos(angle) * 24
+      motion.ty = motion.y + Math.sin(angle) * 24
+      void meta
+    }
+
+    for (const node of graph.nodes) {
+      const target = layout.get(node.name) ?? {
+        x: 0,
+        y: 0,
+        depth: node.depth,
+        angle: 0,
+      }
+      nodeMeta.set(node.name, node)
+      const existing = nodeMotions.get(node.name)
+      if (existing) {
+        const wasLeaving = existing.leaving
+        existing.leaving = false
+        existing.targetAlpha = 1
+        existing.tx = target.x
+        existing.ty = target.y
+        existing.alphaAt = now
+        existing.moveAt = now + (node.isRoot
+          ? 0
+          : moveDelay(node.depth))
+        existing.vx = 0
+        existing.vy = 0
+        if (node.isRoot) {
+          existing.x = target.x
+          existing.y = target.y
+          existing.alpha = 1
+        }
+        else if (wasLeaving) {
+          existing.alphaAt = now + 40
+        }
+      }
+      else {
+        const initialX = node.isRoot
+          ? target.x
+          : target.x * 0.62
+        const initialY = node.isRoot
+          ? target.y
+          : target.y * 0.62
+        const delay = node.isRoot
+          ? 0
+          : enterDelay(node.depth, node.name)
+        nodeMotions.set(node.name, {
+          x: initialX,
+          y: initialY,
+          vx: 0,
+          vy: 0,
+          tx: target.x,
+          ty: target.y,
+          alpha: node.isRoot
+            ? 1
+            : 0,
+          targetAlpha: 1,
+          moveAt: now + (node.isRoot
+            ? 0
+            : moveDelay(node.depth)),
+          alphaAt: now + delay,
+          leaving: false,
+        })
+      }
+    }
+
+    const newEdgeIds = new Set(graph.edges.map(edge => edge.id))
+    for (const [id, motion] of edgeMotions) {
+      if (!newEdgeIds.has(id) && !motion.leaving) {
+        motion.leaving = true
+        motion.targetAlpha = 0
+        motion.alphaAt = now + 12
+      }
+    }
+    for (const edge of graph.edges) {
+      const existing = edgeMotions.get(edge.id)
+      if (existing) {
+        existing.edge = edge
+        existing.leaving = false
+        existing.targetAlpha = 1
+        existing.alphaAt = now
+      }
+      else {
+        edgeMotions.set(edge.id, {
+          edge,
+          alpha: 0,
+          targetAlpha: 1,
+          alphaAt: now + 24 + Math.min(60, (layout.get(edge.source)?.depth ?? 1) * 18),
+          leaving: false,
+        })
+      }
+    }
+
+    syncElements()
     if (options2.resetHistory === true) {
       history = [rootName]
       historyIndex = 0
       updateHistoryButtons()
     }
-    renderGraph()
     updateHighlight()
+    requestFrame()
   }
 
-  function renderElements(): void {
-    edgeElements.clear()
-    edgesSvg.innerHTML = ''
-    for (const edge of graph.edges) {
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-      path.setAttribute('class', `graph-edge edge-${edge.kind}`)
-      path.dataset.graphEdge = edge.id
-      edgesSvg.append(path)
-      edgeElements.set(edge.id, path)
+  function advanceFrame(now: number, dt: number, snap: boolean): boolean {
+    let active = false
+    if (snap) {
+      cameraX.value = cameraTarget.x
+      cameraX.velocity = 0
+      cameraY.value = cameraTarget.y
+      cameraY.velocity = 0
+      cameraZoom.value = cameraTarget.zoom
+      cameraZoom.velocity = 0
+      momentumX = 0
+      momentumY = 0
+      fisheye = fisheyeTarget
     }
-    nodeElements.clear()
-    nodesLayer.innerHTML = ''
-    const ordered = [...graph.nodes].sort((a, b) => {
-      if (a.isRoot !== b.isRoot) {
-        return a.isRoot
-          ? 1
-          : -1
+    else {
+      if (!drag && (Math.abs(momentumX) > 0.05 || Math.abs(momentumY) > 0.05)) {
+        cameraTarget.x = clamp(cameraTarget.x + (momentumX * dt) / 16, -PAN_LIMIT, PAN_LIMIT)
+        cameraTarget.y = clamp(cameraTarget.y + (momentumY * dt) / 16, -PAN_LIMIT, PAN_LIMIT)
+        const decay = 0.88 ** (dt / 16)
+        momentumX *= decay
+        momentumY *= decay
+        if (Math.abs(momentumX) <= 0.05)
+          momentumX = 0
+        if (Math.abs(momentumY) <= 0.05)
+          momentumY = 0
+        active = true
       }
-      return a.depth - b.depth
-    })
-    for (const node of ordered) {
-      const icon = iconFor(node.name)
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.className = 'graph-node'
-      button.dataset.graphNode = node.name
-      button.title = `${node.reference}（深度 ${node.depth}）`
-      button.setAttribute('aria-label', `${node.reference}${node.isRoot ? '（当前焦点）' : ''}`)
-      const classes = ['graph-node']
-      if (node.isRoot)
-        classes.push('is-root')
-      if (searchMatches.has(node.name))
-        classes.push('is-search')
-      if (node.kind)
-        classes.push(`kind-${node.kind}`)
-      button.className = classes.join(' ')
-      button.innerHTML = `<span class="graph-node-icon" aria-hidden="true">${icon?.svg ?? ''}</span><span class="graph-node-label">${escapeHtml(node.name)}</span>`
-      button.addEventListener('click', () => {
-        setRoot(node.name, true)
-      })
-      button.addEventListener('dblclick', (event) => {
-        event.preventDefault()
-        if (icon)
-          options.onOpenIcon(icon)
-      })
-      button.addEventListener('pointerenter', () => {
-        hovered = node.name
-        updateHighlight()
-      })
-      button.addEventListener('pointerleave', () => {
-        if (hovered === node.name) {
-          hovered = null
-          updateHighlight()
-        }
-      })
-      button.addEventListener('focus', () => {
-        hovered = node.name
-        updateHighlight()
-      })
-      button.addEventListener('blur', () => {
-        if (hovered === node.name) {
-          hovered = null
-          updateHighlight()
-        }
-      })
-      nodesLayer.append(button)
-      nodeElements.set(node.name, button)
+      active = advanceAxis(cameraX, cameraTarget.x, dt) || active
+      active = advanceAxis(cameraY, cameraTarget.y, dt) || active
+      active = advanceAxis(cameraZoom, cameraTarget.zoom, dt) || active
+      const domeDiff = fisheyeTarget - fisheye
+      if (Math.abs(domeDiff) > 0.002) {
+        fisheye += domeDiff * (1 - Math.exp(-dt / 80))
+        active = true
+      }
+      else {
+        fisheye = fisheyeTarget
+      }
     }
+
+    for (const motion of nodeMotions.values()) {
+      if (snap) {
+        motion.x = motion.tx
+        motion.y = motion.ty
+        motion.vx = 0
+        motion.vy = 0
+        motion.alpha = motion.targetAlpha
+        continue
+      }
+      if (now >= motion.moveAt) {
+        if (advanceNodeMotion(motion, dt))
+          active = true
+      }
+      else {
+        active = true
+      }
+      if (motion.leaving) {
+        if (now < motion.alphaAt) {
+          active = true
+        }
+        else if (motion.alpha > 0.012) {
+          motion.alpha += (0 - motion.alpha) * (1 - Math.exp(-dt / 105))
+          if (motion.alpha <= 0.012)
+            motion.alpha = 0
+          else
+            active = true
+        }
+      }
+      else if (now < motion.alphaAt) {
+        active = true
+      }
+      else if (Math.abs(motion.targetAlpha - motion.alpha) > 0.012) {
+        motion.alpha += (motion.targetAlpha - motion.alpha) * (1 - Math.exp(-dt / 88))
+        if (Math.abs(motion.targetAlpha - motion.alpha) <= 0.012)
+          motion.alpha = motion.targetAlpha
+        else
+          active = true
+      }
+      else {
+        motion.alpha = motion.targetAlpha
+      }
+    }
+
+    for (const [id, motion] of edgeMotions) {
+      if (snap) {
+        motion.alpha = motion.targetAlpha
+      }
+      else if (now < motion.alphaAt) {
+        active = true
+      }
+      else if (Math.abs(motion.targetAlpha - motion.alpha) > 0.012) {
+        const speed = motion.leaving
+          ? 82
+          : 105
+        motion.alpha += (motion.targetAlpha - motion.alpha) * (1 - Math.exp(-dt / speed))
+        if (Math.abs(motion.targetAlpha - motion.alpha) <= 0.012)
+          motion.alpha = motion.targetAlpha
+        else
+          active = true
+      }
+      else {
+        motion.alpha = motion.targetAlpha
+      }
+      if (motion.leaving && motion.alpha <= 0.012 && (snap || now >= motion.alphaAt)) {
+        edgeMotions.delete(id)
+        const path = edgeElements.get(id)
+        if (path) {
+          path.remove()
+          edgeElements.delete(id)
+        }
+      }
+    }
+
+    for (const [name, motion] of nodeMotions) {
+      if (motion.leaving && motion.alpha <= 0.012 && (snap || now >= motion.alphaAt)) {
+        nodeMotions.delete(name)
+        nodeMeta.delete(name)
+        const element = nodeElements.get(name)
+        if (element) {
+          element.remove()
+          nodeElements.delete(name)
+        }
+      }
+    }
+    return active
   }
 
-  function graphPoint(name: string, centerX: number, centerY: number, radius: number): { x: number, y: number } | null {
-    const point = layout.get(name)
-    if (!point)
-      return null
-    const warped = applyFisheye(point, fisheye, radius)
-    return {
-      x: centerX + warped.x * zoom,
-      y: centerY + warped.y * zoom,
-    }
-  }
-
-  function renderGraph(): void {
+  function renderFrame(): void {
     if (destroyed)
       return
     const { width, height } = stageSize()
@@ -313,49 +666,140 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
     edgesSvg.setAttribute('viewBox', `0 0 ${width} ${height}`)
     edgesSvg.setAttribute('width', String(width))
     edgesSvg.setAttribute('height', String(height))
-    const centerX = width / 2 + panX
-    const centerY = height / 2 + panY
-    const radius = Math.min(width, height) * 0.56
-    for (const node of graph.nodes) {
-      const element = nodeElements.get(node.name)
-      if (!element)
-        continue
-      const point = graphPoint(node.name, centerX, centerY, radius)
-      if (!point)
-        continue
-      const scale = graphNodeRadiusScale(node.depth, node.isRoot, searchMatches.has(node.name)) * zoom
-      element.style.left = `${point.x.toFixed(1)}px`
-      element.style.top = `${point.y.toFixed(1)}px`
-      element.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(3)})`
-      element.style.zIndex = String(node.isRoot
-        ? 6
-        : node.depth <= 1
-          ? 4
-          : 2)
+    const projectionOptions = {
+      width,
+      height,
+      cameraX: cameraX.value,
+      cameraY: cameraY.value,
+      zoom: cameraZoom.value,
+      dome: fisheye,
     }
-    for (const edge of graph.edges) {
-      const path = edgeElements.get(edge.id)
+    const domeKey = `${Math.round(cameraX.value)}:${Math.round(cameraY.value)}:${Math.round(cameraZoom.value * 200)}:${Math.round(fisheye * 100)}:${width}:${height}`
+    if (domeKey !== lastDomeKey) {
+      lastDomeKey = domeKey
+      const grid = layoutDomeGrid(
+        { x: cameraX.value, y: cameraY.value, zoom: cameraZoom.value },
+        { width, height },
+        fisheye,
+      )
+      for (let index = 0; index < domeRingPaths.length; index++)
+        domeRingPaths[index]!.setAttribute('d', grid.rings[index] ?? '')
+      for (let index = 0; index < domeMeridianPaths.length; index++)
+        domeMeridianPaths[index]!.setAttribute('d', grid.meridians[index] ?? '')
+    }
+
+    const focusName = highlightFocus
+    const projections = new Map<string, ReturnType<typeof projectDomePoint>>()
+    for (const [name, motion] of nodeMotions) {
+      const meta = nodeMeta.get(name)
+      const element = nodeElements.get(name)
+      if (!meta || !element)
+        continue
+      const projected = projectDomePoint({ x: motion.x, y: motion.y }, projectionOptions)
+      projections.set(name, projected)
+      const isFocus = focusName === name
+      const isNeighbor = highlightNeighbors.has(name)
+      const highlightFactor = focusName && !isFocus && !isNeighbor
+        ? 0.34
+        : 1
+      const opacity = Math.min(1, projected.opacity * motion.alpha * highlightFactor)
+      const visible = projected.visible && opacity > 0.01 && !motion.leaving
+      const scaleFactor = graphNodeRadiusScale(meta.depth, meta.isRoot, searchMatches.has(name))
+      const scale = projected.scale * scaleFactor
+      const tiltFactor = isFocus
+        ? 0.15
+        : 1
+      const tiltX = projected.tiltX * tiltFactor
+      const tiltY = projected.tiltY * tiltFactor
+      const tilted = Math.abs(tiltX) > 0.35 || Math.abs(tiltY) > 0.35
+      element.style.transform = tilted
+        ? `translate3d(${projected.x.toFixed(2)}px,${projected.y.toFixed(2)}px,0) translate(-50%,-50%) perspective(1100px) rotateX(${tiltX.toFixed(1)}deg) rotateY(${tiltY.toFixed(1)}deg) scale(${scale.toFixed(3)})`
+        : `translate3d(${projected.x.toFixed(2)}px,${projected.y.toFixed(2)}px,0) translate(-50%,-50%) scale(${scale.toFixed(3)})`
+      element.style.opacity = opacity.toFixed(2)
+      element.style.zIndex = String(isFocus
+        ? 500
+        : meta.isRoot
+          ? 310
+          : Math.max(10, Math.round(200 - projected.radialDist * 120 - meta.depth * 14)))
+      element.style.pointerEvents = visible ? 'auto' : 'none'
+      element.classList.toggle('is-hovered', isFocus)
+      element.classList.toggle('is-neighbor', isNeighbor)
+      element.classList.toggle('is-dimmed', Boolean(focusName) && !isFocus && !isNeighbor)
+      element.classList.toggle('is-leaving', motion.leaving)
+    }
+
+    for (const [id, motion] of edgeMotions) {
+      const path = edgeElements.get(id)
       if (!path)
         continue
-      const source = graphPoint(edge.source, centerX, centerY, radius)
-      const target = graphPoint(edge.target, centerX, centerY, radius)
-      if (!source || !target)
+      const edge = motion.edge
+      const sourceMotion = nodeMotionFor(edge.source)
+      const targetMotion = nodeMotionFor(edge.target)
+      if (!sourceMotion || !targetMotion) {
+        path.style.opacity = '0'
         continue
-      const dx = target.x - source.x
-      const dy = target.y - source.y
-      const length = Math.hypot(dx, dy)
-      const curve = Math.min(42, length * 0.12)
-      const nx = length === 0
-        ? 0
-        : -dy / length
-      const ny = length === 0
-        ? 0
-        : dx / length
-      const mx = (source.x + target.x) / 2 + nx * curve
-      const my = (source.y + target.y) / 2 + ny * curve
-      path.setAttribute('d', `M ${source.x.toFixed(1)} ${source.y.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${target.x.toFixed(1)} ${target.y.toFixed(1)}`)
+      }
+      const sourceProjected = projections.get(edge.source)
+        ?? projectDomePoint({ x: sourceMotion.x, y: sourceMotion.y }, projectionOptions)
+      const targetProjected = projections.get(edge.target)
+        ?? projectDomePoint({ x: targetMotion.x, y: targetMotion.y }, projectionOptions)
+      const midpoint = projectDomePoint({
+        x: (sourceMotion.x + targetMotion.x) * 0.5,
+        y: (sourceMotion.y + targetMotion.y) * 0.5,
+      }, projectionOptions)
+      const controlX = midpoint.x * 2 - (sourceProjected.x + targetProjected.x) * 0.5
+      const controlY = midpoint.y * 2 - (sourceProjected.y + targetProjected.y) * 0.5
+      path.setAttribute('d', `M ${sourceProjected.x.toFixed(1)} ${sourceProjected.y.toFixed(1)} Q ${controlX.toFixed(1)} ${controlY.toFixed(1)} ${targetProjected.x.toFixed(1)} ${targetProjected.y.toFixed(1)}`)
+      const highlighted = highlightEdges.has(edge.id)
+      const endpointOpacity = Math.min(sourceProjected.opacity, targetProjected.opacity)
+      const baseOpacity = endpointOpacity * Math.min(sourceMotion.alpha, targetMotion.alpha) * motion.alpha
+      const opacity = focusName
+        ? highlighted
+          ? Math.min(0.85, baseOpacity * 1.7)
+          : baseOpacity * 0.25
+        : baseOpacity * 0.55
+      path.style.opacity = opacity.toFixed(2)
+      path.classList.toggle('is-highlighted', highlighted)
+      path.classList.toggle('is-dimmed', Boolean(focusName) && !highlighted)
     }
-    zoomLevel.textContent = `${Math.round(zoom * 100)}%`
+    zoomLevel.textContent = `${Math.round(cameraZoom.value * 100)}%`
+  }
+
+  function requestFrame(immediate = false): void {
+    if (destroyed)
+      return
+    if (reduceMotion) {
+      const now = performance.now()
+      advanceFrame(now, 0, true)
+      renderFrame()
+      stage.classList.add('is-settled')
+      if (immediate)
+        lastFrameTime = 0
+      return
+    }
+    if (animationFrame !== undefined)
+      return
+    stage.classList.remove('is-settled')
+    animationFrame = requestAnimationFrame(stepAnimation)
+  }
+
+  function stepAnimation(now: number): void {
+    animationFrame = undefined
+    if (destroyed)
+      return
+    const dt = lastFrameTime > 0
+      ? Math.min(48, Math.max(4, now - lastFrameTime))
+      : 16
+    lastFrameTime = now
+    const active = advanceFrame(now, dt, false)
+    renderFrame()
+    if (active) {
+      animationFrame = requestAnimationFrame(stepAnimation)
+    }
+    else {
+      lastFrameTime = 0
+      stage.classList.add('is-settled')
+    }
   }
 
   function edgeNeighbors(edge: GraphEdge, name: string): string | null {
@@ -368,38 +812,25 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
 
   function updateHighlight(): void {
     const focusName = hovered
-    const highlightedEdges = new Set<string>()
-    const neighborNames = new Set<string>()
+    highlightFocus = focusName
+    highlightEdges = new Set<string>()
+    highlightNeighbors = new Set<string>()
     if (focusName) {
       for (const edge of graph.edges) {
         const neighbor = edgeNeighbors(edge, focusName)
         if (!neighbor)
           continue
-        highlightedEdges.add(edge.id)
-        neighborNames.add(neighbor)
+        highlightEdges.add(edge.id)
+        highlightNeighbors.add(neighbor)
       }
     }
-    for (const [id, element] of edgeElements) {
-      const highlighted = highlightedEdges.has(id)
-      element.classList.toggle('is-highlighted', highlighted)
-      element.classList.toggle('is-dimmed', Boolean(focusName) && !highlighted)
-    }
-    for (const node of graph.nodes) {
-      const element = nodeElements.get(node.name)
-      if (!element)
-        continue
-      const isFocus = focusName === node.name
-      const isNeighbor = neighborNames.has(node.name)
-      element.classList.toggle('is-hovered', isFocus)
-      element.classList.toggle('is-neighbor', isNeighbor)
-      element.classList.toggle('is-dimmed', Boolean(focusName) && !isFocus && !isNeighbor)
-    }
     updateInspector(focusName)
+    requestFrame()
   }
 
   function updateInspector(focusName: string | null): void {
     const nodeName = focusName ?? rootName
-    const node = graph.nodes.find(item => item.name === nodeName)
+    const node = graph.nodes.find(item => item.name === nodeName) ?? nodeMeta.get(nodeName)
     if (!node) {
       inspector.hidden = true
       inspector.innerHTML = ''
@@ -456,21 +887,26 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
       updateHistoryButtons()
     }
     hovered = null
+    cameraTarget.x = 0
+    cameraTarget.y = 0
+    momentumX = 0
+    momentumY = 0
     rebuild()
     options.onFocusChange(rootName)
   }
 
   function updateZoom(delta: number): void {
-    zoom = Math.max(0.35, Math.min(2.6, zoom + delta))
-    renderGraph()
-    updateInspector(hovered)
+    cameraTarget.zoom = clamp(cameraTarget.zoom + delta, GRAPH_MIN_ZOOM, GRAPH_MAX_ZOOM)
+    requestFrame()
   }
 
   function resetView(): void {
-    panX = 0
-    panY = 0
-    zoom = 1
-    renderGraph()
+    cameraTarget.x = 0
+    cameraTarget.y = 0
+    cameraTarget.zoom = 1
+    momentumX = 0
+    momentumY = 0
+    requestFrame()
   }
 
   function updateSearchState(query: string, matches: ReadonlySet<string>): void {
@@ -488,6 +924,26 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
     }
     updateStats()
     updateHighlight()
+  }
+
+  function retargetLayout(): void {
+    const { width, height } = stageSize()
+    layout = new Map()
+    layoutWidth = 0
+    ensureLayout(width, height)
+    const now = performance.now()
+    for (const node of graph.nodes) {
+      const motion = nodeMotions.get(node.name)
+      const target = layout.get(node.name)
+      if (!motion || !target)
+        continue
+      motion.tx = target.x
+      motion.ty = target.y
+      motion.moveAt = now + (node.isRoot
+        ? 0
+        : moveDelay(node.depth))
+    }
+    requestFrame()
   }
 
   container.addEventListener('click', (event) => {
@@ -517,6 +973,8 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
         historyIndex--
         rootName = history[historyIndex]!
         hovered = null
+        cameraTarget.x = 0
+        cameraTarget.y = 0
         updateHistoryButtons()
         rebuild()
         options.onFocusChange(rootName)
@@ -525,6 +983,8 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
         historyIndex++
         rootName = history[historyIndex]!
         hovered = null
+        cameraTarget.x = 0
+        cameraTarget.y = 0
         updateHistoryButtons()
         rebuild()
         options.onFocusChange(rootName)
@@ -559,11 +1019,16 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
   })
 
   fisheyeInput.addEventListener('input', () => {
-    fisheye = Number(fisheyeInput.value)
-    if (!Number.isFinite(fisheye))
-      fisheye = 0
-    renderGraph()
+    const parsed = Number(fisheyeInput.value)
+    fisheyeTarget = Number.isFinite(parsed)
+      ? clamp(parsed, 0, 1.4)
+      : 0
+    requestFrame()
   })
+
+  function clampPan(value: number): number {
+    return clamp(value, -PAN_LIMIT, PAN_LIMIT)
+  }
 
   stage.addEventListener('pointerdown', (event) => {
     if (event.button !== 0)
@@ -575,10 +1040,13 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      panX,
-      panY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      lastTime: performance.now(),
+      moved: false,
     }
-    stage.classList.add('is-dragging')
+    momentumX = 0
+    momentumY = 0
     if (typeof stage.setPointerCapture === 'function')
       stage.setPointerCapture(event.pointerId)
   })
@@ -586,18 +1054,52 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
   function handlePointerMove(event: PointerEvent): void {
     if (!drag || event.pointerId !== drag.pointerId)
       return
-    panX = drag.panX + event.clientX - drag.startX
-    panY = drag.panY + event.clientY - drag.startY
-    renderGraph()
+    const dx = event.clientX - drag.startX
+    const dy = event.clientY - drag.startY
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < DRAG_THRESHOLD)
+        return
+      drag.moved = true
+      stage.classList.add('is-dragging')
+    }
+    const now = performance.now()
+    const elapsed = Math.max(8, now - drag.lastTime)
+    const stepX = event.clientX - drag.lastX
+    const stepY = event.clientY - drag.lastY
+    const zoom = Math.max(0.4, cameraZoom.value)
+    const panX = -stepX / zoom
+    const panY = -stepY / zoom
+    cameraTarget.x = clampPan(cameraTarget.x + panX)
+    cameraTarget.y = clampPan(cameraTarget.y + panY)
+    const scale = 16 / elapsed
+    momentumX = momentumX * 0.45 + panX * scale * 0.55
+    momentumY = momentumY * 0.45 + panY * scale * 0.55
+    drag.lastX = event.clientX
+    drag.lastY = event.clientY
+    drag.lastTime = now
+    requestFrame()
   }
 
   function endDrag(event: PointerEvent): void {
     if (!drag || event.pointerId !== drag.pointerId)
       return
+    const moved = drag.moved
     drag = null
     stage.classList.remove('is-dragging')
     if (typeof stage.releasePointerCapture === 'function' && stage.hasPointerCapture(event.pointerId))
       stage.releasePointerCapture(event.pointerId)
+    if (moved) {
+      const speed = Math.hypot(momentumX, momentumY)
+      if (speed > 26) {
+        momentumX = (momentumX / speed) * 26
+        momentumY = (momentumY / speed) * 26
+      }
+      requestFrame()
+    }
+    else {
+      momentumX = 0
+      momentumY = 0
+    }
   }
 
   stage.addEventListener('pointermove', handlePointerMove)
@@ -606,11 +1108,17 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
 
   stage.addEventListener('wheel', (event) => {
     event.preventDefault()
-    const factor = event.deltaY < 0
-      ? 1.12
-      : 1 / 1.12
-    zoom = Math.max(0.35, Math.min(2.6, zoom * factor))
-    renderGraph()
+    if (event.ctrlKey || event.metaKey) {
+      cameraTarget.zoom = clamp(cameraTarget.zoom * Math.exp(-event.deltaY * 0.0045), GRAPH_MIN_ZOOM, GRAPH_MAX_ZOOM)
+      requestFrame()
+      return
+    }
+    momentumX = 0
+    momentumY = 0
+    const scale = 1 / Math.max(0.5, cameraZoom.value)
+    cameraTarget.x = clampPan(cameraTarget.x + event.deltaX * scale)
+    cameraTarget.y = clampPan(cameraTarget.y + event.deltaY * scale)
+    requestFrame()
   }, { passive: false })
 
   stage.addEventListener('keydown', (event) => {
@@ -622,7 +1130,7 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
       event.preventDefault()
       historyForward.click()
     }
-    else if (event.key === '0') {
+    else if (event.key === '0' || event.key === 'Home') {
       event.preventDefault()
       resetView()
     }
@@ -637,9 +1145,7 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
     ? new ResizeObserver(() => {
         if (destroyed)
           return
-        layout = new Map()
-        layoutWidth = 0
-        renderGraph()
+        retargetLayout()
       })
     : null
   resizeObserver?.observe(stage)
@@ -651,6 +1157,10 @@ export function mountGraphView(container: HTMLElement, options: GraphViewOptions
   return {
     destroy(): void {
       destroyed = true
+      if (animationFrame !== undefined) {
+        cancelAnimationFrame(animationFrame)
+        animationFrame = undefined
+      }
       resizeObserver?.disconnect()
       container.innerHTML = ''
     },
