@@ -1072,6 +1072,54 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     }
   }
 
+  function renderActiveFilterChips(scope: 'home' | 'collection'): string {
+    const chips: string[] = []
+    const addChip = (key: string, label: string, value: string): void => {
+      chips.push(`<button type="button" class="ui-chip active-filter" data-action="clear-filter" data-scope="${scope}" data-key="${key}" aria-label="移除筛选 ${escapeHtml(label)}：${escapeHtml(value)}">${escapeHtml(label)}：${escapeHtml(value)} <span aria-hidden="true">×</span></button>`)
+    }
+    if (scope === 'home') {
+      if (homeQuery.trim() !== '')
+        addChip('query', '搜索', homeQuery.trim())
+      if (homeCategory)
+        addChip('category', '分类', homeCategory)
+      if (homeTag)
+        addChip('tag', '标签', homeTag)
+      if (homePalette)
+        addChip('palette', '色彩', homePalette)
+      if (homeLicense)
+        addChip('license', '许可', homeLicense)
+    }
+    else {
+      if (collectionQuery.trim() !== '')
+        addChip('query', '搜索', collectionQuery.trim())
+      if (collectionKind !== 'all') {
+        addChip('kind', '类型', collectionKind === 'icons'
+          ? '仅图标'
+          : '仅别名')
+      }
+      if (collectionCategory)
+        addChip('category', '分类', collectionCategory)
+      if (collectionTag)
+        addChip('tag', '标签', collectionTag)
+      if (collectionPalette)
+        addChip('palette', '色彩', collectionPalette)
+      if (collectionLicense)
+        addChip('license', '许可', collectionLicense)
+    }
+    if (chips.length === 0)
+      return ''
+    return `<div class="active-filters" data-role="active-filters" aria-label="当前筛选">${chips.join('')}</div>`
+  }
+
+  function renderHomeHeroActions(): string {
+    return `<div class="hero-actions" aria-label="快捷操作">
+      <a class="ui-button ui-button--primary" href="#/icons">浏览全部图标</a>
+      <a class="ui-button" href="#/manage">管理命名空间</a>
+      <a class="ui-button ui-button--ghost" href="draw/">打开 Draw</a>
+      <a class="ui-button ui-button--ghost" href="compose/">打开 Compose</a>
+    </div>`
+  }
+
   function renderHomeView(): void {
     if (data.namespaces.length === 0) {
       view.innerHTML = `<section class="hero">
@@ -1084,7 +1132,8 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     }
     view.innerHTML = `<section class="hero">
       <h1>命名空间</h1>
-      <p class="hero-lead">浏览 iconsome 的 Iconify 命名空间与图标，支持搜索、预览，并复制 <code>prefix:name</code> 引用或 SVG 源码。</p>
+      <p class="hero-lead">浏览 iconsome 的 Iconify 命名空间与图标，支持搜索、预览与复制引用；也可在浏览器本地创建、导入和编辑命名空间，再导出标准 Iconify JSON 落库。</p>
+      ${renderHomeHeroActions()}
       ${renderEditorEntries()}
       <div class="stats">
         <span class="stat"><strong>${data.namespaces.length}</strong> 个命名空间</span>
@@ -1092,7 +1141,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         <span class="stat"><strong>${data.aliasCount}</strong> 个别名</span>
       </div>
       <div class="search-box">
-        <input type="search" data-role="site-search" value="${escapeHtml(homeQuery)}" placeholder="搜索全部图标（名称 / 别名 / 分类 / 标签；支持 -排除与 \"短语\"）" aria-label="搜索全部图标" autocomplete="off" />
+        <input type="search" class="ui-input" data-role="site-search" value="${escapeHtml(homeQuery)}" placeholder="搜索全部图标（名称 / 别名 / 分类 / 标签；支持 -排除与 \"短语\"）" aria-label="搜索全部图标" autocomplete="off" />
       </div>
       ${renderHomeFilters()}
     </section>
@@ -1246,7 +1295,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       queryNote,
       ...filters,
     ].filter(Boolean).join(' · ')
-    container.innerHTML = `<div class="results-meta" data-role="results-meta" role="status" aria-live="polite">找到 ${results.length} 个图标${details
+    container.innerHTML = `${renderActiveFilterChips('home')}<div class="results-meta" data-role="results-meta" role="status" aria-live="polite">找到 ${results.length} 个图标${details
       ? ` · ${escapeHtml(details)}`
       : ''}</div>${renderIconGrid(results, true)}`
   }
@@ -1312,9 +1361,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       <h1>全部图标</h1>
       <p class="hero-lead">浏览全部命名空间的图标与别名，可按分类/标签筛选或输入关键词搜索。</p>
       <div class="search-box">
-        <input type="search" data-role="site-search" value="${escapeHtml(collectionQuery)}" placeholder="搜索全部图标（名称 / 别名 / prefix / 分类 / 标签；支持 -排除与 \"短语\"）" aria-label="搜索全部图标" autocomplete="off" />
+        <input type="search" class="ui-input" data-role="site-search" value="${escapeHtml(collectionQuery)}" placeholder="搜索全部图标（名称 / 别名 / prefix / 分类 / 标签；支持 -排除与 \"短语\"）" aria-label="搜索全部图标" autocomplete="off" />
       </div>
       ${renderCollectionFilters()}
+      <div data-role="collection-chips"></div>
       <div class="collection-toolbar" data-role="collection-kind-filters" role="group" aria-label="图标类型筛选">
         <button type="button" class="filter-chip" data-collection-kind="all" aria-pressed="false">全部</button>
         <button type="button" class="filter-chip" data-collection-kind="icons" aria-pressed="false">图标</button>
@@ -1383,6 +1433,9 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
         ? `匹配 ${results.length} / ${total} 个图标（${iconCount} 图标 + ${aliasCount} 别名）`
         : `共 ${data.iconCount + data.aliasCount} 个条目（${data.iconCount} 图标 + ${data.aliasCount} 别名 · ${data.namespaces.length} 个命名空间）`
     }
+    const chips = view.querySelector<HTMLElement>('[data-role="collection-chips"]')
+    if (chips)
+      chips.innerHTML = renderActiveFilterChips('collection')
     const container = view.querySelector<HTMLElement>('[data-role="collection-results"]')
     if (container)
       container.innerHTML = renderIconGrid(results, true)
@@ -1409,7 +1462,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
           : ''}
       </section>
       <div class="search-box">
-        <input type="search" data-role="site-search" value="${escapeHtml(namespaceQuery)}" placeholder="在 ${escapeHtml(namespace.prefix)} 中搜索（名称 / 别名 / 标签）" aria-label="在命名空间中搜索图标" autocomplete="off" />
+        <input type="search" class="ui-input" data-role="site-search" value="${escapeHtml(namespaceQuery)}" placeholder="在 ${escapeHtml(namespace.prefix)} 中搜索（名称 / 别名 / 标签）" aria-label="在命名空间中搜索图标" autocomplete="off" />
       </div>
       <div class="collection-toolbar" data-role="namespace-filters" role="group" aria-label="图标集合筛选">
         <button type="button" class="filter-chip" data-kind="all" aria-pressed="true">全部 (${namespace.entries.length})</button>
@@ -1472,8 +1525,9 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   }
 
   function renderIconGrid(icons: SiteIcon[], showNamespace: boolean): string {
-    if (icons.length === 0)
-      return '<p class="empty-hint">没有匹配的图标</p>'
+    if (icons.length === 0) {
+      return `<div class="ui-empty" role="status"><strong>没有匹配的图标</strong><span>可以调整搜索词或清除筛选条件后重试。</span></div>`
+    }
     return `<div class="icon-grid">${icons.map(icon => renderIconTile(icon, showNamespace)).join('')}</div>`
   }
 
@@ -1787,6 +1841,58 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       }
       catch (error) {
         manageError('切换隐藏', error)
+      }
+      return
+    }
+    if (action === 'clear-filter') {
+      const scope = actionElement?.getAttribute('data-scope')
+      const key = actionElement?.getAttribute('data-key')
+      if (scope === 'home') {
+        if (key === 'query') {
+          homeQuery = ''
+          const input = view.querySelector<HTMLInputElement>('[data-role="site-search"]')
+          if (input)
+            input.value = ''
+        }
+        else if (key === 'category') {
+          homeCategory = ''
+        }
+        else if (key === 'tag') {
+          homeTag = ''
+        }
+        else if (key === 'palette') {
+          homePalette = ''
+        }
+        else if (key === 'license') {
+          homeLicense = ''
+        }
+        refreshResults()
+        syncRouteQuery()
+      }
+      else if (scope === 'collection') {
+        if (key === 'query') {
+          collectionQuery = ''
+          const input = view.querySelector<HTMLInputElement>('[data-role="site-search"]')
+          if (input)
+            input.value = ''
+        }
+        else if (key === 'kind') {
+          collectionKind = 'all'
+        }
+        else if (key === 'category') {
+          collectionCategory = ''
+        }
+        else if (key === 'tag') {
+          collectionTag = ''
+        }
+        else if (key === 'palette') {
+          collectionPalette = ''
+        }
+        else if (key === 'license') {
+          collectionLicense = ''
+        }
+        refreshResults()
+        syncRouteQuery()
       }
       return
     }
