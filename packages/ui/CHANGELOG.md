@@ -1,5 +1,15 @@
 # @iconsome/ui
 
+## 0.3.0
+
+### Minor Changes
+
+- 3857164: 新增 `@iconsome/ui` 语义化设计令牌、明暗主题与 `.ui-*` 共享基础组件样式（`@iconsome/ui/styles.css`），三应用统一引入共享令牌并移除重复的根颜色变量定义。
+
+### Patch Changes
+
+- 60f4616: UI/UX 验收修复：提升浅色 muted 文本对比度，修复 compose ≤900px 顶栏堆叠与 ≤680px 工作区/画布溢出，修正 draw 深色下固定白底预览尺寸标签对比度，并补充验收记录与文档。
+
 ## 0.2.1
 
 ### Patch Changes

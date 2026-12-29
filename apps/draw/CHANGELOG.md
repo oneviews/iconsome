@@ -1,5 +1,20 @@
 # @iconsome/draw
 
+## 0.17.0
+
+### Minor Changes
+
+- 715e16a: 新增 draw 快捷键速查对话框（`?` 键 / 顶栏按钮打开，分组展示模式工具/编辑/文件视图快捷键，`.ui-kbd`、Esc/遮罩/关闭与焦点归还、移动端布局），补充 shortcuts 单测与 README。
+- be2e4b8: draw 编辑器视觉与信息层级精修：关键面板/按钮/输入/弹窗/空状态切换到 `--ui-*` 语义令牌与统一焦点环，优化顶栏/工具轨/左坞/检查器（320px、分隔/密度）/状态栏/空状态与窄屏抽屉/触控尺寸。
+
+### Patch Changes
+
+- 3857164: 新增 `@iconsome/ui` 语义化设计令牌、明暗主题与 `.ui-*` 共享基础组件样式（`@iconsome/ui/styles.css`），三应用统一引入共享令牌并移除重复的根颜色变量定义。
+- 60f4616: UI/UX 验收修复：提升浅色 muted 文本对比度，修复 compose ≤900px 顶栏堆叠与 ≤680px 工作区/画布溢出，修正 draw 深色下固定白底预览尺寸标签对比度，并补充验收记录与文档。
+- Updated dependencies [3857164]
+- Updated dependencies [60f4616]
+  - @iconsome/ui@0.3.0
+
 ## 0.16.0
 
 ### Minor Changes

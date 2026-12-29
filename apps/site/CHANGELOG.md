@@ -1,5 +1,20 @@
 # @iconsome/site
 
+## 0.12.0
+
+### Minor Changes
+
+- 3961e70: 命名空间管理工作台 UX 升级：共享 `<dialog>` 确认弹窗替换原生 confirm、字段级内联校验、Iconify JSON/SVG 导入预览确认、导出与 CLI 落库卡片、危险区隔离及移动端表单/表格/按钮触控优化。
+- 7da7ef3: 站点门户与详情体验升级：首页快捷操作与 hero 层级、首页/集合页可移除 active filter chips、共享 `.ui-empty` 空状态、`.ui-input` 搜索框、共享令牌焦点环与 ≤640px 全屏弹窗/筛选栏响应式布局。
+
+### Patch Changes
+
+- 3857164: 新增 `@iconsome/ui` 语义化设计令牌、明暗主题与 `.ui-*` 共享基础组件样式（`@iconsome/ui/styles.css`），三应用统一引入共享令牌并移除重复的根颜色变量定义。
+- 60f4616: UI/UX 验收修复：提升浅色 muted 文本对比度，修复 compose ≤900px 顶栏堆叠与 ≤680px 工作区/画布溢出，修正 draw 深色下固定白底预览尺寸标签对比度，并补充验收记录与文档。
+- Updated dependencies [3857164]
+- Updated dependencies [60f4616]
+  - @iconsome/ui@0.3.0
+
 ## 0.11.0
 
 ### Minor Changes
