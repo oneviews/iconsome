@@ -129,3 +129,43 @@
 - [apps/compose/README.md](../apps/compose/README.md)、[apps/site/README.md](../apps/site/README.md)
 - [packages/ui/README.md](../packages/ui/README.md)
 - [NAMESPACE_CRUD_PLAN.md](NAMESPACE_CRUD_PLAN.md)
+
+## 附录 A：三应用 UI 现状审计与视觉回归基线（M48）
+
+### 验收矩阵（每个页面/弹窗均需覆盖）
+
+| 应用 | 关键页面/状态 | 浅色 | 深色 | 375px | 768px | 1280px | 1440px |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| site | 首页、`#/icons`、`#/<prefix>`、图标详情弹窗、`#/manage`、`#/manage/<prefix>` | □ | □ | □ | □ | □ | □ |
+| draw | 空白工作区、已打开图标、整体/节点模式、左坞展开/收起、检查器 tabs、导出/toast、快捷键/确认弹窗 | □ | □ | □ | □ | □ | □ |
+| compose | 空画布、多图层/分组、表达式面板、图标库、检查器、导出菜单、toast/确认弹窗 | □ | □ | □ | □ | □ | □ |
+| 共享 | 顶栏应用切换、主题切换、按钮/字段/chip/tabs/empty/skeleton/dialog | □ | □ | □ | □ | □ | □ |
+
+### 初始审计发现（M48 基线，待 M49–M52 逐项关闭）
+
+| ID | 应用 | 问题 | 计划关闭 |
+| --- | --- | --- | --- |
+| S-01 | site | 管理台删除仍使用原生 `window.confirm`，无统一确认弹窗/影响说明 | M49 #294 |
+| S-02 | site | 管理台表单校验错误通过 toast 呈现，缺少字段级内联错误与 aria 描述 | M49 #294 |
+| S-03 | site | 导入 JSON/SVG 无预览统计与冲突确认步骤 | M49 #294 |
+| S-04 | site | 筛选区在窄屏换行拥挤，缺少 active filter chips 与结果计数引导 | M49 #291 |
+| S-05 | site | 图标详情弹窗信息平铺、移动端全屏/焦点陷阱需复核 | M49 #291 |
+| D-01 | draw | 仍有硬编码颜色/尺寸（如 `.icon-content`、部分覆盖样式）未消费共享令牌 | M50 #290 |
+| D-02 | draw | 检查器区块长、分组折叠与密度不均；左工具轨缺少快捷键速查入口 | M50 #290/#289 |
+| D-03 | draw | 空工作区/首次使用引导与错误状态文案不统一 | M50 #290/#289 |
+| C-01 | compose | 仅约 900px 单一断点，窄屏抽屉/折叠不完整 | M51 #295 |
+| C-02 | compose | 图层列表拖拽/锁定/隐藏反馈与空状态不足 | M51 #296 |
+| C-03 | compose | 表达式帮助/错误与导出菜单分组层级可读性不足 | M51 #296 |
+| X-01 | 共享 | 现有 `!important` 19 处（`[hidden]`、reduced-motion、个别覆盖）已加注释豁免，需逐步收敛 | M49–M51 |
+| X-02 | 共享 | 三个应用尚未迁移到 `.ui-*` 组件类，仅完成令牌接入 | M49–M51 |
+
+### 视觉/可访问性检查清单
+
+1. 375/768/1280/1440 宽度与浅/深色下无横向溢出、无遮挡操作。
+2. 所有交互元素 `:focus-visible` 可见，Tab 顺序合理，弹窗焦点陷阱/返回正确。
+3. 文本/控件对比度满足 WCAG AA；状态不单靠颜色表达。
+4. 触控目标 ≥ 44px（粗指针/窄屏），tooltip/aria-label 完整。
+5. `prefers-reduced-motion` 生效；无超过 5s 的强制动画。
+6. 破坏性操作走共享 confirm dialog，错误/空/加载/成功状态齐全且文案一致。
+7. `pnpm lint`（含 `lint:css`）通过；无新增硬编码颜色/!important/ID 样式；CSS 规范与 `stylelint.config.mjs` 一致。
+8. 每个里程碑 PR 记录浅/深色 × 断点截图与结论；M52 统一复核。

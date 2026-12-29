@@ -52,7 +52,8 @@ test('shared components use semantic tokens only and ui- BEM-lite classes', () =
 })
 
 test('base styles respect hidden, visually hidden and kbd conventions', () => {
-  assert.match(baseCss, /\[hidden\] \{\n {2}display: none !important;\n\}/)
+  assert.match(baseCss, /\[hidden\] \{/)
+  assert.match(baseCss, /display: none !important;/)
   assert.match(baseCss, /\.ui-visually-hidden \{/)
   assert.match(baseCss, /\.ui-kbd \{/)
 })

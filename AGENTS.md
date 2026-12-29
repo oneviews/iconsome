@@ -209,7 +209,7 @@ site     ──▶ iconify, lexicon, expression, ui
   - 落盘 UI/UX 设计计划、CSS 规范与看板编排（[#288](https://github.com/oneviews/iconsome/issues/288)）· 随规划 PR 合并
   - M48 UI/UX 设计基座
     - `@iconsome/ui` 设计令牌与共享组件基座（[#293](https://github.com/oneviews/iconsome/issues/293)）· ✅ 已完成
-    - CSS 质量门禁与三应用视觉基线（[#292](https://github.com/oneviews/iconsome/issues/292)）· ⏳ 待开始
+    - CSS 质量门禁与三应用视觉基线（[#292](https://github.com/oneviews/iconsome/issues/292)）· ✅ 已完成
   - M49 站点体验升级
     - 站点门户/集合/详情体验升级（[#291](https://github.com/oneviews/iconsome/issues/291)）· ⏳ 待开始
     - 命名空间管理工作台 UX 升级（[#294](https://github.com/oneviews/iconsome/issues/294)）· ⏳ 待开始

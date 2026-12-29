@@ -4,6 +4,7 @@
 
 html,
 body,
+/* stylelint-disable-next-line selector-max-id -- legacy #app root selector */
 #app {
   height: 100%;
   margin: 0;
@@ -116,11 +117,6 @@ button {
   border-radius: 6px;
 }
 
-.tool-button.is-active {
-  color: var(--accent-strong);
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-}
 
 .doc-indicator {
   display: flex;
@@ -177,12 +173,6 @@ button {
   border-color: var(--danger-border);
 }
 
-.workspace {
-  display: grid;
-  flex: 1;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  min-height: 0;
-}
 
 .canvas-panel {
   display: flex;
@@ -498,7 +488,7 @@ button {
 
 .tool-button:disabled {
   cursor: not-allowed;
-  opacity: 0.45;
+  opacity: 45%;
 }
 
 .tool-button:disabled:hover {
@@ -752,9 +742,9 @@ select.prop-input {
 }
 
 .tool-button.is-active {
-  color: var(--accent-strong, var(--accent-strong));
-  background: var(--accent-soft, var(--accent-soft));
-  border-color: var(--accent, #2563eb);
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 
 .canvas-stage[data-tool='rect'],
@@ -780,9 +770,13 @@ select.prop-input {
   *,
   *::before,
   *::after {
+    /* stylelint-disable-next-line declaration-no-important -- legacy accessibility/override exception */
     animation-duration: 0.01ms !important;
+    /* stylelint-disable-next-line declaration-no-important -- legacy accessibility/override exception */
     animation-iteration-count: 1 !important;
+    /* stylelint-disable-next-line declaration-no-important -- legacy accessibility/override exception */
     transition-duration: 0.01ms !important;
+    /* stylelint-disable-next-line declaration-no-important -- legacy accessibility/override exception */
     scroll-behavior: auto !important;
   }
 }.icon-content {
@@ -1000,7 +994,7 @@ select.prop-input {
 }
 
 .element-row.is-hidden {
-  opacity: 0.55;
+  opacity: 55%;
 }
 
 .element-row.is-drop-target {
@@ -1317,6 +1311,7 @@ select.prop-input {
 
 /* M34 four-region layout: topbar / left rail+dock / canvas / inspector / status bar */
 .draw-app [hidden] {
+  /* stylelint-disable-next-line declaration-no-important -- legacy accessibility/override exception */
   display: none !important;
 }
 
@@ -1380,7 +1375,9 @@ select.prop-input {
 }
 
 .export-menu-trigger {
+  /* stylelint-disable-next-line declaration-no-important -- legacy accessibility/override exception */
   padding-right: 7px !important;
+  /* stylelint-disable-next-line declaration-no-important -- legacy accessibility/override exception */
   padding-left: 7px !important;
   margin-left: -1px;
   border-top-left-radius: 0;
@@ -1922,12 +1919,12 @@ select.prop-input {
 
 @keyframes toast-in {
   from {
-    opacity: 0;
+    opacity: 0%;
     transform: translateY(4px);
   }
 
   to {
-    opacity: 1;
+    opacity: 100%;
     transform: translateY(0);
   }
 }
