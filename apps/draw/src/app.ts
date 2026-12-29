@@ -278,6 +278,7 @@ export class DrawApp {
   private readonly docPropsEl: HTMLElement
   private readonly elementPropsEl: HTMLElement
   private readonly confirmEl: HTMLElement
+  private readonly shortcutDialogEl: HTMLDialogElement
   private readonly stageEl: HTMLElement
   private readonly viewportSvg: SVGSVGElement
   private readonly zoomValueEl: HTMLElement
@@ -398,6 +399,7 @@ export class DrawApp {
     this.docPropsEl = this.query('[data-role="doc-props"]')
     this.elementPropsEl = this.query('[data-role="element-props"]')
     this.confirmEl = this.query('[data-role="confirm"]')
+    this.shortcutDialogEl = this.query<HTMLDialogElement>('[data-role="shortcut-dialog"]')
     this.stageEl = this.query('[data-role="stage"]')
     this.viewportSvg = this.query<SVGSVGElement>('[data-role="viewport"]')
     this.zoomValueEl = this.query('[data-role="zoom-value"]')
@@ -531,6 +533,17 @@ export class DrawApp {
         this.closeExportMenu()
       if (!this.keylineMenuEl.hidden && !target?.closest('.keyline-menu-wrap'))
         this.closeKeylineMenu()
+    })
+    this.shortcutDialogEl.addEventListener('click', (event) => {
+      const target = event.target instanceof Element
+        ? event.target
+        : null
+      if (target === this.shortcutDialogEl || target?.closest('[data-action="close-shortcuts"]'))
+        this.closeShortcuts()
+    })
+    this.shortcutDialogEl.addEventListener('cancel', (event) => {
+      event.preventDefault()
+      this.closeShortcuts()
     })
     this.themeToggleEl.addEventListener('click', () => {
       this.themePreference = nextSiteThemePreference(this.themePreference)
@@ -687,6 +700,28 @@ export class DrawApp {
     this.updateToolUi()
   }
 
+  private openShortcuts(): void {
+    if (typeof this.shortcutDialogEl.showModal === 'function') {
+      if (!this.shortcutDialogEl.open)
+        this.shortcutDialogEl.showModal()
+    }
+    else {
+      this.shortcutDialogEl.setAttribute('open', '')
+    }
+    this.shortcutDialogEl.querySelector<HTMLElement>('[data-action="close-shortcuts"]')?.focus()
+  }
+
+  private closeShortcuts(): void {
+    if (typeof this.shortcutDialogEl.close === 'function') {
+      if (this.shortcutDialogEl.open)
+        this.shortcutDialogEl.close()
+    }
+    else if (this.shortcutDialogEl.hasAttribute('open')) {
+      this.shortcutDialogEl.removeAttribute('open')
+    }
+    this.root.querySelector<HTMLElement>('[data-action="open-shortcuts"]')?.focus()
+  }
+
   private async handleAction(action: string): Promise<void> {
     switch (action) {
       case 'new':
@@ -730,6 +765,12 @@ export class DrawApp {
         break
       case 'toggle-inspector':
         this.toggleInspector()
+        break
+      case 'open-shortcuts':
+        this.openShortcuts()
+        break
+      case 'close-shortcuts':
+        this.closeShortcuts()
         break
     }
   }
@@ -1607,10 +1648,22 @@ export class DrawApp {
       return
     }
 
+    if (this.shortcutDialogEl.open) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        this.closeShortcuts()
+      }
+      return
+    }
     const target = event.target instanceof HTMLElement
       ? event.target
       : null
     const typing = target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+    if (!typing && event.key === '?' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault()
+      this.openShortcuts()
+      return
+    }
     if (event.key === ' ' && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
       if (this.confirmEl.hidden) {
         event.preventDefault()

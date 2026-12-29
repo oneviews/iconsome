@@ -89,3 +89,8 @@ pnpm --filter @iconsome/draw preview  # 预览构建产物
 - draw 统一在应用样式前引入 `@iconsome/ui/styles.css`，关键面板/按钮/输入/弹窗/空状态消费 `--ui-*` 令牌与 `--ui-focus-ring`，移除顶栏/主按钮/危险按钮/退出确认弹窗中的硬编码主要颜色。
 - 顶栏、左工具轨、左坞、画布容器、右侧检查器（宽度 320px、panel 分隔线、可读标题、输入控件高度与 focus 态）、底部状态栏（32px/统一间距）、toast、modal、empty-state 统一视觉层级与密度。
 - 新增全局 `:focus-visible` 焦点环、状态栏/面板滚动优化与 ≤899px/≤600px 抽屉宽度与 44px 触控尺寸适配。
+
+## M50 快捷键、引导与可访问性（摘要）
+
+- 顶栏新增「快捷键 ?」按钮，`?` 键打开原生 `<dialog>` 快捷键速查面板（按 模式与工具 / 编辑与变换 / 文件与视图 分组，`.ui-kbd` 展示键位，Esc/遮罩/关闭按钮关闭并归还焦点）；输入框聚焦时不触发单键快捷键。
+- 速查数据与渲染在 `src/shortcuts.ts` 中可单测；对话框使用共享令牌、`aria-labelledby`、`aria-haspopup="dialog"` 与移动端单列布局。

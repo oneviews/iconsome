@@ -36,6 +36,7 @@ export function renderTopBarHtml(): string {
           <button type="button" role="menuitem" data-action="open-export-tab">导出设置…</button>
         </div>
       </div>
+      <button type="button" class="tool-button compact shortcut-help-button" data-action="open-shortcuts" title="快捷键速查（?）" aria-haspopup="dialog">快捷键 ?</button>
       <button type="button" class="tool-button compact theme-toggle" data-role="theme-toggle" aria-label="切换主题">主题：跟随系统</button>
     </div>
   </header>`
