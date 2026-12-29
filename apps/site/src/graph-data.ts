@@ -47,6 +47,250 @@ export const GRAPH_DEFAULT_LEVELS = 2
 export const GRAPH_DEFAULT_BRANCH_LIMIT = 6
 export const GRAPH_DEFAULT_MAX_NODES = 96
 export const GRAPH_DEFAULT_EXPANSION_LIMIT = 24
+export const GRAPH_DEFAULT_DOME = 0.85
+export const GRAPH_MIN_ZOOM = 0.55
+export const GRAPH_MAX_ZOOM = 1.85
+
+export interface SpringConfig {
+  omega: number
+  zeta: number
+  posEpsilon?: number
+  velEpsilon?: number
+}
+
+export interface SpringState {
+  value: number
+  velocity: number
+}
+
+export const GRAPH_CAMERA_SPRING: SpringConfig = {
+  omega: 9.2,
+  zeta: 0.91,
+  posEpsilon: 0.08,
+  velEpsilon: 0.4,
+}
+
+export const GRAPH_NODE_SPRING: SpringConfig = {
+  omega: 8.6,
+  zeta: 1,
+  posEpsilon: 0.08,
+  velEpsilon: 0.4,
+}
+
+/** Advances a damped harmonic oscillator analytically, returning false once settled. */
+export function stepSpring(
+  state: SpringState,
+  target: number,
+  dtMs: number,
+  config: SpringConfig = GRAPH_NODE_SPRING,
+): boolean {
+  const posEpsilon = config.posEpsilon ?? 0.08
+  const velEpsilon = config.velEpsilon ?? 0.4
+  const displacement = state.value - target
+  const velocity = state.velocity
+  if (Math.abs(displacement) <= posEpsilon && Math.abs(velocity) <= velEpsilon) {
+    state.value = target
+    state.velocity = 0
+    return false
+  }
+  if (dtMs <= 0)
+    return true
+  const seconds = dtMs * 0.001
+  const { omega, zeta } = config
+  let nextDisplacement: number
+  let nextVelocity: number
+  if (Math.abs(zeta - 1) < 1e-4) {
+    const decay = Math.exp(-omega * seconds)
+    const c1 = displacement
+    const c2 = velocity + omega * displacement
+    nextDisplacement = (c1 + c2 * seconds) * decay
+    nextVelocity = (c2 - omega * (c1 + c2 * seconds)) * decay
+  }
+  else if (zeta < 1) {
+    const damped = omega * Math.sqrt(1 - zeta * zeta)
+    const decay = Math.exp(-zeta * omega * seconds)
+    const cos = Math.cos(damped * seconds)
+    const sin = Math.sin(damped * seconds)
+    const c1 = displacement
+    const c2 = (velocity + zeta * omega * displacement) / damped
+    nextDisplacement = decay * (c1 * cos + c2 * sin)
+    nextVelocity = decay * ((c2 * damped - c1 * zeta * omega) * cos - (c1 * damped + c2 * zeta * omega) * sin)
+  }
+  else {
+    const root = Math.sqrt(zeta * zeta - 1)
+    const r1 = -zeta * omega + omega * root
+    const r2 = -zeta * omega - omega * root
+    const c2 = (velocity - r2 * displacement) / (r1 - r2)
+    const c1 = displacement - c2
+    const e1 = Math.exp(r1 * seconds)
+    const e2 = Math.exp(r2 * seconds)
+    nextDisplacement = c1 * e1 + c2 * e2
+    nextVelocity = c1 * r1 * e1 + c2 * r2 * e2
+  }
+  if (Math.abs(nextDisplacement) <= posEpsilon && Math.abs(nextVelocity) <= velEpsilon) {
+    state.value = target
+    state.velocity = 0
+    return false
+  }
+  state.value = target + nextDisplacement
+  state.velocity = nextVelocity
+  return true
+}
+
+export interface DomeProjectionOptions {
+  width: number
+  height: number
+  cameraX: number
+  cameraY: number
+  zoom: number
+  dome: number
+}
+
+export interface DomeProjection {
+  x: number
+  y: number
+  scale: number
+  tiltX: number
+  tiltY: number
+  radialDist: number
+  opacity: number
+  visible: boolean
+}
+
+/** Projects a world-space graph point onto a 3D dome, matching the icones fisheye model. */
+export function projectDomePoint(
+  point: { x: number, y: number },
+  options: DomeProjectionOptions,
+): DomeProjection {
+  const centerX = options.width * 0.5
+  const centerY = options.height * 0.5
+  const zoom = Math.max(0.05, options.zoom)
+  const sx = (point.x - options.cameraX) * zoom
+  const sy = (point.y - options.cameraY) * zoom
+  const dome = Math.max(0, options.dome)
+  const radiusX = Math.max(options.width * 0.56, 220)
+  const radiusY = Math.max(options.height * 0.56, 180)
+  if (dome <= 0.01) {
+    const x = centerX + sx
+    const y = centerY + sy
+    return {
+      x,
+      y,
+      scale: Math.max(0.45, Math.min(1.6, zoom)),
+      tiltX: 0,
+      tiltY: 0,
+      radialDist: Math.hypot(sx / radiusX, sy / radiusY),
+      opacity: 1,
+      visible: x > -96 && x < options.width + 96 && y > -96 && y < options.height + 96,
+    }
+  }
+  const extendedX = radiusX * 1.08
+  const extendedY = radiusY * 1.08
+  const nx = sx / extendedX
+  const ny = sy / extendedY
+  const distance = Math.hypot(nx, ny)
+  const zoomScale = zoom ** 0.42
+  if (distance < 1e-6) {
+    return {
+      x: centerX,
+      y: centerY,
+      scale: Math.min(1.45, (1 + dome * 0.1) * zoomScale),
+      tiltX: 0,
+      tiltY: 0,
+      radialDist: 0,
+      opacity: 1,
+      visible: true,
+    }
+  }
+  const radialDist = ((dome + 1) * distance) / (dome * distance + 1)
+  const inverse = 1 / distance
+  const dx = nx * inverse
+  const dy = ny * inverse
+  const x = centerX + dx * radialDist * radiusX
+  const y = centerY + dy * radialDist * radiusY
+  const scaleBoost = 1 + dome * 0.1
+  const falloff = (1 / (dome * distance * 0.62 + 1)) ** 0.62
+  const scale = Math.max(0.42, Math.min(1.45, scaleBoost * falloff * zoomScale))
+  const tiltBase = distance > 0.24
+    ? distance - 0.24
+    : 0
+  const tilt = Math.min(18, tiltBase * dome * 8.5)
+  const tiltX = dy * tilt
+  const tiltY = -dx * tilt
+  const opacity = distance <= 1.55
+    ? 1
+    : Math.max(0, 1 - (distance - 1.55) / 0.9)
+  return {
+    x,
+    y,
+    scale,
+    tiltX,
+    tiltY,
+    radialDist,
+    opacity,
+    visible: opacity > 0.03 && x > -72 && x < options.width + 72 && y > -72 && y < options.height + 72,
+  }
+}
+
+/** Generates projected dome latitude rings and longitude meridian paths in SVG path syntax. */
+export function layoutDomeGrid(
+  camera: { x: number, y: number, zoom: number },
+  size: { width: number, height: number },
+  dome: number,
+): { rings: string[], meridians: string[] } {
+  const rings: string[] = []
+  const meridians: string[] = []
+  for (const radius of [
+    146,
+    282,
+    418,
+    554,
+    690,
+  ]) {
+    let path = ''
+    for (let step = 0; step <= 28; step++) {
+      const angle = (step / 28) * Math.PI * 2
+      const projected = projectDomePoint(
+        { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius },
+        {
+          width: size.width,
+          height: size.height,
+          cameraX: camera.x,
+          cameraY: camera.y,
+          zoom: camera.zoom,
+          dome,
+        },
+      )
+      path += step === 0
+        ? `M ${projected.x.toFixed(1)} ${projected.y.toFixed(1)}`
+        : ` L ${projected.x.toFixed(1)} ${projected.y.toFixed(1)}`
+    }
+    rings.push(`${path} Z`)
+  }
+  for (let index = 0; index < 8; index++) {
+    const angle = (index / 8) * Math.PI
+    let path = ''
+    for (let step = -6; step <= 6; step++) {
+      const distance = (step / 6) * 720
+      const projected = projectDomePoint(
+        { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance },
+        {
+          width: size.width,
+          height: size.height,
+          cameraX: camera.x,
+          cameraY: camera.y,
+          zoom: camera.zoom,
+          dome,
+        },
+      )
+      path += step === -6
+        ? `M ${projected.x.toFixed(1)} ${projected.y.toFixed(1)}`
+        : ` L ${projected.x.toFixed(1)} ${projected.y.toFixed(1)}`
+    }
+    meridians.push(path)
+  }
+  return { rings, meridians }
+}
 
 /** Builds a bounded multi-hop relation neighborhood around the root icon. */
 export function buildGraphData(options: GraphBuildOptions): GraphData {
@@ -168,7 +412,7 @@ export function layoutGraphNodes(
   if (!graph.root || graph.nodes.length === 0)
     return positions
   const maxDepth = Math.max(1, ...graph.nodes.map(node => node.depth))
-  const maxRadius = Math.max(80, Math.min(width, height) / 2 - 70)
+  const maxRadius = Math.max(120, Math.min(width * 0.4, height * 0.62))
   const byDepth = new Map<number, GraphNode[]>()
   for (const node of graph.nodes) {
     const list = byDepth.get(node.depth) ?? []

@@ -1276,7 +1276,7 @@ code {
   fill: none;
   stroke-linecap: round;
   opacity: 45%;
-  transition: opacity 0.16s ease, stroke-width 0.16s ease;
+  transition: stroke-width 0.16s ease;
 }
 
 .graph-edge.edge-semantic {
@@ -1296,12 +1296,27 @@ code {
 }
 
 .graph-edge.is-highlighted {
-  opacity: 100%;
   stroke-width: 2;
 }
 
-.graph-edge.is-dimmed {
-  opacity: 10%;
+.dome-meridians,
+.dome-rings {
+  pointer-events: none;
+}
+
+.dome-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ui-color-accent) 28%, var(--ui-color-border));
+  stroke-width: 0.7;
+  stroke-dasharray: 2 5;
+  opacity: 55%;
+}
+
+.dome-ring {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ui-color-accent) 34%, var(--ui-color-border));
+  stroke-width: 0.85;
+  opacity: 60%;
 }
 
 .graph-nodes {
@@ -1324,7 +1339,9 @@ code {
   background: var(--ui-color-surface);
   border: 1px solid var(--ui-color-border);
   border-radius: var(--ui-radius-md);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+  transform-origin: center;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  will-change: transform, opacity;
 }
 
 .graph-node:hover,
@@ -1351,8 +1368,8 @@ code {
   border-color: var(--ui-color-accent-border);
 }
 
-.graph-node.is-dimmed {
-  opacity: 25%;
+.graph-node.is-leaving {
+  pointer-events: none;
 }
 
 .graph-node-icon {

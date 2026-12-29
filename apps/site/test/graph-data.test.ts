@@ -2,7 +2,16 @@ import type { RelationIndex } from '@iconsome/iconify/relation-types'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { encodeVisualRows } from '@iconsome/iconify/relation-visual'
-import { applyFisheye, buildGraphData, layoutGraphNodes } from '../src/graph-data.ts'
+import {
+  applyFisheye,
+  buildGraphData,
+  GRAPH_CAMERA_SPRING,
+  GRAPH_NODE_SPRING,
+  layoutDomeGrid,
+  layoutGraphNodes,
+  projectDomePoint,
+  stepSpring,
+} from '../src/graph-data.ts'
 import { createRelationEngine } from '../src/relations.ts'
 
 function rowsFromPoints(points: Array<[number, number]>): Uint16Array {
@@ -150,4 +159,62 @@ test('lays out graph nodes deterministically and supports fisheye scaling', () =
   assert.ok(projected.x > 100)
   assert.equal(projected.y, 0)
   assert.deepEqual(applyFisheye({ x: 100, y: 0 }, 0), { x: 100, y: 0 })
+})
+
+test('damped spring settles analytically for camera and critical node configs', () => {
+  for (const config of [GRAPH_CAMERA_SPRING, GRAPH_NODE_SPRING]) {
+    const state = { value: 0, velocity: 0 }
+    let active = true
+    for (let step = 0; step < 240 && active; step++)
+      active = stepSpring(state, 100, 16, config)
+    assert.equal(active, false)
+    assert.equal(state.value, 100)
+    assert.equal(state.velocity, 0)
+  }
+  const moving = { value: 0, velocity: 0 }
+  assert.equal(stepSpring(moving, 100, 16, GRAPH_NODE_SPRING), true)
+  assert.ok(moving.value > 0 && moving.value < 100)
+  assert.equal(stepSpring({ value: 5, velocity: 0 }, 5, 16, GRAPH_NODE_SPRING), false)
+})
+
+test('projects graph points onto a 3D dome with tilt, scale falloff, and visibility', () => {
+  const base = {
+    width: 1000,
+    height: 600,
+    cameraX: 0,
+    cameraY: 0,
+    zoom: 1,
+  }
+  const flat = projectDomePoint({ x: 300, y: 0 }, { ...base, dome: 0 })
+  assert.equal(flat.x, 800)
+  assert.equal(flat.y, 300)
+  assert.equal(flat.tiltX, 0)
+  assert.equal(flat.tiltY, 0)
+
+  const center = projectDomePoint({ x: 0, y: 0 }, { ...base, dome: 0.85 })
+  assert.ok(Math.abs(center.x - 500) < 0.001)
+  assert.ok(Math.abs(center.y - 300) < 0.001)
+  assert.equal(center.tiltX, 0)
+  assert.equal(center.tiltY, 0)
+
+  const near = projectDomePoint({ x: 120, y: 60 }, { ...base, dome: 0.85 })
+  const far = projectDomePoint({ x: 1200, y: 0 }, { ...base, dome: 0.85 })
+  assert.ok(near.tiltX !== 0 || near.tiltY !== 0)
+  assert.ok(far.x < 500 + 1200)
+  assert.ok(far.scale < near.scale)
+  assert.ok(far.opacity < 1)
+  assert.equal(far.visible, false)
+  assert.ok(projectDomePoint({ x: 120, y: 60 }, { ...base, dome: 0.85 }).visible)
+})
+
+test('generates dome grid rings and meridian paths that follow camera projection', () => {
+  const grid = layoutDomeGrid({ x: 0, y: 0, zoom: 1 }, { width: 1000, height: 600 }, 0.85)
+  assert.equal(grid.rings.length, 5)
+  assert.equal(grid.meridians.length, 8)
+  assert.ok(grid.rings.every(path => path.startsWith('M ') && path.endsWith(' Z')))
+  assert.ok(grid.meridians.every(path => path.startsWith('M ') && path.includes(' L ')))
+  const shifted = layoutDomeGrid({ x: 80, y: 0, zoom: 1 }, { width: 1000, height: 600 }, 0.85)
+  assert.notDeepEqual(grid.rings, shifted.rings)
+  const flat = layoutDomeGrid({ x: 0, y: 0, zoom: 1 }, { width: 1000, height: 600 }, 0)
+  assert.notDeepEqual(grid.rings, flat.rings)
 })
