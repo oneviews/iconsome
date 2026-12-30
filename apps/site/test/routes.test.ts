@@ -121,29 +121,29 @@ test('parses and builds namespace management routes', () => {
 })
 
 test('parses and builds graph view query on namespace routes', () => {
-  assert.deepEqual(parseSiteHash('#/one?view=graph'), {
+  assert.deepEqual(parseSiteHash('#/carbon?view=graph'), {
     view: 'namespace',
-    prefix: 'one',
+    prefix: 'carbon',
     query: { view: 'graph' },
   })
-  assert.deepEqual(parseSiteHash('#/one/checkmark?s=check&view=graph'), {
+  assert.deepEqual(parseSiteHash('#/carbon/checkmark?s=check&view=graph'), {
     view: 'namespace',
-    prefix: 'one',
+    prefix: 'carbon',
     icon: 'checkmark',
     query: { s: 'check', view: 'graph' },
   })
   assert.equal(
     buildSiteHash({
       view: 'namespace',
-      prefix: 'one',
+      prefix: 'carbon',
       icon: 'checkmark',
       query: { s: 'check', view: 'graph' },
     }),
-    '#/one/checkmark?s=check&view=graph',
+    '#/carbon/checkmark?s=check&view=graph',
   )
-  assert.deepEqual(parseSiteHash('#/one?view=unknown'), {
+  assert.deepEqual(parseSiteHash('#/carbon?view=unknown'), {
     view: 'namespace',
-    prefix: 'one',
+    prefix: 'carbon',
   })
 })
 
@@ -168,9 +168,9 @@ test('parses Carbon category and variant query parameters', () => {
 })
 
 test('parses and builds namespace category and variant query parameters', () => {
-  assert.deepEqual(parseSiteHash('#/one?category=Actions,Brand&variant=Filled'), {
+  assert.deepEqual(parseSiteHash('#/carbon?category=Actions,Brand&variant=Filled'), {
     view: 'namespace',
-    prefix: 'one',
+    prefix: 'carbon',
     query: {
       category: 'Actions,Brand',
       variant: 'Filled',
@@ -179,9 +179,9 @@ test('parses and builds namespace category and variant query parameters', () => 
   assert.equal(
     buildSiteHash({
       view: 'namespace',
-      prefix: 'one',
+      prefix: 'carbon',
       query: { category: 'Actions', variant: 'Regular' },
     }),
-    '#/one?category=Actions&variant=Regular',
+    '#/carbon?category=Actions&variant=Regular',
   )
 })

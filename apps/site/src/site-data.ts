@@ -57,6 +57,8 @@ export interface SiteNamespace {
   entries: SiteIcon[]
   iconCount: number
   aliasCount: number
+  /** True when the namespace ships optional collection taxonomy metadata. */
+  hasCollectionMetadata?: boolean
 }
 
 export interface SiteData {
@@ -71,6 +73,8 @@ export interface SitePreviewNamespace extends PreviewNamespace {
   declaredAliasCount?: number
   /** True when only metadata and a few sample icons are embedded. */
   partial?: boolean
+  /** True when the namespace ships optional collection taxonomy metadata. */
+  hasCollectionMetadata?: boolean
 }
 
 export type SiteIconKind = 'all' | 'icons' | 'aliases'
@@ -334,6 +338,7 @@ function buildNamespace(
     entries,
     iconCount: preview.declaredIconCount ?? icons.length,
     aliasCount: preview.declaredAliasCount ?? aliases.length,
+    hasCollectionMetadata: preview.hasCollectionMetadata === true,
   }
 }
 

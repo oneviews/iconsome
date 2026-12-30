@@ -213,21 +213,24 @@ site     ──▶ iconify, lexicon, expression, ui
   - M57 Fisheye 图谱视图（M57-1 [#322](https://github.com/oneviews/iconsome/issues/322) / M57-2 [#323](https://github.com/oneviews/iconsome/issues/323)）· ✅ 已完成
     - M57-1 图谱基础路由/入口/懒加载/邻域布局/边节点/聚焦 · ✅ 已完成
     - M57-2 关系/搜索/层级/fisheye 透镜/历史/缩放/移动端/无障碍/文档与验收 · ✅ 已完成
-- **当前 Todo 波次（已完成）**：Carbon 图标集完整导入与示例清理（Epic [#309](https://github.com/oneviews/iconsome/issues/309)，计划见 [sets/one/README.md](sets/one/README.md)）
+- **当前 Todo 波次（已完成）**：Carbon 图标集完整导入与示例清理（Epic [#309](https://github.com/oneviews/iconsome/issues/309)，计划见 [sets/carbon/README.md](sets/carbon/README.md)）
   - M53 Carbon 图标集导入与示例清理
-    - 导入 Carbon 2644 图标到 prefix one（[#310](https://github.com/oneviews/iconsome/issues/310)）· ✅ 已完成（实际含 hidden 共 2789 图标 + 19 别名）
+    - 导入 Carbon 2644 图标到 prefix `one`（M61 重命名为 `carbon`，[#310](https://github.com/oneviews/iconsome/issues/310)）· ✅ 已完成（实际含 hidden 共 2789 图标 + 19 别名）
     - 清除示例命名空间/派生字并更新测试与文档（[#311](https://github.com/oneviews/iconsome/issues/311)）· ✅ 已完成
 - **当前 Todo 波次（已完成）**：站点全宽布局与 Carbon 图标页复刻（Milestone M58，Task [#329](https://github.com/oneviews/iconsome/issues/329)，Area docs）
   - `#/`、`#/icons`、`#/manage` 主区域改为全宽布局；`#/icons` 复刻 icones Carbon 集合页：仅图标干净网格（悬停/聚焦显示名称与 tooltip）、分类多选筛选（Actions / Brand / Enterprise / Organization / Person / Planning / Tools）、变体筛选（Regular / Filled，按 `-filled` 后缀规则）；新增可选 `sets/<prefix>/collection.json` 构建期资产与运行时懒加载。
 - **当前 Todo 波次（已完成）**：站点命名空间集合页统一与穹顶物理图谱（Milestone M59，Task [#332](https://github.com/oneviews/iconsome/issues/332)，Area docs）
-  - `#/<prefix>`（如 `#/one`）与 `#/icons` 统一为干净集合页：仅图标网格、悬停/聚焦展示细节与关联高亮，复刻 Actions / Brand / Enterprise / Organization / Person / Planning / Tools 分类多选与 Regular / Filled 变体筛选，并同步 URL 查询。
+  - `#/<prefix>`（如 `#/carbon`）与 `#/icons` 统一为干净集合页：仅图标网格、悬停/聚焦展示细节与关联高亮，复刻 Actions / Brand / Enterprise / Organization / Person / Planning / Tools 分类多选与 Regular / Filled 变体筛选，并同步 URL 查询。
   - 两个页面的 Fisheye graph 升级为 icones 风格完整穹顶投影与物理动画：穹顶经纬网格、节点/边穹顶投影与 3D 倾斜、阻尼弹簧相机、拖拽惯性、节点与边弹簧进出场、平滑 fisheye 强度过渡与 reduced-motion 降级；`#/icons` 增加 Fisheye graph 入口（`#/icons?view=graph` 跳转至命名空间图谱）。
 - **当前 Todo 波次（已完成）**：icones 集合页与图谱细节复刻（Milestone M60，Task [#335](https://github.com/oneviews/iconsome/issues/335)，Area docs）
-  - 集合页（`#/icons`、`#/one`）按 icones Carbon 复刻：默认图标 24×24px、40×40px 网格单元（8px 内边距 = 图标间 16px 间距）；基础色 `#777`（暗色 `#aaa`），hover/focus 强调色 `#329672` + 1px 实线外框（inset 4px、opacity .4/.65）；related 图标使用 `oklch(0.605587 0.0839998 213.3)` 配色 + 虚线框（opacity .55）。
+  - 集合页（`#/icons`、`#/carbon`）按 icones Carbon 复刻：默认图标 24×24px、40×40px 网格单元（8px 内边距 = 图标间 16px 间距）；基础色 `#777`（暗色 `#aaa`），hover/focus 强调色 `#329672` + 1px 实线外框（inset 4px、opacity .4/.65）；related 图标使用 `oklch(0.605587 0.0839998 213.3)` 配色 + 虚线框（opacity .55）。
   - 新增统一固定 tooltip（浅色白底/深色 `#1e1e1e`、12px 字号、5px 8px padding、6px 圆角、6px 间距、视口翻转/夹取、滚动与失焦隐藏），集合页显示图标名、图谱节点显示引用/关系/深度/分数详情。
   - 图谱页面全高布局：紧凑图谱标题栏、隐藏 footer、`.site-app.is-graph-route` 占满 `100dvh`，图谱 stage 填充剩余纵向空间；底部控制条统一为毛玻璃胶囊（关系模式带图例点、Levels 2–5 分段按钮、Fisheye 滑杆、检查器、缩放 −/100%/＋复位），Search only 移至顶部胶囊；节点仅显示图标无文字，按深度设定图标尺寸与卡片 padding，hover/focus 缩放 1.14。
   - 连线按 icones 配色：semantic 实线 / visual 虚线 `4 3.5` / both 加粗实线；基础透明度按深度分层（.18/.12/.08/.05），高亮切换 active 色并显示 4.5px 三角箭头；穹顶经纬网格使用 `--graph-line` 低透明度 + edge SVG 边缘渐隐 mask；桌面默认 Levels 4（移动端默认 2 避免重叠）。
-- **当前 Todo 队列**：暂无待推进项（M60 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 波次（已完成）**：Carbon 前缀迁移与 one 命名空间导入（Milestone M61，Task [#338](https://github.com/oneviews/iconsome/issues/338)，Area iconify）
+  - Carbon 命名空间由 `one` 重命名为 `carbon`：目录 `sets/carbon`、prefix `carbon`、站点路由 `#/carbon`、图谱入口 `#/carbon?view=graph`、全部示例/测试/文档/部署校验与关系/集合元数据同步更新。
+  - 将本机 `~/Projects/icons-assets/icon` 的 137 个有效 SVG 导入第二个命名空间 `one`（排除空路径占位 `svg.svg`），统一 24×24 path-only 轮廓规范（`edit` / `money` / `partition` 从 32×32 缩放），补充 `sets/one/README.md`（来源与许可未声明说明）与校验测试。
+- **当前 Todo 队列**：暂无待推进项（M61 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **已完成方向**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52）已全部完成，计划与验收见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
@@ -287,7 +290,7 @@ gh label create "priority: p2" --description "低优先级" --color ededed
 - 远程控制台：该 Droplet 的 `sshd` 仅允许 publickey（`ssh root` 密码登录不可用），DigitalOcean Web Console（SSH 模式）会失败；需要 out-of-band root 访问时使用 DigitalOcean Droplet 的 **Settings → Recovery console → Launch Console**（VNC）。root 密码仅在密码管理器 / 用户处保存，禁止写入仓库或文档。
 - **只允许通过 [.github/workflows/deploy.yml](.github/workflows/deploy.yml) 部署**：触发为 `workflow_dispatch` 与 `push tags: ['v*']`（PR 不触发）。**禁止在本机手工修改服务器文件 / nginx 配置**；主机初始化仅在人工门批准后执行 `scripts/init-done.sh`。
 - 部署密钥只存放在 GitHub Secrets：`DEPLOY_SSH_KEY`（私钥）、`DEPLOY_HOST`（`143.198.142.18`）、`DEPLOY_USER`（`one`）；仅部署 job 的部署步骤注入，日志不打印私钥。禁止把任何 secret 值写入仓库、PR、Issue 或日志。
-- 部署流程：Checkout → `pnpm install --frozen-lockfile` → `pnpm build`（构建 `apps/site/dist`、`apps/draw/dist`、`apps/compose/dist`）→ 发布到 `/srv/iconsome/releases/<GITHUB_SHA>/`（site 到根目录，draw 到 `draw/`，compose 到 `compose/`）→ `ln -sfn` 原子切换 `/srv/iconsome/current` → `sudo -n nginx -t && sudo -n systemctl reload nginx` → `curl` 校验站点首页、`/healthz`、资源直链 `/icons/one/checkmark.svg` / `/icons/one/iconify.json` / `/icons/metrics.json`（存在派生字清单时另校验 `/icons/derived/iconify.json`），以及 `/draw/`、`/compose/` 的 HTML 与相对 JS 资源。
+- 部署流程：Checkout → `pnpm install --frozen-lockfile` → `pnpm build`（构建 `apps/site/dist`、`apps/draw/dist`、`apps/compose/dist`）→ 发布到 `/srv/iconsome/releases/<GITHUB_SHA>/`（site 到根目录，draw 到 `draw/`，compose 到 `compose/`）→ `ln -sfn` 原子切换 `/srv/iconsome/current` → `sudo -n nginx -t && sudo -n systemctl reload nginx` → `curl` 校验站点首页、`/healthz`、资源直链 `/icons/carbon/checkmark.svg` / `/icons/carbon/iconify.json` / `/icons/one/iconify.json` / `/icons/metrics.json`（存在派生字清单时另校验 `/icons/derived/iconify.json`），以及 `/draw/`、`/compose/` 的 HTML 与相对 JS 资源。
 - 线上地址：站点 https://icon.thousandone.io/ 、单图标编辑器 https://icon.thousandone.io/draw/ 、组合编辑器 https://icon.thousandone.io/compose/ （draw/compose 使用 `base: './'` 相对资源路径以支持子路径部署）。三应用顶栏共享「预览站点 / 单图标编辑器 / 组合编辑器」应用切换与 `iconsome-site-theme` 主题偏好。
 - 回滚方式（保留历史 `releases/`，无需重建）：
   ```sh

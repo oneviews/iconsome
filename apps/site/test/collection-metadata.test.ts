@@ -10,7 +10,7 @@ import {
 const VALID = {
   format: 'iconsome-collection-metadata',
   formatVersion: 1,
-  prefix: 'one',
+  prefix: 'carbon',
   categories: {
     Actions: ['checkmark', 'close'],
     Brand: ['logo-react'],
@@ -22,7 +22,7 @@ const VALID = {
 }
 
 test('parses collection metadata and resolves categories and suffix variants', () => {
-  const metadata = parseCollectionMetadata(VALID, 'one')
+  const metadata = parseCollectionMetadata(VALID, 'carbon')
   assert.ok(metadata)
   assert.deepEqual(metadata.categories, VALID.categories)
   assert.equal(parseCollectionMetadata(VALID, 'other'), null)
@@ -53,8 +53,8 @@ test('parses collection metadata and resolves categories and suffix variants', (
 })
 
 test('repository Carbon collection metadata matches icones categories and variants', () => {
-  const raw = JSON.parse(readFileSync(new URL('../../../sets/one/collection.json', import.meta.url), 'utf8')) as unknown
-  const metadata = parseCollectionMetadata(raw, 'one')
+  const raw = JSON.parse(readFileSync(new URL('../../../sets/carbon/collection.json', import.meta.url), 'utf8')) as unknown
+  const metadata = parseCollectionMetadata(raw, 'carbon')
   assert.ok(metadata)
   const index = buildCollectionIndex(metadata)
   const counts = Object.fromEntries(index.categoryNames.map(name => [name, index.categories[name]!.length]))
@@ -68,7 +68,7 @@ test('repository Carbon collection metadata matches icones categories and varian
     Tools: 189,
   })
   assert.equal(Object.values(counts).reduce((sum, count) => sum + count, 0), 2644)
-  const manifest = JSON.parse(readFileSync(new URL('../../../sets/one/iconify.json', import.meta.url), 'utf8')) as {
+  const manifest = JSON.parse(readFileSync(new URL('../../../sets/carbon/iconify.json', import.meta.url), 'utf8')) as {
     icons: Record<string, { hidden?: boolean }>
   }
   let filled = 0

@@ -55,30 +55,30 @@ test('builds a relation index with metadata keywords and aliases', () => {
       { name: 'check', parent: 'checkmark' },
     ],
   }
-  const index = buildRelationIndex('one', preview, {
+  const index = buildRelationIndex('carbon', preview, {
     format: 'iconsome-relation-metadata',
     formatVersion: 1,
-    prefix: 'one',
+    prefix: 'carbon',
     keywords: {
       checkmark: ['tick', 'valid'],
     },
   })
   assert.equal(index.format, 'iconsome-relation-index')
   assert.equal(index.formatVersion, 1)
-  assert.equal(index.prefix, 'one')
+  assert.equal(index.prefix, 'carbon')
   assert.deepEqual(index.aliases, { check: 'checkmark' })
   assert.deepEqual(index.glyphs.checkmark?.keywords, ['tick', 'valid'])
   assert.equal(decodeVisualRows(index.glyphs.checkmark?.visual ?? '').length, 16)
 })
 
 test('repository Carbon relation metadata matches the namespace manifest', () => {
-  const metadata = JSON.parse(readFileSync(new URL('../../../sets/one/relations.json', import.meta.url), 'utf8')) as {
+  const metadata = JSON.parse(readFileSync(new URL('../../../sets/carbon/relations.json', import.meta.url), 'utf8')) as {
     format: string
     formatVersion: number
     prefix: string
     keywords: Record<string, string[]>
   }
-  const manifest = JSON.parse(readFileSync(new URL('../../../sets/one/iconify.json', import.meta.url), 'utf8')) as {
+  const manifest = JSON.parse(readFileSync(new URL('../../../sets/carbon/iconify.json', import.meta.url), 'utf8')) as {
     prefix: string
     icons: Record<string, unknown>
   }

@@ -112,7 +112,7 @@ node packages/iconify/src/cli.ts list acme
 
 ```sh
 pnpm validate:sets                                  # 校验仓库根目录 sets/（CI 使用，启用 --require-contours）
-node packages/iconify/src/cli.ts sets/one           # 校验单个命名空间或 sets 根目录
+node packages/iconify/src/cli.ts sets/carbon           # 校验单个命名空间或 sets 根目录
 node packages/iconify/src/cli.ts --require-contours sets  # 强制 outline 轮廓策略
 node packages/iconify/src/cli.ts --json sets        # JSON 输出
 ```
@@ -137,7 +137,7 @@ node packages/iconify/src/cli.ts --json sets        # JSON 输出
 ```sh
 pnpm build:sets                    # 构建仓库 sets/ → 根目录 dist/iconify/
 pnpm sync:sets                     # 构建并把规范化 iconify.json 写回 sets/<prefix>/iconify.json
-node packages/iconify/src/cli.ts build --out dist/iconify --write sets/one
+node packages/iconify/src/cli.ts build --out dist/iconify --write sets/carbon
 ```
 
 - 选项：`--out <dir>`（默认 `dist/iconify`，相对当前目录 / `INIT_CWD`）、`--write`（同步源 `sets/<prefix>/iconify.json`）、`-h/--help`、路径参数（命名空间目录或 sets 根目录，默认仓库 `sets/`）。

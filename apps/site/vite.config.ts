@@ -219,13 +219,15 @@ function buildOptimizedSets(setsDirectory: string): OptimizedSets {
         }
       }),
     }
-    previews.push(preview)
     const relationMetadata = loadRelationMetadata(setsDirectory, item.prefix)
     const relationIndex = buildRelationIndex(item.prefix, preview, relationMetadata)
     files.set(buildRelationAssetPath(item.prefix), `${JSON.stringify(relationIndex)}\n`)
     const collectionMetadata = loadCollectionMetadata(setsDirectory, item.prefix)
-    if (collectionMetadata)
+    if (collectionMetadata) {
+      preview.hasCollectionMetadata = true
       files.set(buildCollectionAssetPath(item.prefix), `${JSON.stringify(collectionMetadata)}\n`)
+    }
+    previews.push(preview)
     const iconsByName = new Map(preview.icons.map(icon => [icon.name, icon]))
     for (const icon of preview.icons)
       files.set(buildIconAssetPath(item.prefix, icon.name), `${icon.svg}\n`)

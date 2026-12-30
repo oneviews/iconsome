@@ -73,18 +73,19 @@ function createFixtureSets(root: string): string {
 test('cli exits 0 for the repository sets and prints a summary', () => {
   const result = runCli([])
   assert.equal(result.status, 0, result.stderr)
-  assert.match(result.stdout, /\[OK\] sets\/one \(icons: 2789, aliases: 19\)/)
-  assert.match(result.stdout, /校验通过：1 个命名空间，2789 个图标/)
+  assert.match(result.stdout, /\[OK\] sets\/carbon \(icons: 2789, aliases: 19\)/)
+  assert.match(result.stdout, /\[OK\] sets\/one \(icons: 137, aliases: 0\)/)
+  assert.match(result.stdout, /校验通过：2 个命名空间，2926 个图标/)
 })
 
 test('cli accepts explicit namespace and sets directory paths', () => {
-  const namespaceResult = runCli(['sets/one'])
+  const namespaceResult = runCli(['sets/carbon'])
   assert.equal(namespaceResult.status, 0, namespaceResult.stderr)
-  assert.match(namespaceResult.stdout, /\[OK\] sets\/one/)
+  assert.match(namespaceResult.stdout, /\[OK\] sets\/carbon/)
 
   const setsResult = runCli(['sets'])
   assert.equal(setsResult.status, 0, setsResult.stderr)
-  assert.match(setsResult.stdout, /\[OK\] sets\/one/)
+  assert.match(setsResult.stdout, /\[OK\] sets\/carbon/)
 })
 
 test('cli reports violations with paths, codes and exit code 1', () => {
@@ -121,12 +122,12 @@ test('cli reports violations with paths, codes and exit code 1', () => {
 })
 
 test('cli supports --json output for both valid and invalid runs', () => {
-  const valid = runCli(['--json', 'sets/one'])
+  const valid = runCli(['--json', 'sets/carbon'])
   assert.equal(valid.status, 0, valid.stderr)
   const validJson = JSON.parse(valid.stdout) as { valid: boolean, issues: unknown[], namespaces: Array<{ prefix: string }> }
   assert.equal(validJson.valid, true)
   assert.equal(validJson.issues.length, 0)
-  assert.equal(validJson.namespaces[0]?.prefix, 'one')
+  assert.equal(validJson.namespaces[0]?.prefix, 'carbon')
 
   const root = mkdtempSync(join(tmpdir(), 'iconsome-cli-json-'))
   try {
@@ -160,9 +161,9 @@ test('cli handles missing paths, help and invalid options', () => {
 
 test('cli resolves relative paths against INIT_CWD when run from the package directory', () => {
   const packageDirectory = fileURLToPath(new URL('..', import.meta.url))
-  const result = runCli(['sets/one'], packageDirectory, REPO_ROOT)
+  const result = runCli(['sets/carbon'], packageDirectory, REPO_ROOT)
   assert.equal(result.status, 0, result.stderr)
-  assert.match(result.stdout, /\[OK\] sets\/one/)
+  assert.match(result.stdout, /\[OK\] sets\/carbon/)
 })
 
 test('cli build writes publishable artifacts and previews deterministically', () => {
@@ -852,7 +853,7 @@ test('cli init supports width/height options and rejects invalid values', () => 
 })
 
 test('cli show reports namespace and entry details with JSON output', () => {
-  const namespace = runCli(['show', 'one', '--json'])
+  const namespace = runCli(['show', 'carbon', '--json'])
   assert.equal(namespace.status, 0, namespace.stderr)
   const parsedNamespace = JSON.parse(namespace.stdout) as {
     kind: string
@@ -862,35 +863,40 @@ test('cli show reports namespace and entry details with JSON output', () => {
     validation: { valid: boolean }
   }
   assert.equal(parsedNamespace.kind, 'namespace')
-  assert.equal(parsedNamespace.prefix, 'one')
+  assert.equal(parsedNamespace.prefix, 'carbon')
   assert.equal(parsedNamespace.entries.length, 2808)
   assert.equal(parsedNamespace.entries.some(entry => entry.name === 'app-switcher' && entry.kind === 'alias'), true)
   assert.deepEqual(parsedNamespace.dependencies.derivedReferences, [])
   assert.equal(parsedNamespace.validation.valid, true)
 
-  const entry = runCli(['show', 'one', 'checkmark', '--json'])
+  const entry = runCli([
+    'show',
+    'carbon',
+    'checkmark',
+    '--json',
+  ])
   assert.equal(entry.status, 0, entry.stderr)
   const parsedEntry = JSON.parse(entry.stdout) as { kind: string, entryKind: string, reference: string, aliases: string[] }
   assert.equal(parsedEntry.kind, 'entry')
   assert.equal(parsedEntry.entryKind, 'icon')
-  assert.equal(parsedEntry.reference, 'one:checkmark')
+  assert.equal(parsedEntry.reference, 'carbon:checkmark')
   assert.deepEqual(parsedEntry.aliases, [])
 
-  const text = runCli(['show', 'one'])
+  const text = runCli(['show', 'carbon'])
   assert.equal(text.status, 0, text.stderr)
-  assert.match(text.stdout, /\[SHOW\] one — Carbon/)
+  assert.match(text.stdout, /\[SHOW\] carbon — Carbon/)
   const missing = runCli(['show', 'ghost'])
   assert.equal(missing.status, 1)
   assert.match(missing.stderr, /查看命名空间失败/)
   assert.equal(runCli(['show', '--help']).status, 0)
   assert.equal(runCli(['show']).status, 2)
-  assert.equal(runCli(['show', 'one', 'checkmark', 'extra']).status, 2)
+  assert.equal(runCli(['show', 'carbon', 'checkmark', 'extra']).status, 2)
 })
 
 test('cli search supports query syntax, filters, limits and JSON output', () => {
   const result = runCli([
     'search',
-    'one',
+    'carbon',
     '--kind',
     'icons',
     '--limit',
@@ -903,14 +909,14 @@ test('cli search supports query syntax, filters, limits and JSON output', () => 
     total: number
     entries: Array<{ reference: string, kind: string }>
   }
-  assert.equal(parsed.query, 'one')
+  assert.equal(parsed.query, 'carbon')
   assert.equal(parsed.entries.length, 5)
-  assert.equal(parsed.entries.every(entry => entry.kind === 'icon' && entry.reference.startsWith('one:')), true)
+  assert.equal(parsed.entries.every(entry => entry.kind === 'icon' && entry.reference.startsWith('carbon:')), true)
 
-  const alias = runCli(['search', 'one app-switcher', '--json'])
+  const alias = runCli(['search', 'carbon app-switcher', '--json'])
   assert.equal(alias.status, 0, alias.stderr)
   const parsedAlias = JSON.parse(alias.stdout) as { entries: Array<{ reference: string, kind: string, parent?: string }> }
-  assert.deepEqual(parsedAlias.entries.map(entry => entry.reference), ['one:app-switcher'])
+  assert.deepEqual(parsedAlias.entries.map(entry => entry.reference), ['carbon:app-switcher'])
   assert.equal(parsedAlias.entries[0]?.parent, 'switcher')
 
   const filtered = runCli([
@@ -924,7 +930,7 @@ test('cli search supports query syntax, filters, limits and JSON output', () => 
   assert.equal(filtered.status, 0, filtered.stderr)
   const parsedFiltered = JSON.parse(filtered.stdout) as { entries: Array<{ reference: string }> }
   assert.ok(parsedFiltered.entries.length > 0)
-  assert.equal(parsedFiltered.entries.every(entry => entry.reference.startsWith('one:')), true)
+  assert.equal(parsedFiltered.entries.every(entry => entry.reference.startsWith('carbon:')), true)
 
   const palette = runCli(['search', '--palette', '--json'])
   assert.equal(palette.status, 0, palette.stderr)
@@ -933,7 +939,7 @@ test('cli search supports query syntax, filters, limits and JSON output', () => 
 
   const limited = runCli([
     'search',
-    'one',
+    'carbon',
     '--limit',
     '1',
     '--json',
@@ -943,9 +949,9 @@ test('cli search supports query syntax, filters, limits and JSON output', () => 
   assert.equal(parsedLimited.entries.length, 1)
   assert.ok(parsedLimited.total > 1)
 
-  const text = runCli(['search', 'one:checkmark'])
+  const text = runCli(['search', 'carbon:checkmark'])
   assert.equal(text.status, 0, text.stderr)
-  assert.match(text.stdout, /one:checkmark/)
+  assert.match(text.stdout, /carbon:checkmark/)
 
   const empty = runCli(['search', 'no-such-icon-xyz'])
   assert.equal(empty.status, 0, empty.stderr)
@@ -1021,7 +1027,7 @@ test('cli list supports metadata filters, kind filtering and sorting', () => {
   const queried = runCli(['list', '--query', 'carbon', '--json'])
   assert.equal(queried.status, 0, queried.stderr)
   const parsedQuery = JSON.parse(queried.stdout) as { namespaces: Array<{ prefix: string }> }
-  assert.deepEqual(parsedQuery.namespaces.map(namespace => namespace.prefix), ['one'])
+  assert.deepEqual(parsedQuery.namespaces.map(namespace => namespace.prefix), ['carbon'])
 
   const category = runCli([
     'list',
@@ -1030,7 +1036,7 @@ test('cli list supports metadata filters, kind filtering and sorting', () => {
     '--json',
   ])
   assert.equal(category.status, 0, category.stderr)
-  assert.deepEqual((JSON.parse(category.stdout) as { namespaces: Array<{ prefix: string }> }).namespaces.map(ns => ns.prefix), ['one'])
+  assert.deepEqual((JSON.parse(category.stdout) as { namespaces: Array<{ prefix: string }> }).namespaces.map(ns => ns.prefix), ['carbon', 'one'])
 
   const palette = runCli(['list', '--palette', '--json'])
   assert.equal(palette.status, 0, palette.stderr)
@@ -1039,12 +1045,12 @@ test('cli list supports metadata filters, kind filtering and sorting', () => {
   const sorted = runCli(['list', '--sort', 'icons', '--json'])
   assert.equal(sorted.status, 0, sorted.stderr)
   const sortedNamespaces = (JSON.parse(sorted.stdout) as { namespaces: Array<{ prefix: string, iconCount: number }> }).namespaces
-  assert.deepEqual(sortedNamespaces.map(ns => ns.prefix), ['one'])
+  assert.deepEqual(sortedNamespaces.map(ns => ns.prefix), ['carbon', 'one'])
   assert.equal(sortedNamespaces[0]?.iconCount, 2789)
 
   const iconsOnly = runCli([
     'list',
-    'one',
+    'carbon',
     '--kind',
     'icons',
     '--json',
@@ -1056,7 +1062,7 @@ test('cli list supports metadata filters, kind filtering and sorting', () => {
 
   const aliasesOnly = runCli([
     'list',
-    'one',
+    'carbon',
     '--kind',
     'aliases',
     '--json',

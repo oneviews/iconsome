@@ -230,12 +230,12 @@ const SHELL_HTML = `
             <button type="button" class="mini-button" data-expression-action="derived" title="保存为派生字到本地 local 命名空间">保存为派生字</button>
           </div>
         </div>
-        <textarea id="expression-input" class="expression-input" data-role="expression-input" rows="2" spellcheck="false" aria-label="造字表达式" placeholder="例如：overlay(one:checkmark, one:favorite)"></textarea>
+        <textarea id="expression-input" class="expression-input" data-role="expression-input" rows="2" spellcheck="false" aria-label="造字表达式" placeholder="例如：overlay(carbon:checkmark, carbon:favorite)"></textarea>
         <div class="expression-examples" aria-label="表达式示例">
           <span>示例</span>
-          <button type="button" class="mini-button" data-expression-example="overlay(one:checkmark, one:favorite)">overlay 叠加</button>
-          <button type="button" class="mini-button" data-expression-example="row(one:checkmark, one:favorite, gap=2)">row 横排</button>
-          <button type="button" class="mini-button" data-expression-example="column(one:checkmark, one:favorite, gap=2)">column 竖排</button>
+          <button type="button" class="mini-button" data-expression-example="overlay(carbon:checkmark, carbon:favorite)">overlay 叠加</button>
+          <button type="button" class="mini-button" data-expression-example="row(carbon:checkmark, carbon:favorite, gap=2)">row 横排</button>
+          <button type="button" class="mini-button" data-expression-example="column(carbon:checkmark, carbon:favorite, gap=2)">column 竖排</button>
         </div>
         <div class="expression-derived-row">
           <label class="derived-name-field">

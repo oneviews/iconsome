@@ -2,8 +2,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const metadataPath = resolve(process.argv[2] ?? '')
-const manifestPath = resolve(process.argv[3] ?? 'sets/one/iconify.json')
-const outputPath = resolve(process.argv[4] ?? 'sets/one/collection.json')
+const manifestPath = resolve(process.argv[3] ?? 'sets/carbon/iconify.json')
+const outputPath = resolve(process.argv[4] ?? 'sets/carbon/collection.json')
 if (!process.argv[2]) {
   console.error('用法：node scripts/generate-carbon-collection.mjs <@carbon/icons metadata.json> [iconify.json] [out.json]')
   process.exit(2)

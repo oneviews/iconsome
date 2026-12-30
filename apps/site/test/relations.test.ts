@@ -28,7 +28,7 @@ const squareRows = rowsFromPoints(Array.from({ length: 9 * 9 }, (_, index) => [4
 const INDEX: RelationIndex = {
   format: 'iconsome-relation-index',
   formatVersion: 1,
-  prefix: 'one',
+  prefix: 'carbon',
   aliases: { check: 'checkmark' },
   glyphs: {
     'checkmark': {
@@ -76,12 +76,12 @@ test('tokenizes names and metadata into canonical stems', () => {
   assert.equal(canonicalRelationToken('checkmarks'), 'check')
   assert.equal(canonicalRelationToken('outline'), 'outline')
   assert.deepEqual(tokenizeRelationName('checkmark-filled'), ['check'])
-  assert.deepEqual(tokenizeRelationName('one:arrow-up'), ['arrow', 'up'])
+  assert.deepEqual(tokenizeRelationName('carbon:arrow-up'), ['arrow', 'up'])
 })
 
 test('finds semantic, visual and combined related icons with aliases and cache', () => {
   const engine = createRelationEngine(INDEX)
-  assert.equal(engine.resolveGlyphName('one:checkmark'), 'checkmark')
+  assert.equal(engine.resolveGlyphName('carbon:checkmark'), 'checkmark')
   assert.equal(engine.resolveGlyphName('check'), 'checkmark')
   assert.equal(engine.resolveGlyphName('other:checkmark'), null)
 
@@ -107,7 +107,7 @@ test('finds semantic, visual and combined related icons with aliases and cache',
   assert.deepEqual(filtered.map(item => item.name), ['checkmark-filled'])
 
   const cachedA = engine.findRelated('checkmark', { limit: 3 })
-  const cachedB = engine.findRelated('one:checkmark', { limit: 3 })
+  const cachedB = engine.findRelated('carbon:checkmark', { limit: 3 })
   assert.deepEqual(cachedB, cachedA)
   assert.deepEqual(engine.findRelated('missing'), [])
   assert.deepEqual(engine.findRelated('checkmark', { limit: 0 }), [])

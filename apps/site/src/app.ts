@@ -753,8 +753,17 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     if (existing)
       return existing
     const task = options.loadNamespace(prefix).then((loaded) => {
-      const next: SitePreviewNamespace = { ...loaded, partial: false }
       const index = previews.findIndex(preview => preview.prefix === prefix)
+      const existing = index >= 0
+        ? previews[index]
+        : undefined
+      const next: SitePreviewNamespace = {
+        ...loaded,
+        partial: false,
+        ...(existing?.hasCollectionMetadata === true
+          ? { hasCollectionMetadata: true }
+          : {}),
+      }
       if (index >= 0)
         previews[index] = next
       else
@@ -1049,7 +1058,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
   }
 
   function graphNamespaceForCollection(): SiteNamespace | undefined {
-    return data.namespaces.find(namespace => namespace.source !== 'local' && namespace.prefix === 'one')
+    return data.namespaces.find(namespace => namespace.source !== 'local' && namespace.prefix === 'carbon')
       ?? data.namespaces.find(namespace => namespace.source !== 'local')
       ?? data.namespaces[0]
   }
@@ -1105,12 +1114,12 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     let missingMetadata: string[] = []
     if (route.view === 'collection') {
       missingMetadata = data.namespaces
-        .filter(namespace => namespace.source !== 'local' && !collectionMetadataLoaded.has(namespace.prefix))
+        .filter(namespace => namespace.source !== 'local' && namespace.hasCollectionMetadata === true && !collectionMetadataLoaded.has(namespace.prefix))
         .map(namespace => namespace.prefix)
     }
     else if (route.view === 'namespace' && route.query?.view !== 'graph') {
       const namespace = findNamespace(data, route.prefix)
-      if (namespace && namespace.source !== 'local' && !collectionMetadataLoaded.has(namespace.prefix))
+      if (namespace && namespace.source !== 'local' && namespace.hasCollectionMetadata === true && !collectionMetadataLoaded.has(namespace.prefix))
         missingMetadata = [namespace.prefix]
     }
     if (missingMetadata.length > 0) {

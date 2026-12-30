@@ -23,7 +23,7 @@ function runCli(args: string[]) {
 test('cli evaluates expressions to SVG and JSON', () => {
   const svgResult = runCli([
     'eval',
-    'overlay(one:checkmark, one:favorite)',
+    'overlay(carbon:checkmark, carbon:favorite)',
     '--sets',
     SETS_ROOT,
   ])
@@ -33,21 +33,21 @@ test('cli evaluates expressions to SVG and JSON', () => {
 
   const jsonResult = runCli([
     'eval',
-    'row(one:checkmark, one:favorite, gap=2)',
+    'row(carbon:checkmark, carbon:favorite, gap=2)',
     '--sets',
     SETS_ROOT,
     '--json',
   ])
   assert.equal(jsonResult.status, 0, jsonResult.stderr)
   const parsed = JSON.parse(jsonResult.stdout) as { source: string, width: number, height: number, references: unknown[] }
-  assert.equal(parsed.source, 'row(one:checkmark, one:favorite, gap=2)')
+  assert.equal(parsed.source, 'row(carbon:checkmark, carbon:favorite, gap=2)')
   assert.equal(parsed.width, 50)
   assert.equal(parsed.height, 24)
   assert.equal(parsed.references.length, 2)
 
   const failed = runCli([
     'eval',
-    'unknownop(one:checkmark)',
+    'unknownop(carbon:checkmark)',
     '--sets',
     SETS_ROOT,
   ])
@@ -66,7 +66,7 @@ test('cli derives glyphs, supports closure, checks drift and overwrites', () => 
     const first = runCli([
       'derive',
       'heart-check',
-      'row(one:checkmark, one:favorite, gap=2)',
+      'row(carbon:checkmark, carbon:favorite, gap=2)',
       '--sets',
       SETS_ROOT,
       '--manifest',
@@ -84,7 +84,7 @@ test('cli derives glyphs, supports closure, checks drift and overwrites', () => 
     const second = runCli([
       'derive',
       'marked-arrow',
-      'row(derived:heart-check, one:arrow-right, gap=2)',
+      'row(derived:heart-check, carbon:arrow-right, gap=2)',
       '--sets',
       SETS_ROOT,
       '--manifest',
@@ -107,7 +107,7 @@ test('cli derives glyphs, supports closure, checks drift and overwrites', () => 
     const duplicate = runCli([
       'derive',
       'heart-check',
-      'one:checkmark',
+      'carbon:checkmark',
       '--sets',
       SETS_ROOT,
       '--manifest',
@@ -119,7 +119,7 @@ test('cli derives glyphs, supports closure, checks drift and overwrites', () => 
     const overwrite = runCli([
       'derive',
       'heart-check',
-      'one:favorite',
+      'carbon:favorite',
       '--sets',
       SETS_ROOT,
       '--manifest',
@@ -168,7 +168,7 @@ test('cli eval resolves derived glyph definitions and their semantic anchors', (
     const derived = runCli([
       'derive',
       'heart-check',
-      'row(one:checkmark, one:favorite, gap=2)',
+      'row(carbon:checkmark, carbon:favorite, gap=2)',
       '--sets',
       SETS_ROOT,
       '--manifest',
@@ -195,7 +195,7 @@ test('cli eval resolves derived glyph definitions and their semantic anchors', (
 
     const combined = runCli([
       'eval',
-      'row(derived:heart-check, one:arrow-right, gap=2)',
+      'row(derived:heart-check, carbon:arrow-right, gap=2)',
       '--sets',
       SETS_ROOT,
       '--derived',
@@ -207,7 +207,7 @@ test('cli eval resolves derived glyph definitions and their semantic anchors', (
 
     const anchorAllowed = runCli([
       'eval',
-      'mark(derived:heart-check, one:checkmark, anchor=center)',
+      'mark(derived:heart-check, carbon:checkmark, anchor=center)',
       '--sets',
       SETS_ROOT,
       '--derived',
@@ -216,7 +216,7 @@ test('cli eval resolves derived glyph definitions and their semantic anchors', (
     assert.equal(anchorAllowed.status, 0, anchorAllowed.stderr)
     const anchorRejected = runCli([
       'eval',
-      'mark(derived:heart-check, one:checkmark, anchor=bottom-right)',
+      'mark(derived:heart-check, carbon:checkmark, anchor=bottom-right)',
       '--sets',
       SETS_ROOT,
       '--derived',

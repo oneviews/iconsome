@@ -14,7 +14,7 @@
 import { NamespaceRegistry, parseIconReference, resolveIconReference } from '@iconsome/weave'
 
 const registry = new NamespaceRegistry([exampleNamespace]) // IconifyJSON[] 或 Iterable<IconifyJSON>
-const ref = parseIconReference('one:checkmark') // { reference, prefix, name }
+const ref = parseIconReference('carbon:checkmark') // { reference, prefix, name }
 const icon = resolveIconReference('example:tick', registry) // 别名解析到 parent，返回 ResolvedIcon
 // icon: { body, width, height, left, top, rotate, hFlip, vFlip, hidden, transform, svg, ... }
 ```
@@ -42,7 +42,7 @@ import {
 } from '@iconsome/weave'
 
 const editor = new CompositionEditor(createEmptyComposition({ width: 48, height: 48 }))
-editor.addIconLayer('one:checkmark', {
+editor.addIconLayer('carbon:checkmark', {
   id: 'check',
   name: 'Check',
   transform: { x: 4, y: 6 }
