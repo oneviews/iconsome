@@ -373,6 +373,33 @@ export class RelationEngine {
             : classifyKind(semantic, visual),
       })
     }
+    if (results.length === 0 && mode !== 'semantic' && options.minSemanticScore === undefined && options.minVisualScore === undefined) {
+      const fallback: RelatedIcon[] = []
+      for (const candidate of this.glyphNames) {
+        if (candidate === queryName)
+          continue
+        if (options.filterNames && !options.filterNames.has(candidate))
+          continue
+        const visual = this.visualSimilarity(queryName, candidate)
+        if (visual <= 0.02)
+          continue
+        fallback.push({
+          name: candidate,
+          reference: `${this.prefix}:${candidate}`,
+          score: mode === 'visual'
+            ? visual
+            : visual * 0.35,
+          semanticScore: 0,
+          visualScore: visual,
+          kind: 'visual',
+        })
+      }
+      fallback.sort((a, b) => b.visualScore - a.visualScore || compareStrings(a.name, b.name))
+      const limitedFallback = fallback.slice(0, limit)
+      if (cacheKey)
+        this.cache.set(cacheKey, limitedFallback)
+      return limitedFallback
+    }
     results.sort((a, b) => b.score - a.score || compareStrings(a.name, b.name))
     const limited = results.slice(0, limit)
     if (cacheKey)
