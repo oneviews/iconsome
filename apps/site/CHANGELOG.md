@@ -1,5 +1,11 @@
 # @iconsome/site
 
+## 0.12.9
+
+### Patch Changes
+
+- cc77cfc: fall back to closest visual neighbors when a namespace graph root has no semantic or threshold-qualified relation matches
+
 ## 0.12.8
 
 ### Patch Changes
