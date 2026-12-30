@@ -98,3 +98,12 @@ pnpm --filter @iconsome/draw preview  # 预览构建产物
 ## M52 验收修复（摘要）
 
 - 修正深色主题下预览尺寸标签在固定白底预览卡上的对比度（改为固定 `#4b5563`，满足 WCAG AA）。
+
+
+## M67 暗黑画布、Google keylines、图标库与 SVG 源码编辑（摘要）
+
+- 暗黑主题画布：`.artboard-bg` 使用主题变量（浅色白底 / 深色 `#111827`），网格与投影随主题切换，不再在暗黑模式下保留浅色画板。
+- Google Material keylines：保留 24×24 基准 live area / 18×18 square / ⌀20 circle / 16×20 与 20×16 矩形 / 中心线，重设深浅主题高对比配色（粉/绿/蓝/紫分色、live area 虚线、1px 屏幕线宽），位于网格之上内容之下。
+- 画布图标着色：`.icon-content` 使用 `--ui-color-accent` primary 色与半透明 opacity（浅色 0.78 / 深色 0.80）渲染，选区/节点叠加保持独立配色。
+- 左侧图标库：去掉图标下方名称，改为紧凑图标网格 + 固定定位 tooltip（hover/focus 显示 `prefix:name`）；图标使用 `loading="lazy"`，并通过主题变量 filter 自动在浅色黑色 / 深色白色之间切换，避免暗色下不可见。
+- 右侧检查器导出 tab 下方新增可编辑 SVG 源码区：`serializeSvgSource` 展示当前图标 4 位精度规范源码；输入时通过 `parseSvgSource` 校验并实时应用（复用 `applyDocumentEdit` 进入撤销/重做、合并连续输入），画布拖拽/微移/属性编辑等操作会同步回源码；语法或规范错误在下方行内提示且不破坏当前画布，失焦后规范化回写。
