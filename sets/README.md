@@ -112,9 +112,10 @@ TypeScript 类型由 `@iconsome/iconify` 导出：`IconifyJSON`（别名 `Iconif
 
 ## 当前命名空间
 
-当前仓库包含 1 个完整图标命名空间：
+当前仓库包含 2 个完整图标命名空间：
 
-- [`sets/one/`](one/)：**Carbon 图标集**完整规范化副本（`prefix: one`，2789 个图标 + 19 个别名 + 145 个 hidden 标记，24×24，Apache-2.0；来源与规范化变更见 [`sets/one/README.md`](one/README.md)，许可全文见 [`sets/one/LICENSE`](one/LICENSE)）。
+- [`sets/carbon/`](carbon/)：**Carbon 图标集**完整规范化副本（`prefix: carbon`，2789 个图标 + 19 个别名 + 145 个 hidden 标记，24×24，Apache-2.0；来源与规范化变更见 [`sets/carbon/README.md`](carbon/README.md)，许可全文见 [`sets/carbon/LICENSE`](carbon/LICENSE)）。
+- [`sets/one/`](one/)：**One 图标集**（`prefix: one`，137 个图标，24×24，来源为本地 `~/Projects/icons-assets/icon`；来源与规范化变更见 [`sets/one/README.md`](one/README.md)，许可未声明）。
 
 基础 Iconify JSON 形态示例（类型常量，不在 `sets/` 中）：
 

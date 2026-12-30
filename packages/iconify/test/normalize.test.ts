@@ -11,14 +11,14 @@ import {
 
 test('normalizes Carbon namespace sources to their iconify.json entries', () => {
   const setsRoot = new URL('../../../sets/', import.meta.url)
-  const manifest = JSON.parse(readFileSync(new URL('one/iconify.json', setsRoot), 'utf8')) as {
+  const manifest = JSON.parse(readFileSync(new URL('carbon/iconify.json', setsRoot), 'utf8')) as {
     width: number
     height: number
     icons: Record<string, { body: string }>
   }
   for (const name of ['checkmark', 'favorite', 'home']) {
     const icon = manifest.icons[name]!
-    const source = readFileSync(new URL(`one/icons/${name}.svg`, setsRoot), 'utf8')
+    const source = readFileSync(new URL(`carbon/icons/${name}.svg`, setsRoot), 'utf8')
     const normalized = normalizeIconSvg(source)
     assert.deepEqual(normalized, {
       body: icon.body,

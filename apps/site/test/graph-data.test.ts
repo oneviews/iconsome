@@ -28,7 +28,7 @@ const square = rowsFromPoints(Array.from({ length: 9 * 9 }, (_, index) => [4 + (
 const INDEX: RelationIndex = {
   format: 'iconsome-relation-index',
   formatVersion: 1,
-  prefix: 'one',
+  prefix: 'carbon',
   glyphs: {
     'arrow-up': {
       keywords: [],

@@ -38,8 +38,8 @@ const USAGE = `用法：expr eval <expression> [选项]
   -h, --help         显示帮助
 
 示例：
-  expr eval 'overlay(one:checkmark, one:favorite)'
-  expr derive heart-check 'row(one:checkmark, one:favorite, gap=2)'
+  expr eval 'overlay(carbon:checkmark, carbon:favorite)'
+  expr derive heart-check 'row(carbon:checkmark, carbon:favorite, gap=2)'
   expr derive --check
 
 退出码：0 成功；1 求值/注册/校验失败；2 参数错误

@@ -51,9 +51,9 @@ site     ──▶ iconify, lexicon, ui
 - 在线站点：https://icon.thousandone.io/ （统一门户：首页有 draw / compose 入口卡片，顶栏三应用切换，主题偏好共享；图标详情可跳转 draw/compose 深链；构建同时输出 `icons/<prefix>/<name>.svg` 与 `icons/<prefix>/iconify.json` 资源直链）
 - 线上单图标编辑器：https://icon.thousandone.io/draw/
 - 线上组合编辑器：https://icon.thousandone.io/compose/
-- 内置图标集：完整 Carbon 图标集（namespace prefix `one`，2789 个图标 + 19 个别名，24×24 规范化，Apache-2.0，详见 [sets/one/README.md](sets/one/README.md)）
-- 资源直链：https://icon.thousandone.io/icons/one/checkmark.svg 、https://icon.thousandone.io/icons/one/iconify.json
-- 跨应用深链：站点图标详情可「在 Draw 中编辑」(`/draw/?icon=one:checkmark`) 与「在 Compose 中使用」(`/compose/?namespace=one&add=one:checkmark`)；draw 另支持 `?svg=/icons/one/checkmark.svg`，compose 支持 `?namespace=one`
+- 内置图标集：Carbon 图标集（namespace prefix `carbon`，2789 个图标 + 19 个别名，24×24 规范化，Apache-2.0，详见 [sets/carbon/README.md](sets/carbon/README.md)）；One 图标集（namespace prefix `one`，137 个图标，24×24 规范化，详见 [sets/one/README.md](sets/one/README.md)）
+- 资源直链：https://icon.thousandone.io/icons/carbon/checkmark.svg 、https://icon.thousandone.io/icons/carbon/iconify.json
+- 跨应用深链：站点图标详情可「在 Draw 中编辑」(`/draw/?icon=carbon:checkmark`) 与「在 Compose 中使用」(`/compose/?namespace=carbon&add=carbon:checkmark`)；draw 另支持 `?svg=/icons/carbon/checkmark.svg`，compose 支持 `?namespace=carbon` / `?namespace=one`
 - 本地体验：
   ```sh
   pnpm install
@@ -63,7 +63,7 @@ site     ──▶ iconify, lexicon, ui
   pnpm --filter @iconsome/site dev            # 首页 / #/icons 集合页 / #/manage 命名空间管理 / 主题 / 图标详情与下载
   ```
 - 贡献图标：`pnpm iconify --help`（`validate` / `build` / `init` / `add` / `show` / `search` / `export` / `import` / `clone` / `rename` / `delete` / `edit` / `alias` / `remove` / `meta` / `list` / `derived`），详见 [docs/CONTRIBUTING-ICONS.md](docs/CONTRIBUTING-ICONS.md)。
-- 站点图标关联：在命名空间/全部图标页悬停或键盘聚焦图标会自动高亮相关图标；图标详情弹窗展示「相关图标」列表；命名空间页「Fisheye graph」进入关系图谱（`#/one?view=graph`，支持 `#/<prefix>/<icon>?view=graph` 聚焦与 `?s=` 搜索）。
+- 站点图标关联：在命名空间/全部图标页悬停或键盘聚焦图标会自动高亮相关图标；图标详情弹窗展示「相关图标」列表；命名空间页「Fisheye graph」进入关系图谱（`#/carbon?view=graph`，支持 `#/<prefix>/<icon>?view=graph` 聚焦与 `?s=` 搜索）。
 - 站点命名空间管理：https://icon.thousandone.io/#/manage （浏览器本地创建/导入/编辑/导出命名空间，标准 Iconify JSON 可经 CLI 落库；静态站点不直接写仓库）。
 
 ## 文档
@@ -111,8 +111,8 @@ pnpm changeset                        # 创建 changeset（版本与 CHANGELOG�
 pnpm changeset status                 # 查看待发布 changeset
 
 pnpm iconify --help                   # iconify CLI（validate / build / init / add）
-pnpm expr eval 'row(one:checkmark, one:favorite, gap=2)' # 造字表达式求值输出 path-only SVG
-pnpm expr derive heart-check 'row(one:checkmark, one:favorite, gap=2)' # 注册派生字到 derived/registry.json（当前无派生字，首次 derive 时创建）
+pnpm expr eval 'row(carbon:checkmark, carbon:favorite, gap=2)' # 造字表达式求值输出 path-only SVG
+pnpm expr derive heart-check 'row(carbon:checkmark, carbon:favorite, gap=2)' # 注册派生字到 derived/registry.json（当前无派生字，首次 derive 时创建）
 pnpm check:derived                    # 校验派生字清单依赖快照是否过期（清单缺失时跳过）
 pnpm iconify derived derived/registry.json --out dist/iconify/derived # 导出派生字为标准 Iconify 命名空间
 pnpm metrics:icons                    # 交付路径优化 raw/gzip/Brotli 指标与预算检查
