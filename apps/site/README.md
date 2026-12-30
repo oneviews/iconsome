@@ -136,3 +136,12 @@ pnpm --filter @iconsome/site preview  # 预览构建产物
   - 固定深度半径 `[0, 146, 282, 418, 554, 690]`，叠加 `(1 - score) * 18` 半径抖动与搜索匹配 ±8/14 偏移，打破规则圆环。
   - 12 轮力导向松弛：斥力最小间距（根 106 / 深度1 86 / 其它 74）、边弹簧（目标长度 134、系数 .075）、径向目标弹簧（.12）、强度 `0.34 * (1 - iteration / 15.6)`；随后 4 轮碰撞清理（根相关 100 / 其它 72）。
 - 实测：Carbon 73 节点 / 110 连线最近邻中位数约 60px（屏幕）、无重叠；One 53 节点 / 88 连线最近邻中位数约 72px、无重叠；节点分布由规则圆环变为不等半径 + 不等角度簇。
+
+
+## M65 迁移 Material Symbols Light Actions 到 One 命名空间（摘要）
+
+- 分析 `material-symbols-light?category=Actions`：1126 个 canonical 图标 + 510 个别名；从 `@iconify-json/material-symbols-light` 迁移为 `sets/one` 的 `msl-*` 图标（避免与既有 `alarm` / `bookmark` / `lock` / `lock-open` 冲突）。
+- 统一 `one` 命名空间 1.0px 光学线宽（24×24）；Material Symbols Light weight 300 原生约 1.0px，原始 137 个资产审计中位约 1.0px；导入时闭合 829 个开放轮廓并修正 29 个绕向异常。
+- 新增标准数据侧车：`sets/one/glyphs.json`（每图标来源/原始名/家族/分类/变体/线宽/许可/别名）、重建 `sets/one/collection.json`（Actions 1126 + General 137；Regular/Rounded/Sharp/Outline/Outline Rounded/Outline Sharp 六变体）；`resolveCollectionVariant` 改为最长后缀匹配。
+- `#/one` 现展示 1263 个可见图标（General 137 / Actions 1126，6 个变体筛选）；`#/icons` 聚合 3907 个可见图标（Carbon 2644 + One 1263）；`#/one?view=graph` 关系索引覆盖新增图标。
+- 保持单命名空间 `one`（同空间内通过 categories/variants/glyphs 侧车区分），规范见 `docs/ICON_DATA_FORMAT.md`。

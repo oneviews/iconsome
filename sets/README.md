@@ -10,7 +10,7 @@
 - 填充规则默认 `nonzero`：外轮廓顺时针、内孔逆时针（孔洞绕向相反）；不要依赖 `fill-rule="evenodd"`（发布前归一化为 `nonzero`）。
 - `pnpm validate:sets` 通过 `iconify validate --require-contours` 强制该策略（错误码：`stroke-not-allowed` / `fill-none-not-allowed` / `open-contour` / `fill-rule-not-allowed` / `contour-winding`）。
 - 从描边源图生成轮廓：draw 选中元素「轮廓化」或在导出 tab 开启「导出前轮廓化描边」、compose 检查器「轮廓化」或表达式 `outline(...)`、`@iconsome/svg` 的 `outlinePathStyle` / `expandStrokeToOutline`。
-- **设计标准**：统一 24×24 画布、2 单位光学轮廓宽度、内容位于 2–22 live area，采用圆角 / 圆帽 / 圆连接；优先使用精确圆弧（`A`）与贝塞尔曲线（`C/Q`），避免密集折线近似；单色图标使用 `fill="currentColor"`，多色 `palette` 图标使用固定配色。
+- **设计标准**：统一 24×24 画布、内容位于 2–22 live area，采用圆角 / 圆帽 / 圆连接；优先使用精确圆弧（`A`）与贝塞尔曲线（`C/Q`），避免密集折线近似；单色图标使用 `fill="currentColor"`，多色 `palette` 图标使用固定配色。线宽按命名空间约定：Carbon 等 outline 图标为 2 单位光学宽度，One 命名空间统一 1.0px 光学线宽（详见 [docs/ICON_DATA_FORMAT.md](../docs/ICON_DATA_FORMAT.md)）。
 
 ## 快速开始（贡献 CLI）
 
@@ -106,6 +106,7 @@ TypeScript 类型由 `@iconsome/iconify` 导出：`IconifyJSON`（别名 `Iconif
 
 - 图标坐标统一以 `viewBox="0 0 <width> <height>"` 表达；默认尺寸取 `iconify.json` 的 `width` / `height`（图标条目可覆盖）。
 - 可选语义侧车：`sets/<prefix>/lexicon.json` 提供多义项、多语言标签、角色、锚点与关系；不影响 Iconify 标准 `iconify.json` 字段；格式与校验见 [packages/lexicon/README.md](../packages/lexicon/README.md)。
+- 可选集合/来源侧车：`sets/<prefix>/collection.json` 提供分类与变体后缀规则；`sets/<prefix>/glyphs.json` 提供每图标来源/原始名/线宽/许可/别名元数据；命名与 JSON 格式规范见 [docs/ICON_DATA_FORMAT.md](../docs/ICON_DATA_FORMAT.md)。
 - `body` 是规范化后的 path-only 内部 SVG 标记：只包含 `<path>` 与受控展示属性，不含 `<svg>` 根标签、`<g>`、基础形状或 `<script>` / `<foreignObject>` 等非图标内容。
 - 颜色使用 `currentColor` 以适配 Iconify 运行时；`info.palette: false` 表示单色图标，`true` / `'only'` 表示多色图标。
 - 源文件 `icons/<name>.svg` 与 `iconify.json` 的 `body` 必须保持同步；规范化规则（path-only、尺寸 / viewBox、属性白名单、不支持能力报错与幂等性）见 [`packages/iconify/README.md`](../packages/iconify/README.md)。
@@ -115,7 +116,7 @@ TypeScript 类型由 `@iconsome/iconify` 导出：`IconifyJSON`（别名 `Iconif
 当前仓库包含 2 个完整图标命名空间：
 
 - [`sets/carbon/`](carbon/)：**Carbon 图标集**完整规范化副本（`prefix: carbon`，2789 个图标 + 19 个别名 + 145 个 hidden 标记，24×24，Apache-2.0；来源与规范化变更见 [`sets/carbon/README.md`](carbon/README.md)，许可全文见 [`sets/carbon/LICENSE`](carbon/LICENSE)）。
-- [`sets/one/`](one/)：**One 图标集**（`prefix: one`，137 个图标，24×24，来源为本地 `~/Projects/icons-assets/icon`；来源与规范化变更见 [`sets/one/README.md`](one/README.md)，许可未声明）。
+- [`sets/one/`](one/)：**One 图标集**（`prefix: one`，1263 个图标 + 510 个别名，24×24；137 个 General 图标来自本地 `~/Projects/icons-assets/icon`，许可未声明；1126 个 Actions 图标 + 510 别名从 Material Symbols Light 迁移，Apache-2.0，模式 `msl-*`；来源与规范化见 [`sets/one/README.md`](one/README.md)，线宽与 JSON 规范见 [docs/ICON_DATA_FORMAT.md](../docs/ICON_DATA_FORMAT.md)）。
 
 基础 Iconify JSON 形态示例（类型常量，不在 `sets/` 中）：
 

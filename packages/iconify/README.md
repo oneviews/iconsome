@@ -186,7 +186,7 @@ const violations = checkNamespaceBudget(metrics, DEFAULT_NAMESPACE_BUDGET)
 
 - `optimizeIconBody`：按 path 优化坐标/命令、删除冗余，合并相邻同展示属性的 `<path>`；输出原始/gzip/Brotli 字节与路径/命令/小数位指标。
 - `optimizeIconArtifact` 默认执行 `DEFAULT_NAMESPACE_BUDGET` 检查（单图标 raw/gzip/Brotli、路径数、命令数、小数位；命名空间 JSON raw/gzip/Brotli），超限抛错。
-- `measureCompression` 使用 Node `gzip`/`Brotli` 计算传输指标；`metrics:icons` 输出 `dist/iconify/metrics.json` 报告并在预算超限时退出非 0。
+- `measureCompression` 使用 Node `gzip`/`Brotli` 计算传输指标；`metrics:icons` 输出 `dist/iconify/metrics.json` 报告并在预算超限时退出非 0；命名空间 JSON 预算按 `icons + aliases` 条目数缩放（`resolveNamespaceBudget(entryCount)`，512/128 字节每条目的 raw/gzip/Brotli 配额与下限）。
 - 规范源 `sets/` 仍保留可编辑的 4 位 canonical 版本；站点构建对交付资产（`icons/*.svg`、`icons/*/iconify.json`、预览数据）使用优化版本并输出 `icons/metrics.json`，预算超限使构建失败。
 
 
