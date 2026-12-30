@@ -241,7 +241,10 @@ site     ──▶ iconify, lexicon, expression, ui
   - 统一 `one` 命名空间 1.0px 光学线宽（24×24）；Material Symbols Light weight 300 原生约 1.0px，原始 137 个资产审计中位约 1.0px（少数既有粗线/点阵图标保留源几何）。
   - 新增 `sets/one/glyphs.json`（`iconsome-glyph-metadata` v1，记录来源/原始名/家族/分类/变体/线宽/许可/别名），重建 `sets/one/collection.json`（Actions 1126 + General 137，6 个变体），`resolveCollectionVariant` 改为最长后缀匹配；规范落盘 [docs/ICON_DATA_FORMAT.md](docs/ICON_DATA_FORMAT.md)。
   - 结论：保持单命名空间 `one`（通过 categories/variants/glyphs 侧车表达分类与来源），不按分类拆分 prefix；`metrics` 命名空间预算改为按 `icons + aliases` 条目数缩放（`sets/one` 1263 图标 + 510 别名通过 `pnpm metrics:icons`）。
-- **当前 Todo 队列**：暂无待推进项（M65 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 波次（已完成）**：修复站点/编辑器数据资产长缓存失效（Milestone M66，Task [#353](https://github.com/oneviews/iconsome/issues/353)，Area docs）
+  - 根因：nginx `/icons/` 7 天缓存 + 稳定 URL，升级后浏览器命中旧 One manifest/collection（仅显示 137 图标）。
+  - 修复：site 构建为 `icons/` 每个交付资产生成内容哈希并通过 `virtual:iconsome-preview.assetVersions` 注入，manifest/collection/relations/SVG 链接统一 `?v=<hash>`；compose 为 namespace `iconify.json` URL 追加内容哈希；draw 对 metrics.json 与目录 SVG fetch 使用 `cache: 'no-cache'`。
+- **当前 Todo 队列**：暂无待推进项（M66 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **已完成方向**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52）已全部完成，计划与验收见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 

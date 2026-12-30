@@ -29,6 +29,7 @@ import {
   buildNamespaceAssetPath,
   buildNamespaceDownloadName,
   buildRelationAssetPath,
+  buildVersionedAssetPath,
   resolveSiteAssetUrl,
 } from './assets.ts'
 import { buildCollectionIndex, parseCollectionMetadata, resolveCollectionVariant } from './collection-metadata.ts'
@@ -78,6 +79,8 @@ export interface SiteAppOptions {
   sources?: Readonly<Record<string, SiteNamespaceSource>>
   localRecords?: readonly LocalNamespaceRecord[]
   storage?: LocalNamespacesStorage | null
+  /** Content-hash versions keyed by icons/ asset path for cache busting. */
+  assetVersions?: Readonly<Record<string, string>>
 }
 
 export interface SiteAppHandle {
@@ -194,6 +197,10 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     )
   }
   let data = buildCurrentData()
+  function versionedAssetUrl(path: string): string {
+    const version = options.assetVersions?.[path]
+    return resolveSiteAssetUrl(window.location.href, buildVersionedAssetPath(path, version))
+  }
   const loadedNamespaces = new Set(previews.filter(preview => preview.partial !== true).map(preview => preview.prefix))
   const pendingLoads = new Map<string, Promise<void>>()
   let loadGeneration = 0
@@ -930,7 +937,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
     const pending = collectionMetadataPending.get(prefix)
     if (pending)
       return pending
-    const task = fetch(resolveSiteAssetUrl(window.location.href, buildCollectionAssetPath(prefix)), {
+    const task = fetch(versionedAssetUrl(buildCollectionAssetPath(prefix)), {
       headers: { Accept: 'application/json' },
     }).then(async (response) => {
       if (!response.ok)
@@ -2393,7 +2400,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       return cached
     const task = Promise.all([
       import('./relations.ts'),
-      fetch(resolveSiteAssetUrl(window.location.href, buildRelationAssetPath(prefix)), {
+      fetch(versionedAssetUrl(buildRelationAssetPath(prefix)), {
         headers: { Accept: 'application/json' },
       }),
     ]).then(async ([module, response]) => {
@@ -2520,9 +2527,9 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       downloadJsonLink.hidden = true
     }
     else {
-      const svgUrl = resolveSiteAssetUrl(window.location.href, buildIconAssetPath(icon.namespace, icon.name))
+      const svgUrl = versionedAssetUrl(buildIconAssetPath(icon.namespace, icon.name))
       downloadSvgLink.href = svgUrl
-      const namespaceUrl = resolveSiteAssetUrl(window.location.href, buildNamespaceAssetPath(icon.namespace))
+      const namespaceUrl = versionedAssetUrl(buildNamespaceAssetPath(icon.namespace))
       downloadJsonLink.hidden = false
       downloadJsonLink.href = namespaceUrl
       downloadJsonLink.download = buildNamespaceDownloadName(icon.namespace)
@@ -3081,7 +3088,7 @@ export function mountSiteApp(root: HTMLElement, options: SiteAppOptions): SiteAp
       return
     }
     if (action === 'copy-svg-link' && currentIcon) {
-      const url = resolveSiteAssetUrl(window.location.href, buildIconAssetPath(currentIcon.namespace, currentIcon.name))
+      const url = versionedAssetUrl(buildIconAssetPath(currentIcon.namespace, currentIcon.name))
       void copyText(url, '已复制 SVG 链接')
       return
     }

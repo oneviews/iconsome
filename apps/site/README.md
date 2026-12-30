@@ -145,3 +145,10 @@ pnpm --filter @iconsome/site preview  # 预览构建产物
 - 新增标准数据侧车：`sets/one/glyphs.json`（每图标来源/原始名/家族/分类/变体/线宽/许可/别名）、重建 `sets/one/collection.json`（Actions 1126 + General 137；Regular/Rounded/Sharp/Outline/Outline Rounded/Outline Sharp 六变体）；`resolveCollectionVariant` 改为最长后缀匹配。
 - `#/one` 现展示 1263 个可见图标（General 137 / Actions 1126，6 个变体筛选）；`#/icons` 聚合 3907 个可见图标（Carbon 2644 + One 1263）；`#/one?view=graph` 关系索引覆盖新增图标。
 - 保持单命名空间 `one`（同空间内通过 categories/variants/glyphs 侧车区分），规范见 `docs/ICON_DATA_FORMAT.md`。
+
+
+## M66 修复数据资产长缓存失效（摘要）
+
+- 现象：生产站点打开 `#/one` 仍显示旧缓存 137 图标。根因：nginx 对 `/icons/` 设置 7 天缓存，而 `iconify.json` / `collection.json` / `relations.json` / SVG 使用稳定 URL，升级后浏览器命中旧响应。
+- 修复：Vite 构建为 `icons/` 每个交付资产生成 SHA-256 内容哈希前 12 位，经 `virtual:iconsome-preview` 的 `assetVersions` 注入；站点命名空间/manifest、collection、relations 请求与 SVG/JSON 下载链接统一追加 `?v=<hash>`（`buildVersionedAssetPath`）。
+- compose 的 `virtual:iconsome-sets` 为每个 `iconify.json` 资产 URL 追加内容哈希 `?v=`；draw 对 `/icons/metrics.json` 与目录 SVG fetch 使用 `cache: 'no-cache'`。

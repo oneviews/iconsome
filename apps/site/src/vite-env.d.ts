@@ -7,5 +7,6 @@ declare module 'virtual:iconsome-preview' {
   export const previews: SitePreviewNamespace[]
   export const lexicons: NamespaceLexicon[]
   export const derived: Record<string, SiteDerivedGlyph>
+  export const assetVersions: Record<string, string>
   export default previews
 }

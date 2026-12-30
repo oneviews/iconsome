@@ -9,6 +9,7 @@ import {
   buildNamespaceAssetPath,
   buildNamespaceDownloadName,
   buildRelationAssetPath,
+  buildVersionedAssetPath,
   resolveSiteAssetUrl,
   SITE_ASSETS_DIRECTORY,
 } from '../src/assets.ts'
@@ -67,5 +68,17 @@ test('resolves asset URLs relative to site root, subpath and hash URLs', () => {
   assert.equal(
     resolveSiteAssetUrl('http://127.0.0.1:5175/#/example', 'icons/example/check.svg'),
     'http://127.0.0.1:5175/icons/example/check.svg',
+  )
+})
+
+test('appends content versions to cacheable asset paths', () => {
+  const path = buildNamespaceAssetPath('one')
+  assert.equal(buildVersionedAssetPath(path, 'abc123def456'), 'icons/one/iconify.json?v=abc123def456')
+  assert.equal(buildVersionedAssetPath(path, null), 'icons/one/iconify.json')
+  assert.equal(buildVersionedAssetPath(path), 'icons/one/iconify.json')
+  assert.equal(buildVersionedAssetPath('icons/one/a b.svg?x=1', 'v+1'), 'icons/one/a b.svg?x=1&v=v%2B1')
+  assert.equal(
+    resolveSiteAssetUrl('https://icon.thousandone.io/#/one', buildVersionedAssetPath(path, 'abc123')),
+    'https://icon.thousandone.io/icons/one/iconify.json?v=abc123',
   )
 })

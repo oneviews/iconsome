@@ -3,6 +3,7 @@ import type { NamespaceOptimizationMetrics, PreviewNamespace } from '@iconsome/i
 import type { RelationKeywordMetadata } from '@iconsome/iconify/relation-types'
 import type { NamespaceLexicon } from '@iconsome/lexicon'
 import type { Plugin } from 'vite'
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -51,7 +52,15 @@ function previewPlugin(): Plugin {
         return null
       const optimized = getOptimized()
       const previews = optimized.previews.map(preview => createSiteMetadataPreview(preview))
-      return `export const previews = ${JSON.stringify(previews)}\nexport const lexicons = ${JSON.stringify(optimized.lexicons)}\nexport const derived = ${JSON.stringify(optimized.derived)}\nexport default previews`
+      const assetVersions = Object.fromEntries([
+        ...optimized.files.entries(),
+      ]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([path, content]) => [
+          path,
+          createHash('sha256').update(content).digest('hex').slice(0, 12),
+        ]))
+      return `export const previews = ${JSON.stringify(previews)}\nexport const lexicons = ${JSON.stringify(optimized.lexicons)}\nexport const derived = ${JSON.stringify(optimized.derived)}\nexport const assetVersions = ${JSON.stringify(assetVersions)}\nexport default previews`
     },
     configureServer(server): void {
       server.middlewares.use((req, res, next) => {
