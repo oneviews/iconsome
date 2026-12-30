@@ -54,3 +54,13 @@ export function buildComposeEditorPath(options: { namespace?: string, reference?
 export function resolveSiteAssetUrl(baseHref: string, path: string): string {
   return new URL(path, baseHref).toString()
 }
+
+/** Appends a content version query parameter so long-cached static assets invalidate on change. */
+export function buildVersionedAssetPath(path: string, version?: string | null): string {
+  if (!version)
+    return path
+  const separator = path.includes('?')
+    ? '&'
+    : '?'
+  return `${path}${separator}v=${encodeURIComponent(version)}`
+}

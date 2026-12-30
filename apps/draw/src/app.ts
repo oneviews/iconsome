@@ -595,6 +595,7 @@ export class DrawApp {
       return
     try {
       const response = await fetch(launch.path, {
+        cache: 'no-cache',
         headers: { Accept: 'image/svg+xml' },
       })
       if (!response.ok)
@@ -1006,6 +1007,7 @@ export class DrawApp {
     this.iconBrowserStatusEl.textContent = '加载中…'
     try {
       const response = await fetch('/icons/metrics.json', {
+        cache: 'no-cache',
         headers: { Accept: 'application/json' },
       })
       if (!response.ok)
@@ -1096,6 +1098,7 @@ export class DrawApp {
       return
     try {
       const response = await fetch(path, {
+        cache: 'no-cache',
         headers: { Accept: 'image/svg+xml' },
       })
       if (!response.ok)

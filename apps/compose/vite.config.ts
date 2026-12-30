@@ -1,4 +1,5 @@
 import type { Plugin } from 'vite'
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -39,12 +40,12 @@ function collectNamespaceFiles(): Map<string, string> {
 
 function namespaceAssets(files: ReadonlyMap<string, string>): NamespaceAsset[] {
   return [
-    ...files.keys(),
+    ...files.entries(),
   ]
-    .filter(url => url.endsWith('/iconify.json'))
-    .map(url => ({
+    .filter(([url]) => url.endsWith('/iconify.json'))
+    .map(([url, content]) => ({
       prefix: url.split('/')[1]!,
-      url,
+      url: `${url}?v=${createHash('sha256').update(content).digest('hex').slice(0, 12)}`,
     }))
     .sort((a, b) => a.prefix.localeCompare(b.prefix))
 }
