@@ -230,7 +230,9 @@ site     ──▶ iconify, lexicon, expression, ui
 - **当前 Todo 波次（已完成）**：Carbon 前缀迁移与 one 命名空间导入（Milestone M61，Task [#338](https://github.com/oneviews/iconsome/issues/338)，Area iconify）
   - Carbon 命名空间由 `one` 重命名为 `carbon`：目录 `sets/carbon`、prefix `carbon`、站点路由 `#/carbon`、图谱入口 `#/carbon?view=graph`、全部示例/测试/文档/部署校验与关系/集合元数据同步更新。
   - 将本机 `~/Projects/icons-assets/icon` 的 137 个有效 SVG 导入第二个命名空间 `one`（排除空路径占位 `svg.svg`），统一 24×24 path-only 轮廓规范（`edit` / `money` / `partition` 从 32×32 缩放），补充 `sets/one/README.md`（来源与许可未声明说明）与校验测试。
-- **当前 Todo 队列**：暂无待推进项（M61 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 波次（已完成）**：补齐 One 命名空间集合元数据（Milestone M62，Task [#341](https://github.com/oneviews/iconsome/issues/341)，Area docs）
+  - 自动生成 `sets/one/collection.json`（分类 General 137 图标、变体 Regular 默认）与 `scripts/generate-one-collection.mjs`，使 `#/one` 与 `#/carbon` 页面统一为干净集合页（same filter/search/grid/tooltip/graph entry）。
+- **当前 Todo 队列**：暂无待推进项（M62 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **已完成方向**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52）已全部完成，计划与验收见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 

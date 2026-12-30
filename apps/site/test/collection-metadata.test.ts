@@ -85,3 +85,25 @@ test('repository Carbon collection metadata matches icones categories and varian
   assert.equal(filled, 149)
   assert.equal(regular, 2495)
 })
+
+test('repository One collection metadata covers the namespace manifest', () => {
+  const raw = JSON.parse(readFileSync(new URL('../../../sets/one/collection.json', import.meta.url), 'utf8')) as unknown
+  const metadata = parseCollectionMetadata(raw, 'one')
+  assert.ok(metadata)
+  const index = buildCollectionIndex(metadata)
+  assert.deepEqual(index.categoryNames, ['General'])
+  assert.deepEqual(index.variantNames, ['Regular'])
+  const manifest = JSON.parse(readFileSync(new URL('../../../sets/one/iconify.json', import.meta.url), 'utf8')) as {
+    icons: Record<string, { hidden?: boolean }>
+  }
+  const visible = Object.entries(manifest.icons)
+    .filter(([, icon]) => icon.hidden !== true)
+    .map(([name]) => name)
+    .sort()
+  assert.deepEqual(index.categories.General, visible)
+  assert.equal(visible.length, 137)
+  for (const name of visible) {
+    assert.equal(resolveCollectionVariant(name, index.variants), 'Regular')
+    assert.deepEqual(index.categoryByIcon.get(name), ['General'])
+  }
+})
