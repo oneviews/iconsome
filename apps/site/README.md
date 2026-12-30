@@ -113,3 +113,10 @@ pnpm --filter @iconsome/site preview  # 预览构建产物
 - Carbon 命名空间 prefix 由 `one` 迁移为 `carbon`：源目录 `sets/carbon`（`iconify.json` / `collection.json` / `relations.json` / `README.md`），站点集合页入口更新为 `#/carbon`，图谱跳转为 `#/carbon?view=graph`；`#/icons` 仍聚合全部可见图标（2781 个：Carbon 2644 + One 137）。
 - 新增第二个命名空间 `sets/one`（prefix `one`，137 个图标，`#/one` 使用命名空间页），来源为 `~/Projects/icons-assets/icon` 的 137 个有效 SVG；占位空文件 `svg.svg` 已排除；`edit` / `money` / `partition` 由 32×32 缩放至 24×24。
 - 构建输出新增 `icons/one/iconify.json` 与 `icons/one/air.svg` 等直链资产；部署校验新增 One 命名空间 JSON 检查。
+
+
+## M62 补齐 One 命名空间集合元数据（摘要）
+
+- `#/one` 与 `#/carbon` 页面不一致的根因：One 命名空间缺少 `collection.json`，`namespaceUsesCollectionUI` 回退到旧命名空间页（元数据/标签/kind 工具栏 + 带名称大图块）。
+- 自动生成 `sets/one/collection.json`（`iconsome-collection-metadata` v1，prefix `one`，分类 `General` 137 个图标，变体 `Regular` 默认）并提供 `scripts/generate-one-collection.mjs` 便于后续图标更新后重建。
+- 站点构建输出 `icons/one/collection.json` 并在 `#/one` 懒加载；`#/one` 现与 `#/carbon` 共用干净集合视图：24px 图标/16px 间距网格、hover/focus related 配色、统一固定 tooltip、分类/变体筛选与 Fisheye graph 入口；`#/icons` 分类筛选新增 General（137），Regular 变体计数更新为 2632。
