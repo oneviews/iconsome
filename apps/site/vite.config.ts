@@ -203,7 +203,7 @@ function buildOptimizedSets(setsDirectory: string): OptimizedSets {
   const previews: PreviewNamespace[] = []
   for (const item of sources) {
     const optimized = optimizeIconArtifact(item.artifact, {
-      budget: resolveNamespaceBudget(Object.keys(item.artifact.icons).length),
+      budget: resolveNamespaceBudget(Object.keys(item.artifact.icons).length + Object.keys(item.artifact.aliases ?? {}).length),
     })
     namespacesMetrics.push({ prefix: item.prefix, metrics: optimized.metrics })
     const artifact = optimized.artifact

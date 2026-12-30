@@ -74,8 +74,8 @@ test('cli exits 0 for the repository sets and prints a summary', () => {
   const result = runCli([])
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stdout, /\[OK\] sets\/carbon \(icons: 2789, aliases: 19\)/)
-  assert.match(result.stdout, /\[OK\] sets\/one \(icons: 137, aliases: 0\)/)
-  assert.match(result.stdout, /校验通过：2 个命名空间，2926 个图标/)
+  assert.match(result.stdout, /\[OK\] sets\/one \(icons: 1263, aliases: 510\)/)
+  assert.match(result.stdout, /校验通过：2 个命名空间，4052 个图标/)
 })
 
 test('cli accepts explicit namespace and sets directory paths', () => {
@@ -930,7 +930,7 @@ test('cli search supports query syntax, filters, limits and JSON output', () => 
   assert.equal(filtered.status, 0, filtered.stderr)
   const parsedFiltered = JSON.parse(filtered.stdout) as { entries: Array<{ reference: string }> }
   assert.ok(parsedFiltered.entries.length > 0)
-  assert.equal(parsedFiltered.entries.every(entry => entry.reference.startsWith('carbon:')), true)
+  assert.equal(parsedFiltered.entries.every(entry => entry.reference.startsWith('carbon:') || entry.reference.startsWith('one:')), true)
 
   const palette = runCli(['search', '--palette', '--json'])
   assert.equal(palette.status, 0, palette.stderr)

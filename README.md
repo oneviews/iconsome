@@ -51,7 +51,7 @@ site     ──▶ iconify, lexicon, ui
 - 在线站点：https://icon.thousandone.io/ （统一门户：首页有 draw / compose 入口卡片，顶栏三应用切换，主题偏好共享；图标详情可跳转 draw/compose 深链；构建同时输出 `icons/<prefix>/<name>.svg` 与 `icons/<prefix>/iconify.json` 资源直链）
 - 线上单图标编辑器：https://icon.thousandone.io/draw/
 - 线上组合编辑器：https://icon.thousandone.io/compose/
-- 内置图标集：Carbon 图标集（namespace prefix `carbon`，2789 个图标 + 19 个别名，24×24 规范化，Apache-2.0，详见 [sets/carbon/README.md](sets/carbon/README.md)）；One 图标集（namespace prefix `one`，137 个图标，24×24 规范化，详见 [sets/one/README.md](sets/one/README.md)）
+- 内置图标集：Carbon 图标集（namespace prefix `carbon`，2789 个图标 + 19 个别名，24×24 规范化，Apache-2.0，详见 [sets/carbon/README.md](sets/carbon/README.md)）；One 图标集（namespace prefix `one`，1263 个图标 + 510 个别名，24×24 规范化；含 137 个 General 原始资产图标与 1126 个从 Material Symbols Light 迁移的 Actions 图标（`msl-*`，Apache-2.0），详见 [sets/one/README.md](sets/one/README.md) 与 [docs/ICON_DATA_FORMAT.md](docs/ICON_DATA_FORMAT.md)）
 - 资源直链：https://icon.thousandone.io/icons/carbon/checkmark.svg 、https://icon.thousandone.io/icons/carbon/iconify.json
 - 跨应用深链：站点图标详情可「在 Draw 中编辑」(`/draw/?icon=carbon:checkmark`) 与「在 Compose 中使用」(`/compose/?namespace=carbon&add=carbon:checkmark`)；draw 另支持 `?svg=/icons/carbon/checkmark.svg`，compose 支持 `?namespace=carbon` / `?namespace=one`
 - 本地体验：
@@ -70,6 +70,7 @@ site     ──▶ iconify, lexicon, ui
 
 - [架构说明](docs/ARCHITECTURE.md)
 - [路线图](docs/ROADMAP.md)
+- [图标命名、线宽与 JSON 数据规范](docs/ICON_DATA_FORMAT.md)
 - [Path-first 与造字组合语言改造计划](docs/PATH_COMPOSITION_PLAN.md)（M22–M27：path-only、语义词典、表达式语言、派生字闭环与最小化）
 - 语义词典说明：[packages/lexicon/README.md](packages/lexicon/README.md)（`sets/<prefix>/lexicon.json` 可选侧车）
 - 造字表达式语言：[packages/expression/README.md](packages/expression/README.md)

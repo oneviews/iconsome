@@ -100,10 +100,10 @@ export const DEFAULT_NAMESPACE_BUDGET: Readonly<NamespaceBudget> = Object.freeze
   maxNamespaceRawBytes: 131_072,
 })
 
-/** Scales namespace JSON budgets with icon count while keeping a floor for small sets. */
-export function resolveNamespaceBudget(iconCount: number): NamespaceBudget {
-  const count = Number.isFinite(iconCount)
-    ? Math.max(0, Math.floor(iconCount))
+/** Scales namespace JSON budgets with entry count (icons + aliases) while keeping a floor for small sets. */
+export function resolveNamespaceBudget(entryCount: number): NamespaceBudget {
+  const count = Number.isFinite(entryCount)
+    ? Math.max(0, Math.floor(entryCount))
     : 0
   return {
     ...DEFAULT_NAMESPACE_BUDGET,

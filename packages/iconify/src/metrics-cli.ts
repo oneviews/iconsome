@@ -146,14 +146,14 @@ function main(argv: string[]): number {
   for (const item of built) {
     const optimized = optimizeIconArtifact(item.artifact, { checkBudget: false })
     namespaces.push({ prefix: item.prefix, metrics: optimized.metrics })
-    violations.push(...checkNamespaceBudget(optimized.metrics, resolveNamespaceBudget(Object.keys(item.artifact.icons).length)))
+    violations.push(...checkNamespaceBudget(optimized.metrics, resolveNamespaceBudget(Object.keys(item.artifact.icons).length + Object.keys(item.artifact.aliases ?? {}).length)))
   }
   const derivedPath = resolve(parsed.derived)
   if (existsSync(derivedPath)) {
     const derived = buildDerivedNamespace(readDerivedManifestFile(derivedPath))
     const optimized = optimizeIconArtifact(derived.artifact, { checkBudget: false })
     namespaces.push({ prefix: derived.prefix, metrics: optimized.metrics })
-    violations.push(...checkNamespaceBudget(optimized.metrics, resolveNamespaceBudget(Object.keys(derived.artifact.icons).length)))
+    violations.push(...checkNamespaceBudget(optimized.metrics, resolveNamespaceBudget(Object.keys(derived.artifact.icons).length + Object.keys(derived.artifact.aliases ?? {}).length)))
   }
   const totals = sumMetrics(namespaces.map(item => item.metrics))
   const report = {

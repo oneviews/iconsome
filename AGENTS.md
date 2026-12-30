@@ -236,7 +236,12 @@ site     ──▶ iconify, lexicon, expression, ui
   - `RelationEngine.findRelated` 增加默认阈值下的视觉邻居回退：无 semantic/visual 命中时返回最接近的视觉邻居（Dice > 0.02，按相似度降序，尊重 limit/filterNames；显式阈值与 semantic 模式不回退），修复 One 默认根 `air` 孤立导致 `#/one?view=graph` 仅 1 节点 0 连线的问题。
 - **当前 Todo 波次（已完成）**：复刻 icones 图谱布局算法（Milestone M64，Task [#347](https://github.com/oneviews/iconsome/issues/347)，Area docs）
   - 用 icones C9 径向树布局替换均匀同心圆布局：`parent` 树 + 子树权重扇区分配（叶 1 / 内部 .35 + 子权重）、深度半径固定 `[0,146,282,418,554,690]`、`(1-score)*18` 半径抖动与搜索偏移、12 轮斥力/边弹簧/径向弹簧松弛（根 106、深度1 86、其它 74；边目标 134/.075；径向 .12）、4 轮碰撞清理（根 100 / 其它 72）；图谱间距显著收紧且不再规则。
-- **当前 Todo 队列**：暂无待推进项（M64 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 波次（已完成）**：Material Symbols Light Actions 迁移到 One 命名空间（Milestone M65，Task [#350](https://github.com/oneviews/iconsome/issues/350)，Area iconify）
+  - 从 `@iconify-json/material-symbols-light` 迁移 Actions 分类 1126 个图标 + 510 个别名为 `sets/one` 的 `msl-*` 图标（避免与既有 `alarm` / `bookmark` / `lock` / `lock-open` 重名）；闭合 829 个开放轮廓、修正 29 个绕向异常。
+  - 统一 `one` 命名空间 1.0px 光学线宽（24×24）；Material Symbols Light weight 300 原生约 1.0px，原始 137 个资产审计中位约 1.0px（少数既有粗线/点阵图标保留源几何）。
+  - 新增 `sets/one/glyphs.json`（`iconsome-glyph-metadata` v1，记录来源/原始名/家族/分类/变体/线宽/许可/别名），重建 `sets/one/collection.json`（Actions 1126 + General 137，6 个变体），`resolveCollectionVariant` 改为最长后缀匹配；规范落盘 [docs/ICON_DATA_FORMAT.md](docs/ICON_DATA_FORMAT.md)。
+  - 结论：保持单命名空间 `one`（通过 categories/variants/glyphs 侧车表达分类与来源），不按分类拆分 prefix；`metrics` 命名空间预算改为按 `icons + aliases` 条目数缩放（`sets/one` 1263 图标 + 510 别名通过 `pnpm metrics:icons`）。
+- **当前 Todo 队列**：暂无待推进项（M65 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **已完成方向**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52）已全部完成，计划与验收见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 

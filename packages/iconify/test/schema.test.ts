@@ -161,14 +161,17 @@ test('sets/one exposes the imported one namespace with valid source files', () =
   assert.equal(parsed.prefix, 'one')
   assert.equal(parsed.width, 24)
   assert.equal(parsed.height, 24)
-  assert.equal(Object.keys(parsed.icons).length, 137)
-  assert.equal(Object.keys(parsed.aliases ?? {}).length, 0)
+  assert.equal(Object.keys(parsed.icons).length, 1263)
+  assert.equal(Object.keys(parsed.aliases ?? {}).length, 510)
   assert.deepEqual(findIconNameConflicts(parsed.icons, parsed.aliases), [])
-  const svgSource = readFileSync(new URL('one/icons/air.svg', setsRoot), 'utf8')
-  const root = getRootElement(parseSvg(svgSource))
-  assert.equal(root.name, 'svg')
-  assert.ok(svgSource.includes('viewBox="0 0 24 24"'))
-  assert.ok(svgSource.includes('<path'))
+  for (const name of ['air', 'msl-account-box']) {
+    const svgSource = readFileSync(new URL(`one/icons/${name}.svg`, setsRoot), 'utf8')
+    const root = getRootElement(parseSvg(svgSource))
+    assert.equal(root.name, 'svg')
+    assert.ok(svgSource.includes('viewBox="0 0 24 24"'))
+    assert.ok(svgSource.includes('<path'))
+  }
+  assert.equal(parsed.aliases?.['msl-3d-rotation-outline']?.parent, 'msl-3d-rotation')
 })
 
 test('sets/carbon exposes the Carbon namespace with valid source files', () => {

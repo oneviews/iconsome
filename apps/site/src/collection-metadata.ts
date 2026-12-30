@@ -114,10 +114,17 @@ export function buildCollectionIndex(metadata: CollectionMetadata | null): Colle
 export function resolveCollectionVariant(name: string, rules: readonly CollectionVariantRule[]): string | null {
   if (rules.length === 0)
     return null
+  let matched: CollectionVariantRule | null = null
+  let matchedLength = 0
   for (const rule of rules) {
-    if (rule.suffix && rule.suffix.trim() !== '' && name.endsWith(rule.suffix))
-      return rule.name
+    const suffix = rule.suffix?.trim() ?? ''
+    if (suffix !== '' && name.endsWith(suffix) && suffix.length > matchedLength) {
+      matched = rule
+      matchedLength = suffix.length
+    }
   }
+  if (matched)
+    return matched.name
   return rules.find(rule => rule.default === true)?.name ?? null
 }
 
