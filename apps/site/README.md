@@ -120,3 +120,10 @@ pnpm --filter @iconsome/site preview  # 预览构建产物
 - `#/one` 与 `#/carbon` 页面不一致的根因：One 命名空间缺少 `collection.json`，`namespaceUsesCollectionUI` 回退到旧命名空间页（元数据/标签/kind 工具栏 + 带名称大图块）。
 - 自动生成 `sets/one/collection.json`（`iconsome-collection-metadata` v1，prefix `one`，分类 `General` 137 个图标，变体 `Regular` 默认）并提供 `scripts/generate-one-collection.mjs` 便于后续图标更新后重建。
 - 站点构建输出 `icons/one/collection.json` 并在 `#/one` 懒加载；`#/one` 现与 `#/carbon` 共用干净集合视图：24px 图标/16px 间距网格、hover/focus related 配色、统一固定 tooltip、分类/变体筛选与 Fisheye graph 入口；`#/icons` 分类筛选新增 General（137），Regular 变体计数更新为 2632。
+
+
+## M63 修复 One 图谱无拓扑图（摘要）
+
+- 现象：`#/one?view=graph` 仅显示 1 个根图标（`air`）、0 条连线。原因：One 命名空间无首选语义关键词元数据，且 `air` 与其它图标最高视觉 Dice 约 0.37，低于默认视觉阈值 0.48，关系引擎返回空邻域。
+- 修复：`RelationEngine.findRelated` 在默认阈值（未显式传 `minSemanticScore` / `minVisualScore`）且 `mode !== 'semantic'` 时，若无 semantic/visual 命中则回退到最接近的视觉邻居（Dice > 0.02，按相似度降序，尊重 `limit` 与 `filterNames`，`kind: 'visual'`）；显式阈值过滤与 Semantic 模式不触发回退。
+- 验证：`#/one?view=graph` 默认根 `air` 渲染完整拓扑（移动端默认 Levels 2 为 28 节点 / 29 连线；桌面默认 Levels 4 约 53 节点 / 88 连线）；`#/carbon?view=graph` 行为不变。

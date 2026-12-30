@@ -112,3 +112,33 @@ test('finds semantic, visual and combined related icons with aliases and cache',
   assert.deepEqual(engine.findRelated('missing'), [])
   assert.deepEqual(engine.findRelated('checkmark', { limit: 0 }), [])
 })
+
+test('falls back to closest visual neighbors when no semantic or threshold match exists', () => {
+  const sparse = createRelationEngine({
+    format: 'iconsome-relation-index',
+    formatVersion: 1,
+    prefix: 'sparse',
+    glyphs: {
+      air: {
+        keywords: [],
+        visual: encodeVisualRows(vertical),
+      },
+      other: {
+        keywords: [],
+        visual: encodeVisualRows(squareRows),
+      },
+    },
+  })
+  const fallback = sparse.findRelated('air')
+  assert.equal(fallback.length, 1)
+  assert.equal(fallback[0]?.name, 'other')
+  assert.equal(fallback[0]?.kind, 'visual')
+  assert.equal(fallback[0]?.semanticScore, 0)
+  assert.ok((fallback[0]?.visualScore ?? 0) > 0.02)
+  assert.ok((fallback[0]?.visualScore ?? 0) < 0.48)
+  assert.deepEqual(sparse.findRelated('air', { mode: 'semantic' }), [])
+  assert.deepEqual(sparse.findRelated('air', {
+    minSemanticScore: 0.9,
+    minVisualScore: 0.9,
+  }), [])
+})
