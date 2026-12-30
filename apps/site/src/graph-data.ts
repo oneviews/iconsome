@@ -11,6 +11,8 @@ export interface GraphNode {
   visualScore?: number
   isRoot: boolean
   isSearchMatch: boolean
+  /** Tree parent name used for deterministic radial layout. */
+  parent?: string
 }
 
 export interface GraphEdge {
@@ -361,6 +363,7 @@ export function buildGraphData(options: GraphBuildOptions): GraphData {
           visualScore: item.visualScore,
           isRoot: false,
           isSearchMatch: searchMatches?.has(targetName) ?? false,
+          parent: current.name,
         }
         nodes.set(targetName, target)
         if (current.depth + 1 < levels)
@@ -403,41 +406,278 @@ export interface GraphLayoutPoint {
 }
 
 /** Deterministic radial layout: root at center, depth rings sized to fit the stage. */
+const GRAPH_DEPTH_RADII: readonly number[] = [
+  0,
+  146,
+  282,
+  418,
+  554,
+  690,
+]
+const KIND_ORDER: Record<string, number> = {
+  both: 0,
+  semantic: 1,
+  visual: 2,
+}
+
+function graphDepthRadius(depth: number): number {
+  return GRAPH_DEPTH_RADII[depth] ?? 146 * depth
+}
+
+interface MutableGraphPoint {
+  x: number
+  y: number
+  depth: number
+  angle: number
+}
+
+/**
+ * Deterministic icones-style radial tree layout with subtree-weighted angular
+ * sectors, score-based radius jitter, force relaxation and collision cleanup.
+ */
 export function layoutGraphNodes(
-  graph: Pick<GraphData, 'root' | 'nodes'>,
-  width: number,
-  height: number,
+  graph: Pick<GraphData, 'root' | 'nodes' | 'edges'>,
+  _width: number,
+  _height: number,
 ): Map<string, GraphLayoutPoint> {
   const positions = new Map<string, GraphLayoutPoint>()
   if (!graph.root || graph.nodes.length === 0)
     return positions
-  const maxDepth = Math.max(1, ...graph.nodes.map(node => node.depth))
-  const maxRadius = Math.max(120, Math.min(width * 0.4, height * 0.62))
-  const byDepth = new Map<number, GraphNode[]>()
-  for (const node of graph.nodes) {
-    const list = byDepth.get(node.depth) ?? []
-    list.push(node)
-    byDepth.set(node.depth, list)
-  }
-  for (const [depth, list] of byDepth) {
-    if (depth === 0) {
-      for (const node of list)
-        positions.set(node.name, { x: 0, y: 0, depth: 0, angle: 0 })
+  const nodes = graph.nodes
+  const byName = new Map(nodes.map(node => [node.name, node]))
+  const root = byName.get(graph.root) ?? nodes.find(node => node.isRoot) ?? nodes[0]!
+  const children = new Map<string, GraphNode[]>()
+  for (const node of nodes) {
+    if (node.name === root.name)
       continue
+    let parentName = node.parent && byName.has(node.parent)
+      ? node.parent
+      : root.name
+    const parentNode = byName.get(parentName)
+    if (!parentNode || parentNode.depth >= node.depth)
+      parentName = root.name
+    const list = children.get(parentName) ?? []
+    list.push(node)
+    children.set(parentName, list)
+  }
+
+  const weights = new Map<string, number>()
+  const visiting = new Set<string>()
+  const measureSubtree = (name: string): number => {
+    const cached = weights.get(name)
+    if (cached !== undefined)
+      return cached
+    if (visiting.has(name))
+      return 1
+    visiting.add(name)
+    const kids = children.get(name) ?? []
+    let total = kids.length === 0
+      ? 1
+      : 0.35
+    for (const child of kids)
+      total += measureSubtree(child.name)
+    visiting.delete(name)
+    weights.set(name, total)
+    return total
+  }
+  measureSubtree(root.name)
+
+  const hasSearchMix = nodes.some(node => node.isSearchMatch) && nodes.some(node => !node.isSearchMatch)
+  const sortRootChildren = (list: readonly GraphNode[]): GraphNode[] => [...list].sort((a, b) => {
+    if (a.isSearchMatch !== b.isSearchMatch) {
+      return a.isSearchMatch
+        ? -1
+        : 1
     }
-    const radius = (maxRadius * depth) / maxDepth
-    const sorted = [...list].sort((a, b) => a.name.localeCompare(b.name))
-    const offset = -Math.PI / 2 + depth * 0.35
-    for (let index = 0; index < sorted.length; index++) {
-      const node = sorted[index]!
-      const angle = offset + (Math.PI * 2 * index) / sorted.length
-      positions.set(node.name, {
+    const kindDiff = (KIND_ORDER[a.kind ?? 'semantic'] ?? 1) - (KIND_ORDER[b.kind ?? 'semantic'] ?? 1)
+    if (kindDiff !== 0)
+      return kindDiff
+    return (b.score ?? 0) - (a.score ?? 0) || a.name.localeCompare(b.name)
+  })
+
+  const coords = new Map<string, MutableGraphPoint>()
+  coords.set(root.name, {
+    x: 0,
+    y: 0,
+    depth: 0,
+    angle: 0,
+  })
+
+  const place = (node: GraphNode, startAngle: number, endAngle: number): void => {
+    const rawKids = children.get(node.name)
+    if (!rawKids || rawKids.length === 0)
+      return
+    const span = endAngle - startAngle
+    if (Math.abs(span) < 1e-6)
+      return
+    const kids = node.name === root.name
+      ? sortRootChildren(rawKids)
+      : rawKids
+    let totalWeight = 0
+    for (const child of kids)
+      totalWeight += weights.get(child.name) ?? 1
+    let cursor = startAngle
+    for (const child of kids) {
+      const childWeight = weights.get(child.name) ?? 1
+      const slice = (childWeight / totalWeight) * span
+      const angle = cursor + slice / 2
+      const scoreJitter = (1 - Math.min(1, child.score ?? 0)) * 18
+      const searchDelta = hasSearchMix
+        ? child.isSearchMatch
+          ? -8
+          : 14
+        : 0
+      const radius = graphDepthRadius(child.depth) + scoreJitter + searchDelta
+      coords.set(child.name, {
         x: Math.cos(angle) * radius,
         y: Math.sin(angle) * radius,
-        depth,
+        depth: child.depth,
         angle,
       })
+      const sector = Math.min(slice * 1.12, Math.PI * 0.72)
+      place(child, angle - sector / 2, angle + sector / 2)
+      cursor += slice
     }
+  }
+  place(root, -Math.PI * 0.62, Math.PI * 1.38)
+
+  const list = nodes.map(node => coords.get(node.name) ?? {
+    x: 0,
+    y: 0,
+    depth: node.depth,
+    angle: 0,
+  })
+  const indexByName = new Map(nodes.map((node, index) => [node.name, index]))
+  const forceX = new Float64Array(nodes.length)
+  const forceY = new Float64Array(nodes.length)
+
+  for (let iteration = 0; iteration < 12; iteration++) {
+    forceX.fill(0)
+    forceY.fill(0)
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = list[i]!
+        const b = list[j]!
+        const minDistance = nodes[i]!.depth === 0 || nodes[j]!.depth === 0
+          ? 106
+          : nodes[i]!.depth === 1 && nodes[j]!.depth === 1
+            ? 86
+            : 74
+        let dx = b.x - a.x
+        let dy = b.y - a.y
+        const distanceSquared = dx * dx + dy * dy
+        if (distanceSquared >= minDistance * minDistance)
+          continue
+        let distance = Math.sqrt(distanceSquared)
+        if (distance < 0.01) {
+          const angle = (i + j) * 2.39996
+          dx = Math.cos(angle) * 0.5
+          dy = Math.sin(angle) * 0.5
+          distance = 0.5
+        }
+        const push = ((minDistance - distance) / distance) * 0.85
+        const px = dx * push
+        const py = dy * push
+        forceX[i]! -= px
+        forceY[i]! -= py
+        forceX[j]! += px
+        forceY[j]! += py
+      }
+    }
+    for (const edge of graph.edges) {
+      const sourceIndex = indexByName.get(edge.source)
+      const targetIndex = indexByName.get(edge.target)
+      if (sourceIndex === undefined || targetIndex === undefined || sourceIndex === targetIndex)
+        continue
+      const source = list[sourceIndex]!
+      const target = list[targetIndex]!
+      const dx = target.x - source.x
+      const dy = target.y - source.y
+      const distance = Math.hypot(dx, dy) || 1
+      const pull = ((distance - 134) / distance) * 0.075
+      forceX[sourceIndex]! += dx * pull
+      forceY[sourceIndex]! += dy * pull
+      forceX[targetIndex]! -= dx * pull
+      forceY[targetIndex]! -= dy * pull
+    }
+    for (let i = 0; i < nodes.length; i++) {
+      if (nodes[i]!.depth === 0)
+        continue
+      const point = list[i]!
+      const distance = Math.hypot(point.x, point.y) || 1
+      const targetRadius = graphDepthRadius(point.depth)
+      const pull = (targetRadius - distance) * 0.12
+      forceX[i]! += (point.x / distance) * pull
+      forceY[i]! += (point.y / distance) * pull
+    }
+    const strength = 0.34 * (1 - iteration / (12 * 1.3))
+    for (let i = 0; i < nodes.length; i++) {
+      if (nodes[i]!.depth === 0)
+        continue
+      list[i]!.x += forceX[i]! * strength
+      list[i]!.y += forceY[i]! * strength
+    }
+  }
+
+  for (let iteration = 0; iteration < 4; iteration++) {
+    let moved = false
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        if (nodes[i]!.depth === 0 && nodes[j]!.depth === 0)
+          continue
+        const a = list[i]!
+        const b = list[j]!
+        const minDistance = nodes[i]!.depth === 0 || nodes[j]!.depth === 0
+          ? 100
+          : 72
+        let dx = b.x - a.x
+        let dy = b.y - a.y
+        const distanceSquared = dx * dx + dy * dy
+        if (distanceSquared >= minDistance * minDistance)
+          continue
+        moved = true
+        let distance = Math.sqrt(distanceSquared)
+        if (distance < 0.01) {
+          const angle = i + j
+          dx = Math.cos(angle)
+          dy = Math.sin(angle)
+          distance = 1
+        }
+        const push = minDistance - distance + 0.5
+        const ux = dx / distance
+        const uy = dy / distance
+        if (nodes[i]!.depth === 0) {
+          b.x += ux * push
+          b.y += uy * push
+        }
+        else if (nodes[j]!.depth === 0) {
+          a.x -= ux * push
+          a.y -= uy * push
+        }
+        else {
+          a.x -= ux * push * 0.5
+          a.y -= uy * push * 0.5
+          b.x += ux * push * 0.5
+          b.y += uy * push * 0.5
+        }
+      }
+    }
+    if (!moved)
+      break
+  }
+
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i]!
+    const point = list[i]!
+    const angle = node.depth === 0
+      ? 0
+      : Math.atan2(point.y, point.x)
+    positions.set(node.name, {
+      x: point.x,
+      y: point.y,
+      depth: node.depth,
+      angle,
+    })
   }
   return positions
 }

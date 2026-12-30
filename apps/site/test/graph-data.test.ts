@@ -218,3 +218,40 @@ test('generates dome grid rings and meridian paths that follow camera projection
   const flat = layoutDomeGrid({ x: 0, y: 0, zoom: 1 }, { width: 1000, height: 600 }, 0)
   assert.notDeepEqual(grid.rings, flat.rings)
 })
+
+test('assigns parent tree and packs nodes with icones-style non-uniform radial layout', () => {
+  const graph = buildGraphData({
+    engine,
+    rootName: 'arrow-up',
+    levels: 2,
+    branchLimit: 4,
+  })
+  for (const node of graph.nodes) {
+    if (node.isRoot) {
+      assert.equal(node.parent, undefined)
+      continue
+    }
+    const parent = graph.nodes.find(candidate => candidate.name === node.parent)
+    assert.ok(parent)
+    assert.equal(parent.depth, node.depth - 1)
+  }
+  const layout = layoutGraphNodes(graph, 800, 600)
+  const root = layout.get('arrow-up')!
+  assert.deepEqual({ x: root.x, y: root.y }, { x: 0, y: 0 })
+  const children = graph.nodes
+    .filter(node => node.depth === 1)
+    .map(node => layout.get(node.name)!)
+  const radii = children.map(point => Math.hypot(point.x, point.y))
+  assert.ok(radii.length > 1)
+  assert.ok(radii.every(radius => radius >= 70 && radius <= 220))
+  assert.ok(new Set(radii.map(radius => radius.toFixed(2))).size > 1)
+  const points = [
+    ...layout.values(),
+  ]
+  for (let i = 0; i < points.length; i++) {
+    for (let j = i + 1; j < points.length; j++) {
+      const distance = Math.hypot(points[i]!.x - points[j]!.x, points[i]!.y - points[j]!.y)
+      assert.ok(distance >= 70, `nodes ${i} and ${j} are too close: ${distance}`)
+    }
+  }
+})

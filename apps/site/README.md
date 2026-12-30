@@ -127,3 +127,12 @@ pnpm --filter @iconsome/site preview  # 预览构建产物
 - 现象：`#/one?view=graph` 仅显示 1 个根图标（`air`）、0 条连线。原因：One 命名空间无首选语义关键词元数据，且 `air` 与其它图标最高视觉 Dice 约 0.37，低于默认视觉阈值 0.48，关系引擎返回空邻域。
 - 修复：`RelationEngine.findRelated` 在默认阈值（未显式传 `minSemanticScore` / `minVisualScore`）且 `mode !== 'semantic'` 时，若无 semantic/visual 命中则回退到最接近的视觉邻居（Dice > 0.02，按相似度降序，尊重 `limit` 与 `filterNames`，`kind: 'visual'`）；显式阈值过滤与 Semantic 模式不触发回退。
 - 验证：`#/one?view=graph` 默认根 `air` 渲染完整拓扑（移动端默认 Levels 2 为 28 节点 / 29 连线；桌面默认 Levels 4 约 53 节点 / 88 连线）；`#/carbon?view=graph` 行为不变。
+
+
+## M64 复刻 icones 图谱布局算法（摘要）
+
+- `layoutGraphNodes` 由均匀同心圆重构为 icones C9 风格的确定性径向树布局：
+  - `GraphNode.parent` 记录 BFS 生成树父节点；叶子子树权重 1、内部节点 0.35 + 子权重和，角度扇区按权重比例分配（根子节点按搜索匹配 / 关系类型 / 分数排序）。
+  - 固定深度半径 `[0, 146, 282, 418, 554, 690]`，叠加 `(1 - score) * 18` 半径抖动与搜索匹配 ±8/14 偏移，打破规则圆环。
+  - 12 轮力导向松弛：斥力最小间距（根 106 / 深度1 86 / 其它 74）、边弹簧（目标长度 134、系数 .075）、径向目标弹簧（.12）、强度 `0.34 * (1 - iteration / 15.6)`；随后 4 轮碰撞清理（根相关 100 / 其它 72）。
+- 实测：Carbon 73 节点 / 110 连线最近邻中位数约 60px（屏幕）、无重叠；One 53 节点 / 88 连线最近邻中位数约 72px、无重叠；节点分布由规则圆环变为不等半径 + 不等角度簇。
