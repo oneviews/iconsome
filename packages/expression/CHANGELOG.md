@@ -1,5 +1,11 @@
 # @iconsome/expression
 
+## 0.6.6
+
+### Patch Changes
+
+- 84e7f94: rename the Carbon namespace prefix from one to carbon across data, routes, examples and docs, and add the imported One icon namespace under prefix one
+
 ## 0.6.5
 
 ### Patch Changes
