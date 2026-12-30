@@ -1,3 +1,36 @@
+:root {
+  --draw-artboard-fill: #ffffff;
+  --draw-artboard-stroke: rgb(15 23 42 / 10%);
+  --draw-artboard-shadow: 0 16px 32px rgb(15 23 42 / 14%);
+  --draw-grid-minor-line: rgb(37 99 235 / 9%);
+  --draw-grid-major-line: rgb(37 99 235 / 20%);
+  --draw-icon-primary: var(--ui-color-accent);
+  --draw-icon-opacity: 0.78;
+  --draw-keyline-live-fill: rgb(37 99 235 / 6%);
+  --draw-keyline-live-stroke: rgb(37 99 235 / 55%);
+  --draw-keyline-square-stroke: rgb(190 24 93 / 45%);
+  --draw-keyline-circle-stroke: rgb(22 163 74 / 45%);
+  --draw-keyline-vertical-stroke: rgb(2 132 199 / 48%);
+  --draw-keyline-horizontal-stroke: rgb(147 51 234 / 45%);
+  --draw-keyline-center-stroke: rgb(71 85 105 / 52%);
+}
+
+:root[data-theme='dark'] {
+  --draw-artboard-fill: #111827;
+  --draw-artboard-stroke: rgb(148 163 184 / 22%);
+  --draw-artboard-shadow: 0 16px 32px rgb(0 0 0 / 45%);
+  --draw-grid-minor-line: rgb(96 165 250 / 7%);
+  --draw-grid-major-line: rgb(96 165 250 / 16%);
+  --draw-icon-opacity: 0.8;
+  --draw-keyline-live-fill: rgb(96 165 250 / 9%);
+  --draw-keyline-live-stroke: rgb(147 197 253 / 62%);
+  --draw-keyline-square-stroke: rgb(244 114 182 / 58%);
+  --draw-keyline-circle-stroke: rgb(74 222 128 / 58%);
+  --draw-keyline-vertical-stroke: rgb(125 211 252 / 62%);
+  --draw-keyline-horizontal-stroke: rgb(196 181 253 / 62%);
+  --draw-keyline-center-stroke: rgb(148 163 184 / 65%);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -287,21 +320,21 @@ button {
 }
 
 .artboard-bg {
-  fill: #fff;
-  stroke: rgb(15 23 42 / 10%);
+  fill: var(--draw-artboard-fill);
+  stroke: var(--draw-artboard-stroke);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
-  filter: drop-shadow(0 16px 32px rgb(15 23 42 / 14%));
+  filter: drop-shadow(var(--draw-artboard-shadow));
 }
 
 .grid-minor-line {
   fill: none;
-  stroke: rgb(37 99 235 / 9%);
+  stroke: var(--draw-grid-minor-line);
 }
 
 .grid-major-line {
   fill: none;
-  stroke: rgb(37 99 235 / 20%);
+  stroke: var(--draw-grid-major-line);
 }
 
 .selection-box {
@@ -766,6 +799,86 @@ select.prop-input {
   outline-offset: 2px;
 }
 
+.source-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2);
+}
+
+.source-header {
+  display: flex;
+  gap: var(--ui-space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.source-status {
+  font-size: var(--ui-text-xs);
+  color: var(--ui-color-muted);
+  white-space: nowrap;
+}
+
+.source-editor {
+  width: 100%;
+  min-height: 190px;
+  max-height: 360px;
+  padding: 10px;
+  overflow: auto;
+  font-family: var(--ui-font-mono);
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--ui-color-text);
+  resize: vertical;
+  background: var(--ui-color-inset-bg);
+  border: 1px solid var(--ui-color-border);
+  border-radius: var(--ui-radius-md);
+  tab-size: 2;
+  white-space: pre;
+}
+
+.source-editor:hover {
+  border-color: var(--ui-color-hover-border);
+}
+
+.source-editor:focus-visible {
+  border-color: var(--ui-color-accent);
+  outline: 2px solid var(--ui-color-focus-ring-soft);
+  outline-offset: 1px;
+}
+
+.source-editor[aria-invalid='true'] {
+  border-color: var(--ui-color-danger);
+}
+
+.source-error {
+  margin: 0;
+  font-size: var(--ui-text-xs);
+  line-height: 1.45;
+  color: var(--ui-color-danger-text);
+  overflow-wrap: anywhere;
+}
+
+.source-hint {
+  margin: 0;
+}
+
+.draw-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--ui-z-toast);
+  max-width: 240px;
+  padding: 5px 8px;
+  font-size: var(--ui-text-sm);
+  line-height: 1.35;
+  color: var(--ui-color-toast-text);
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--ui-color-toast-bg);
+  border-radius: 6px;
+  box-shadow: var(--ui-shadow-md);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -779,12 +892,11 @@ select.prop-input {
     /* stylelint-disable-next-line declaration-no-important -- legacy accessibility/override exception */
     scroll-behavior: auto !important;
   }
-}.icon-content {
-  color: #1f2328;
 }
 
-:root[data-theme='dark'] .artboard-bg {
-  filter: drop-shadow(0 16px 32px rgb(0 0 0 / 45%));
+.icon-content {
+  color: var(--draw-icon-primary);
+  opacity: var(--draw-icon-opacity);
 }
 
 
@@ -808,8 +920,8 @@ select.prop-input {
 }
 
 .keyline-live-area {
-  fill: var(--keyline-live-fill);
-  stroke: var(--keyline-live-stroke);
+  fill: var(--draw-keyline-live-fill);
+  stroke: var(--draw-keyline-live-stroke);
   stroke-width: 1;
   stroke-dasharray: 4 3;
   vector-effect: non-scaling-stroke;
@@ -822,26 +934,26 @@ select.prop-input {
 }
 
 .keyline-square {
-  stroke: var(--keyline-square-stroke);
+  stroke: var(--draw-keyline-square-stroke);
 }
 
 .keyline-circle {
-  stroke: var(--keyline-circle-stroke);
+  stroke: var(--draw-keyline-circle-stroke);
   stroke-dasharray: 2 3;
 }
 
 .keyline-vertical-rect {
-  stroke: var(--keyline-vertical-stroke);
+  stroke: var(--draw-keyline-vertical-stroke);
   stroke-dasharray: 6 3 2 3;
 }
 
 .keyline-horizontal-rect {
-  stroke: var(--keyline-horizontal-stroke);
+  stroke: var(--draw-keyline-horizontal-stroke);
   stroke-dasharray: 6 3 2 3;
 }
 
 .keyline-center-line {
-  stroke: var(--keyline-center-stroke);
+  stroke: var(--draw-keyline-center-stroke);
   stroke-width: 1;
   stroke-dasharray: 2 4;
   vector-effect: non-scaling-stroke;
@@ -1230,41 +1342,46 @@ select.prop-input {
 
 .icon-browser-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
   gap: 4px;
 }
 
 .icon-browser-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  align-items: center;
-  padding: 5px 3px;
-  font: inherit;
-  font-size: 10px;
-  color: var(--text);
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 6px;
+  color: var(--ui-color-text);
   cursor: pointer;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .icon-browser-item:hover,
 .icon-browser-item:focus-visible {
+  color: var(--ui-color-accent);
+  background: var(--ui-color-accent-soft);
   border-color: var(--accent);
 }
 
 .icon-browser-item img {
-  width: 22px;
-  height: 22px;
-  color: currentColor;
+  display: block;
+  width: 24px;
+  height: 24px;
+  opacity: 82%;
+  filter: brightness(0);
+  transition: opacity 0.15s ease;
 }
 
-.icon-browser-item span {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+:root[data-theme='dark'] .icon-browser-item img {
+  filter: brightness(0) invert(1);
+}
+
+.icon-browser-item:hover img,
+.icon-browser-item:focus-visible img {
+  opacity: 100%;
 }
 
 .mode-badge {
@@ -1606,7 +1723,7 @@ select.prop-input {
 }
 
 .dock-panel .icon-browser-grid {
-  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
 }
 
 .workspace > .canvas-panel {

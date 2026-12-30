@@ -12,6 +12,7 @@ export const DRAW_SHELL_HTML = `
   <main class="workspace" data-role="workspace">${renderLeftRailHtml()}${renderLeftDockHtml()}${renderCanvasPanelHtml()}${renderInspectorHtml()}
   </main>${renderStatusBarHtml()}
   <div class="toast-region" data-role="toast-region" aria-live="polite" aria-atomic="false"></div>
+  <div class="draw-tooltip" data-role="draw-tooltip" role="tooltip" aria-hidden="true" hidden></div>
   ${renderShortcutHelpHtml()}
   <div class="modal-backdrop" data-role="confirm" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">

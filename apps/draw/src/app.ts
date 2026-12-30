@@ -128,6 +128,7 @@ import {
 } from './path-edit.ts'
 import { setPathEditorError as applyPathEditorError, renderPathEditorPanel } from './path-panel.ts'
 import { EDITABLE_PROPERTIES, getCommonPropertyValue, validatePropertyValue } from './properties.ts'
+import { parseSvgSource, serializeSvgSource } from './source-editor.ts'
 import {
   alignSelection,
   distributeSelection,
@@ -308,6 +309,10 @@ export class DrawApp {
   private readonly exportOutlineEl: HTMLInputElement
   private readonly exportMetricsEl: HTMLElement
   private readonly exportCliHintEl: HTMLElement
+  private readonly svgSourceEl: HTMLTextAreaElement
+  private readonly svgSourceErrorEl: HTMLElement
+  private readonly svgSourceStatusEl: HTMLElement
+  private readonly drawTooltipEl: HTMLElement
   private readonly iconBrowserFilterEl: HTMLInputElement
   private readonly iconBrowserStatusEl: HTMLElement
   private readonly iconBrowserListEl: HTMLElement
@@ -339,6 +344,8 @@ export class DrawApp {
   private draggingElementId: string | null = null
   private deliveryPrecision = '2'
   private exportRefreshToken = 0
+  private sourceHasError = false
+  private tooltipTarget: HTMLElement | null = null
   private sourcePrefix: string | null = null
   private iconCatalog: NamespaceCatalogEntry[] = []
   private iconBrowserQuery = ''
@@ -429,6 +436,10 @@ export class DrawApp {
     this.exportOutlineEl = this.query<HTMLInputElement>('[data-role="export-outline"]')
     this.exportMetricsEl = this.query<HTMLElement>('[data-role="export-metrics"]')
     this.exportCliHintEl = this.query<HTMLElement>('[data-role="export-cli-hint"]')
+    this.svgSourceEl = this.query<HTMLTextAreaElement>('[data-role="svg-source"]')
+    this.svgSourceErrorEl = this.query<HTMLElement>('[data-role="source-error"]')
+    this.svgSourceStatusEl = this.query<HTMLElement>('[data-role="source-status"]')
+    this.drawTooltipEl = this.query<HTMLElement>('[data-role="draw-tooltip"]')
     this.iconBrowserFilterEl = this.query<HTMLInputElement>('[data-role="icon-browser-filter"]')
     this.iconBrowserStatusEl = this.query<HTMLElement>('[data-role="icon-browser-status"]')
     this.iconBrowserListEl = this.query<HTMLElement>('[data-role="icon-browser-list"]')
@@ -518,6 +529,8 @@ export class DrawApp {
     ] as const)
       control.addEventListener('change', () => this.handleExportOptionChange())
     this.exportToleranceEl.addEventListener('input', () => this.handleExportOptionChange())
+    this.svgSourceEl.addEventListener('input', () => this.handleSvgSourceInput())
+    this.svgSourceEl.addEventListener('blur', () => this.handleSvgSourceBlur())
     for (const button of root.querySelectorAll<HTMLButtonElement>('[data-copy-export]'))
       button.addEventListener('click', () => void this.handleCopyExport(button.dataset.copyExport ?? ''))
     this.iconBrowserFilterEl.addEventListener('input', () => {
@@ -525,6 +538,12 @@ export class DrawApp {
       this.renderIconBrowserList()
     })
     this.iconBrowserListEl.addEventListener('click', event => void this.handleIconBrowserClick(event))
+    this.iconBrowserListEl.addEventListener('scroll', () => this.hideDrawTooltip(), { passive: true })
+    this.root.addEventListener('pointerover', event => this.handleTooltipPointerOver(event))
+    this.root.addEventListener('pointerout', event => this.handleTooltipPointerOut(event))
+    this.root.addEventListener('focusin', event => this.handleTooltipFocusIn(event))
+    this.root.addEventListener('focusout', event => this.handleTooltipFocusOut(event))
+    window.addEventListener('scroll', () => this.hideDrawTooltip(), true)
     document.addEventListener('click', (event) => {
       const target = event.target instanceof Element
         ? event.target
@@ -919,6 +938,124 @@ export class DrawApp {
     container.append(referenceRow)
   }
 
+  private handleSvgSourceInput(): void {
+    const result = parseSvgSource(this.svgSourceEl.value, this.state.fileName)
+    if (!result.ok) {
+      this.setSvgSourceError(result.error)
+      this.setSvgSourceStatus('源码有误，未应用')
+      return
+    }
+    this.setSvgSourceError(null)
+    this.applyDocumentEdit(result.document, {
+      rebuildPanel: true,
+      coalesceKey: 'svg-source',
+    })
+    this.setSvgSourceStatus('已应用到画布')
+  }
+
+  private handleSvgSourceBlur(): void {
+    if (!this.sourceHasError)
+      this.syncSvgSourceFromDocument(true)
+  }
+
+  private syncSvgSourceFromDocument(force: boolean = false): void {
+    if (!force && document.activeElement === this.svgSourceEl)
+      return
+    const source = serializeSvgSource(this.state)
+    if (this.svgSourceEl.value !== source)
+      this.svgSourceEl.value = source
+    this.setSvgSourceError(null)
+    this.setSvgSourceStatus('已与画布同步')
+  }
+
+  private setSvgSourceError(message: string | null): void {
+    this.sourceHasError = Boolean(message)
+    this.svgSourceEl.setAttribute('aria-invalid', String(Boolean(message)))
+    if (message) {
+      this.svgSourceErrorEl.textContent = message
+      this.svgSourceErrorEl.hidden = false
+    }
+    else {
+      this.svgSourceErrorEl.textContent = ''
+      this.svgSourceErrorEl.hidden = true
+    }
+  }
+
+  private setSvgSourceStatus(text: string): void {
+    this.svgSourceStatusEl.textContent = text
+  }
+
+  private handleTooltipPointerOver(event: PointerEvent): void {
+    if (event.pointerType === 'touch')
+      return
+    const anchor = this.tooltipAnchorFromEvent(event)
+    if (!anchor || this.tooltipTarget === anchor)
+      return
+    this.showDrawTooltip(anchor)
+  }
+
+  private handleTooltipPointerOut(event: PointerEvent): void {
+    const anchor = this.tooltipAnchorFromEvent(event)
+    if (!anchor || this.tooltipTarget !== anchor)
+      return
+    const related = event.relatedTarget
+    if (related instanceof Node && anchor.contains(related))
+      return
+    this.hideDrawTooltip()
+  }
+
+  private handleTooltipFocusIn(event: FocusEvent): void {
+    const anchor = this.tooltipAnchorFromEvent(event)
+    if (anchor)
+      this.showDrawTooltip(anchor)
+  }
+
+  private handleTooltipFocusOut(event: FocusEvent): void {
+    const anchor = this.tooltipAnchorFromEvent(event)
+    if (anchor && this.tooltipTarget === anchor)
+      this.hideDrawTooltip()
+  }
+
+  private tooltipAnchorFromEvent(event: Event): HTMLElement | null {
+    const target = event.target instanceof Element
+      ? event.target
+      : null
+    return target?.closest<HTMLElement>('[data-tooltip]') ?? null
+  }
+
+  private showDrawTooltip(anchor: HTMLElement): void {
+    const text = anchor.dataset.tooltip?.trim() ?? ''
+    if (!text) {
+      this.hideDrawTooltip()
+      return
+    }
+    this.tooltipTarget = anchor
+    this.drawTooltipEl.textContent = text
+    this.drawTooltipEl.hidden = false
+    this.drawTooltipEl.setAttribute('aria-hidden', 'false')
+    const rect = anchor.getBoundingClientRect()
+    const tipRect = this.drawTooltipEl.getBoundingClientRect()
+    const margin = 8
+    const left = Math.min(
+      Math.max(margin, rect.left + rect.width / 2 - tipRect.width / 2),
+      Math.max(margin, window.innerWidth - tipRect.width - margin),
+    )
+    let top = rect.top - tipRect.height - 8
+    if (top < margin)
+      top = Math.min(rect.bottom + 8, window.innerHeight - tipRect.height - margin)
+    this.drawTooltipEl.style.left = `${Math.round(left)}px`
+    this.drawTooltipEl.style.top = `${Math.max(margin, Math.round(top))}px`
+  }
+
+  private hideDrawTooltip(): void {
+    if (this.tooltipTarget === null && this.drawTooltipEl.hidden)
+      return
+    this.tooltipTarget = null
+    this.drawTooltipEl.hidden = true
+    this.drawTooltipEl.setAttribute('aria-hidden', 'true')
+    this.drawTooltipEl.textContent = ''
+  }
+
   async handleExportSvg(): Promise<void> {
     try {
       const analysis = buildSvgExportAnalysis(this.state.document, this.state.fileName, this.currentExportOptions())
@@ -1020,7 +1157,7 @@ export class DrawApp {
         return
       }
       const total = this.iconCatalog.reduce((sum, entry) => sum + entry.icons.length, 0)
-      this.iconBrowserStatusEl.textContent = `共 ${total} 个图标（只读）`
+      this.iconBrowserStatusEl.textContent = `共 ${total} 个图标 · 悬停查看名称`
       this.renderIconBrowserList()
     }
     catch {
@@ -1036,6 +1173,7 @@ export class DrawApp {
       return
     }
     const filtered = filterIconCatalog(this.iconCatalog, this.iconBrowserQuery)
+    this.hideDrawTooltip()
     container.replaceChildren()
     if (filtered.length === 0) {
       const empty = document.createElement('p')
@@ -1058,7 +1196,7 @@ export class DrawApp {
         button.className = 'icon-browser-item'
         button.dataset.iconPrefix = entry.prefix
         button.dataset.iconName = name
-        button.title = `${entry.prefix}:${name}`
+        button.dataset.tooltip = `${entry.prefix}:${name}`
         button.setAttribute('aria-label', `打开 ${entry.prefix}:${name}`)
         const path = namespaceIconPath(entry.prefix, name)
         if (path) {
@@ -1069,9 +1207,6 @@ export class DrawApp {
           img.draggable = false
           button.append(img)
         }
-        const caption = document.createElement('span')
-        caption.textContent = name
-        button.append(caption)
         grid.append(button)
       }
       group.append(prefix, grid)
@@ -2692,6 +2827,7 @@ export class DrawApp {
       this.docViewboxEl.value = summary.viewBox ?? ''
     this.renderPreviewStrip()
     this.refreshExportPanel()
+    this.syncSvgSourceFromDocument()
   }
 
   private renderCanvas(): void {

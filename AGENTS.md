@@ -244,7 +244,11 @@ site     ──▶ iconify, lexicon, expression, ui
 - **当前 Todo 波次（已完成）**：修复站点/编辑器数据资产长缓存失效（Milestone M66，Task [#353](https://github.com/oneviews/iconsome/issues/353)，Area docs）
   - 根因：nginx `/icons/` 7 天缓存 + 稳定 URL，升级后浏览器命中旧 One manifest/collection（仅显示 137 图标）。
   - 修复：site 构建为 `icons/` 每个交付资产生成内容哈希并通过 `virtual:iconsome-preview.assetVersions` 注入，manifest/collection/relations/SVG 链接统一 `?v=<hash>`；compose 为 namespace `iconify.json` URL 追加内容哈希；draw 对 metrics.json 与目录 SVG fetch 使用 `cache: 'no-cache'`。
-- **当前 Todo 队列**：暂无待推进项（M66 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 波次（已完成）**：draw 编辑器暗黑画布、keylines、图标库与 SVG 源码编辑（Milestone M67，Task [#356](https://github.com/oneviews/iconsome/issues/356)，Area draw）
+  - 暗黑模式画布 `.artboard-bg`/网格/投影主题化；Google Material keylines 保留 24 基准几何并增强深浅主题高对比分色；画布 `.icon-content` 使用半透明 `--ui-color-accent` primary 渲染。
+  - 左侧图标库去掉图标名称改为紧凑图标网格 + hover/focus tooltip；图标 `loading="lazy"` + 主题 filter 自动在浅色黑/深色白间切换。
+  - 导出 tab 下方新增可编辑 SVG 源码：`source-editor` 解析/序列化与画布双向实时同步（复用 `applyDocumentEdit` 撤销/重做与输入合并），非法源码行内报错且不破坏画布。
+- **当前 Todo 队列**：暂无待推进项（M67 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **已完成方向**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52）已全部完成，计划与验收见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
