@@ -1,5 +1,11 @@
 # @iconsome/site
 
+## 0.12.10
+
+### Patch Changes
+
+- 1b54d96: replace the uniform ring graph layout with an icones-style subtree-weighted radial tree layout with force relaxation and collision cleanup
+
 ## 0.12.9
 
 ### Patch Changes
