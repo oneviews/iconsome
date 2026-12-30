@@ -1,5 +1,11 @@
 # @iconsome/site
 
+## 0.12.8
+
+### Patch Changes
+
+- c9c0daa: add generated collection metadata for the One namespace so #/one matches the clean collection page used by #/carbon
+
 ## 0.12.7
 
 ### Patch Changes
