@@ -248,7 +248,10 @@ site     ──▶ iconify, lexicon, expression, ui
   - 暗黑模式画布 `.artboard-bg`/网格/投影主题化；Google Material keylines 保留 24 基准几何并增强深浅主题高对比分色；画布 `.icon-content` 使用半透明 `--ui-color-accent` primary 渲染。
   - 左侧图标库去掉图标名称改为紧凑图标网格 + hover/focus tooltip；图标 `loading="lazy"` + 主题 filter 自动在浅色黑/深色白间切换。
   - 导出 tab 下方新增可编辑 SVG 源码：`source-editor` 解析/序列化与画布双向实时同步（复用 `applyDocumentEdit` 撤销/重做与输入合并），非法源码行内报错且不破坏画布。
-- **当前 Todo 队列**：暂无待推进项（M67 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 波次（已完成）**：draw Material Design 3 keylines 参考图复刻（Milestone M68，Task [#359](https://github.com/oneviews/iconsome/issues/359)，Area draw）
+  - 按 https://m3.material.io/styles/icons/designing-icons 参考图重做几何：24×24 外框 + 对角对角线、8/12/16 全幅网格线、2 单位圆角矩形 Keyline（square 18×18 / vertical 16×20 / horizontal 20×16）、同心圆（r=10 / r=5）。
+  - 去掉彩色虚线旧样式，改为中性灰紫线稿（外框/形状/网格三级灰阶）并适配深浅主题；子层开关更新为「外框与对角辅助线 / Keyline 形状 / 8 / 12 / 16 网格线」；16–64 与非常规 viewBox 缩放居中测试同步更新。
+- **当前 Todo 队列**：暂无待推进项（M68 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **已完成方向**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52）已全部完成，计划与验收见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 

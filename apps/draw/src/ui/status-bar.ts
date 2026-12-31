@@ -27,13 +27,13 @@ export function renderStatusBarHtml(): string {
       <span class="status-divider" aria-hidden="true"></span>
       <button type="button" class="status-button is-active" data-view-action="toggle-grid" title="显示/隐藏网格" aria-pressed="true">网格</button>
       <span class="keyline-menu-wrap">
-        <button type="button" class="status-button is-active" data-view-action="toggle-keylines" title="显示/隐藏 Google Material keylines 辅助线" aria-pressed="true">辅助线</button>
+        <button type="button" class="status-button is-active" data-view-action="toggle-keylines" title="显示/隐藏 Material Design 3 keylines 辅助线" aria-pressed="true">辅助线</button>
         <button type="button" class="status-button keyline-menu-trigger" data-action="toggle-keyline-menu" title="辅助线子层设置" aria-label="辅助线子层设置" aria-haspopup="true" aria-expanded="false" aria-controls="draw-keyline-menu">▾</button>
         <div class="menu keyline-menu" id="draw-keyline-menu" data-role="keyline-menu" role="group" aria-label="辅助线子层" hidden>
-          <label class="menu-check"><input type="checkbox" data-keyline-layer="liveArea" checked /><span>可用区与留白</span></label>
+          <label class="menu-check"><input type="checkbox" data-keyline-layer="liveArea" checked /><span>外框与对角辅助线</span></label>
           <label class="menu-check"><input type="checkbox" data-keyline-layer="shapes" checked /><span>Keyline 形状</span></label>
-          <label class="menu-check"><input type="checkbox" data-keyline-layer="centerLines" checked /><span>中心线</span></label>
-          <span class="menu-hint">Google Material keylines · 仅视觉参考</span>
+          <label class="menu-check"><input type="checkbox" data-keyline-layer="centerLines" checked /><span>8 / 12 / 16 网格线</span></label>
+          <span class="menu-hint">Material Design 3 keylines · 仅视觉参考</span>
         </div>
       </span>
       <span class="status-divider" aria-hidden="true"></span>

@@ -37,9 +37,9 @@ export const DEFAULT_KEYLINE_LAYERS: Readonly<KeylineLayers> = {
   centerLines: true,
 }
 export const KEYLINE_LAYER_LABELS: Readonly<Record<KeylineLayer, string>> = {
-  liveArea: '可用区与留白',
+  liveArea: '外框与对角辅助线',
   shapes: 'Keyline 形状',
-  centerLines: '中心线',
+  centerLines: '8 / 12 / 16 网格线',
 }
 
 /** Normalizes a persisted keyline layer map, falling back per field. */
