@@ -251,7 +251,11 @@ site     ──▶ iconify, lexicon, expression, ui
 - **当前 Todo 波次（已完成）**：draw Material Design 3 keylines 参考图复刻（Milestone M68，Task [#359](https://github.com/oneviews/iconsome/issues/359)，Area draw）
   - 按 https://m3.material.io/styles/icons/designing-icons 参考图重做几何：24×24 外框 + 对角对角线、8/12/16 全幅网格线、2 单位圆角矩形 Keyline（square 18×18 / vertical 16×20 / horizontal 20×16）、同心圆（r=10 / r=5）。
   - 去掉彩色虚线旧样式，改为中性灰紫线稿（外框/形状/网格三级灰阶）并适配深浅主题；子层开关更新为「外框与对角辅助线 / Keyline 形状 / 8 / 12 / 16 网格线」；16–64 与非常规 viewBox 缩放居中测试同步更新。
-- **当前 Todo 队列**：暂无待推进项（M68 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 波次（已完成）**：draw SVG 源码编辑器语法高亮、自动换行与自动格式化（Milestone M69，Task [#362](https://github.com/oneviews/iconsome/issues/362)，Area draw）
+  - 源码输入框升级为透明 textarea + 同步滚动高亮 pre 叠加层；`highlightSvgSource` 实现标签/属性/值/标点/注释语法高亮（深浅主题配色，HTML 转义安全）。
+  - 软换行 + `pre-wrap`/`overflow-wrap:anywhere` 自动换行，JS 同步 textarea 与高亮层 clientWidth/clientHeight 及 scrollTop/scrollLeft。
+  - `serializeSvgSource` 使用 `serializeSvg(..., { indent: 2 })` 2 空格缩进格式化；画布同步/失焦/粘贴自动格式化，非法源码保持行内报错与画布保护。
+- **当前 Todo 队列**：暂无待推进项（M69 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **已完成方向**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52）已全部完成，计划与验收见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 

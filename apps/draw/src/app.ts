@@ -128,7 +128,7 @@ import {
 } from './path-edit.ts'
 import { setPathEditorError as applyPathEditorError, renderPathEditorPanel } from './path-panel.ts'
 import { EDITABLE_PROPERTIES, getCommonPropertyValue, validatePropertyValue } from './properties.ts'
-import { parseSvgSource, serializeSvgSource } from './source-editor.ts'
+import { highlightSvgSource, parseSvgSource, serializeSvgSource } from './source-editor.ts'
 import {
   alignSelection,
   distributeSelection,
@@ -310,6 +310,8 @@ export class DrawApp {
   private readonly exportMetricsEl: HTMLElement
   private readonly exportCliHintEl: HTMLElement
   private readonly svgSourceEl: HTMLTextAreaElement
+  private readonly svgSourceHighlightEl: HTMLElement
+  private readonly svgSourceFrameEl: HTMLElement
   private readonly svgSourceErrorEl: HTMLElement
   private readonly svgSourceStatusEl: HTMLElement
   private readonly drawTooltipEl: HTMLElement
@@ -375,6 +377,7 @@ export class DrawApp {
   private elementPointerHandled = false
   private spacePressed = false
   private readonly resizeObserver: ResizeObserver | null = null
+  private readonly sourceResizeObserver: ResizeObserver | null = null
 
   constructor(root: HTMLElement) {
     this.root = root
@@ -437,6 +440,8 @@ export class DrawApp {
     this.exportMetricsEl = this.query<HTMLElement>('[data-role="export-metrics"]')
     this.exportCliHintEl = this.query<HTMLElement>('[data-role="export-cli-hint"]')
     this.svgSourceEl = this.query<HTMLTextAreaElement>('[data-role="svg-source"]')
+    this.svgSourceHighlightEl = this.query<HTMLElement>('[data-role="svg-source-highlight"]')
+    this.svgSourceFrameEl = this.query<HTMLElement>('[data-role="source-editor-frame"]')
     this.svgSourceErrorEl = this.query<HTMLElement>('[data-role="source-error"]')
     this.svgSourceStatusEl = this.query<HTMLElement>('[data-role="source-status"]')
     this.drawTooltipEl = this.query<HTMLElement>('[data-role="draw-tooltip"]')
@@ -529,7 +534,12 @@ export class DrawApp {
     ] as const)
       control.addEventListener('change', () => this.handleExportOptionChange())
     this.exportToleranceEl.addEventListener('input', () => this.handleExportOptionChange())
-    this.svgSourceEl.addEventListener('input', () => this.handleSvgSourceInput())
+    this.svgSourceEl.addEventListener('input', (event) => {
+      this.updateSvgSourceHighlight()
+      this.handleSvgSourceInput((event as InputEvent).inputType)
+    })
+    this.svgSourceEl.addEventListener('scroll', () => this.syncSvgSourceScroll(), { passive: true })
+    this.svgSourceEl.addEventListener('pointerup', () => this.syncSvgSourceScroll())
     this.svgSourceEl.addEventListener('blur', () => this.handleSvgSourceBlur())
     for (const button of root.querySelectorAll<HTMLButtonElement>('[data-copy-export]'))
       button.addEventListener('click', () => void this.handleCopyExport(button.dataset.copyExport ?? ''))
@@ -599,6 +609,8 @@ export class DrawApp {
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.handleResize())
       this.resizeObserver.observe(this.stageEl)
+      this.sourceResizeObserver = new ResizeObserver(() => this.syncSvgSourceScroll())
+      this.sourceResizeObserver.observe(this.svgSourceEl)
     }
 
     this.updateExportControls()
@@ -938,7 +950,7 @@ export class DrawApp {
     container.append(referenceRow)
   }
 
-  private handleSvgSourceInput(): void {
+  private handleSvgSourceInput(inputType?: string): void {
     const result = parseSvgSource(this.svgSourceEl.value, this.state.fileName)
     if (!result.ok) {
       this.setSvgSourceError(result.error)
@@ -950,7 +962,13 @@ export class DrawApp {
       rebuildPanel: true,
       coalesceKey: 'svg-source',
     })
-    this.setSvgSourceStatus('已应用到画布')
+    if (inputType === 'insertFromPaste') {
+      this.syncSvgSourceFromDocument(true)
+      this.setSvgSourceStatus('已应用到画布 · 已格式化')
+    }
+    else {
+      this.setSvgSourceStatus('已应用到画布')
+    }
   }
 
   private handleSvgSourceBlur(): void {
@@ -964,13 +982,35 @@ export class DrawApp {
     const source = serializeSvgSource(this.state)
     if (this.svgSourceEl.value !== source)
       this.svgSourceEl.value = source
+    this.updateSvgSourceHighlight()
     this.setSvgSourceError(null)
     this.setSvgSourceStatus('已与画布同步')
+  }
+
+  private updateSvgSourceHighlight(): void {
+    this.svgSourceHighlightEl.innerHTML = highlightSvgSource(this.svgSourceEl.value)
+    this.syncSvgSourceScroll()
+  }
+
+  private syncSvgSourceScroll(): void {
+    const width = this.svgSourceEl.clientWidth
+    const height = this.svgSourceEl.clientHeight
+    if (width > 0 && height > 0) {
+      this.svgSourceHighlightEl.style.width = `${width}px`
+      this.svgSourceHighlightEl.style.height = `${height}px`
+    }
+    else {
+      this.svgSourceHighlightEl.style.width = ''
+      this.svgSourceHighlightEl.style.height = ''
+    }
+    this.svgSourceHighlightEl.scrollTop = this.svgSourceEl.scrollTop
+    this.svgSourceHighlightEl.scrollLeft = this.svgSourceEl.scrollLeft
   }
 
   private setSvgSourceError(message: string | null): void {
     this.sourceHasError = Boolean(message)
     this.svgSourceEl.setAttribute('aria-invalid', String(Boolean(message)))
+    this.svgSourceFrameEl.classList.toggle('is-invalid', Boolean(message))
     if (message) {
       this.svgSourceErrorEl.textContent = message
       this.svgSourceErrorEl.hidden = false
@@ -2037,6 +2077,7 @@ export class DrawApp {
     }
     if (!this.keylineMenuEl.hidden)
       this.positionKeylineMenu()
+    this.syncSvgSourceScroll()
     this.applyViewTransform()
   }
 
@@ -2309,6 +2350,7 @@ export class DrawApp {
     }
     for (const panel of this.root.querySelectorAll<HTMLElement>('[data-inspector-panel]'))
       panel.hidden = panel.dataset.inspectorPanel !== this.inspectorTab
+    this.syncSvgSourceScroll()
   }
 
   private setDockTab(tab: DockTab): void {

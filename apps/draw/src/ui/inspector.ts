@@ -97,9 +97,12 @@ export function renderInspectorHtml(): string {
               <h2 class="panel-title">SVG 源码</h2>
               <span class="source-status" data-role="source-status" aria-live="polite">已与画布同步</span>
             </div>
-            <textarea class="source-editor" data-role="svg-source" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="当前图标可编辑 SVG 源码" placeholder="<svg ...>...</svg>"></textarea>
+            <div class="source-editor-frame" data-role="source-editor-frame">
+              <pre class="source-highlight" data-role="svg-source-highlight" aria-hidden="true"></pre>
+              <textarea class="source-editor" data-role="svg-source" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="soft" aria-label="当前图标可编辑 SVG 源码" placeholder="<svg ...>...</svg>"></textarea>
+            </div>
             <p class="source-error" data-role="source-error" role="alert" hidden></p>
-            <p class="export-cli-hint source-hint">编辑源码即时应用到画布；画布操作会同步更新此处（4 位精度规范源码）。</p>
+            <p class="export-cli-hint source-hint">编辑源码即时应用到画布；画布操作/失焦自动格式化并同步（4 位精度规范源码）。</p>
           </section>
         </section>
       </div>
