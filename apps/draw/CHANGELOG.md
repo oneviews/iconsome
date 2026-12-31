@@ -1,5 +1,11 @@
 # @iconsome/draw
 
+## 0.17.5
+
+### Patch Changes
+
+- 4e283ca: draw 辅助线 keylines 改为带透明度的高饱和红色配色（外框 / 形状与对角线 / 网格三级透明度），深浅主题自动适配。
+
 ## 0.17.4
 
 ### Patch Changes

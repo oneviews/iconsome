@@ -1,7 +1,7 @@
 {
   "name": "@iconsome/draw",
   "type": "module",
-  "version": "0.17.4",
+  "version": "0.17.5",
   "private": true,
   "description": "Single-icon editor app.",
   "exports": {
