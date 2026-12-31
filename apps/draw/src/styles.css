@@ -6,9 +6,9 @@
   --draw-grid-major-line: rgb(37 99 235 / 20%);
   --draw-icon-primary: var(--ui-color-accent);
   --draw-icon-opacity: 0.78;
-  --draw-keyline-frame-stroke: #5d5d72;
-  --draw-keyline-line-stroke: #9794a5;
-  --draw-keyline-grid-stroke: #bdbaC7;
+  --draw-keyline-frame-stroke: rgb(220 38 38 / 85%);
+  --draw-keyline-line-stroke: rgb(239 68 68 / 72%);
+  --draw-keyline-grid-stroke: rgb(239 68 68 / 38%);
 }
 
 :root[data-theme='dark'] {
@@ -18,9 +18,9 @@
   --draw-grid-minor-line: rgb(96 165 250 / 7%);
   --draw-grid-major-line: rgb(96 165 250 / 16%);
   --draw-icon-opacity: 0.8;
-  --draw-keyline-frame-stroke: #cbd5e1;
-  --draw-keyline-line-stroke: #94a3b8;
-  --draw-keyline-grid-stroke: rgb(148 163 184 / 42%);
+  --draw-keyline-frame-stroke: rgb(248 113 113 / 92%);
+  --draw-keyline-line-stroke: rgb(248 113 113 / 72%);
+  --draw-keyline-grid-stroke: rgb(248 113 113 / 42%);
 }
 
 * {

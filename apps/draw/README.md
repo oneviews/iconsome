@@ -129,3 +129,11 @@ pnpm --filter @iconsome/draw preview  # 预览构建产物
 - 自动换行：textarea `wrap="soft"` + `white-space: pre-wrap` / `overflow-wrap: anywhere` / `word-break: break-word`，高亮层同样规则；长 path `d` 不再横向滚动。
 - 自动格式化：`serializeSvgSource` 使用 `serializeSvg(..., { indent: 2 })` 输出 2 空格缩进多行 SVG；画布同步、失焦与粘贴后自动格式化，输入期间保持实时光标稳定；错误仍行内提示且不破坏画布。
 - `source-editor.test.ts` 覆盖解析/格式化/高亮转义；浏览器验证 textarea 与高亮层尺寸/滚动一致（285×240、scrollHeight 276）。
+
+
+## M70 辅助线红色半透明配色（摘要）
+
+- draw keylines 三级线色改为带透明度的高饱和红色：
+  - 浅色：外框 `rgb(220 38 38 / 85%)`、对角线与 Keyline 形状 `rgb(239 68 68 / 72%)`、8/12/16 网格线 `rgb(239 68 68 / 38%)`；
+  - 深色：外框 `rgb(248 113 113 / 92%)`、对角线与形状 `rgb(248 113 113 / 72%)`、网格线 `rgb(248 113 113 / 42%)`。
+- 保持几何、1px 实线线宽、子层开关与视觉参考语义不变。

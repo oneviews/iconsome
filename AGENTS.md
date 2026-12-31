@@ -255,7 +255,9 @@ site     ──▶ iconify, lexicon, expression, ui
   - 源码输入框升级为透明 textarea + 同步滚动高亮 pre 叠加层；`highlightSvgSource` 实现标签/属性/值/标点/注释语法高亮（深浅主题配色，HTML 转义安全）。
   - 软换行 + `pre-wrap`/`overflow-wrap:anywhere` 自动换行，JS 同步 textarea 与高亮层 clientWidth/clientHeight 及 scrollTop/scrollLeft。
   - `serializeSvgSource` 使用 `serializeSvg(..., { indent: 2 })` 2 空格缩进格式化；画布同步/失焦/粘贴自动格式化，非法源码保持行内报错与画布保护。
-- **当前 Todo 队列**：暂无待推进项（M69 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 波次（已完成）**：draw 辅助线红色半透明配色（Milestone M70，Task [#365](https://github.com/oneviews/iconsome/issues/365)，Area draw）
+  - keylines 三级颜色改为带透明度的高饱和红色：浅色 `rgb(220 38 38 / 85%)`（外框）/ `rgb(239 68 68 / 72%)`（对角线与形状）/ `rgb(239 68 68 / 38%)`（网格）；深色 `rgb(248 113 113 / 92% / 72% / 42%)`。
+- **当前 Todo 队列**：暂无待推进项（M70 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **已完成方向**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52）已全部完成，计划与验收见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
