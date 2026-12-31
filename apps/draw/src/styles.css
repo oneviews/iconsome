@@ -6,9 +6,11 @@
   --draw-grid-major-line: rgb(37 99 235 / 20%);
   --draw-icon-primary: var(--ui-color-accent);
   --draw-icon-opacity: 0.78;
-  --draw-keyline-frame-stroke: rgb(220 38 38 / 85%);
-  --draw-keyline-line-stroke: rgb(239 68 68 / 72%);
-  --draw-keyline-grid-stroke: rgb(239 68 68 / 38%);
+  --draw-keyline-frame-stroke: rgb(239 68 68 / 42%);
+  --draw-keyline-line-stroke: rgb(239 68 68 / 36%);
+  --draw-keyline-diagonal-stroke: rgb(239 68 68 / 22%);
+  --draw-keyline-grid-stroke: rgb(239 68 68 / 20%);
+  --draw-keyline-inner-stroke: rgb(239 68 68 / 26%);
 }
 
 :root[data-theme='dark'] {
@@ -18,9 +20,11 @@
   --draw-grid-minor-line: rgb(96 165 250 / 7%);
   --draw-grid-major-line: rgb(96 165 250 / 16%);
   --draw-icon-opacity: 0.8;
-  --draw-keyline-frame-stroke: rgb(248 113 113 / 92%);
-  --draw-keyline-line-stroke: rgb(248 113 113 / 72%);
-  --draw-keyline-grid-stroke: rgb(248 113 113 / 42%);
+  --draw-keyline-frame-stroke: rgb(248 113 113 / 52%);
+  --draw-keyline-line-stroke: rgb(248 113 113 / 44%);
+  --draw-keyline-diagonal-stroke: rgb(248 113 113 / 28%);
+  --draw-keyline-grid-stroke: rgb(248 113 113 / 26%);
+  --draw-keyline-inner-stroke: rgb(248 113 113 / 34%);
 }
 
 * {
@@ -1001,14 +1005,16 @@ select.prop-input {
 }
 
 .keyline-diagonal {
-  stroke: var(--draw-keyline-line-stroke);
+  stroke: var(--draw-keyline-diagonal-stroke);
   stroke-width: 1;
+  stroke-dasharray: 5 5;
   vector-effect: non-scaling-stroke;
 }
 
 .keyline-grid-line {
   stroke: var(--draw-keyline-grid-stroke);
   stroke-width: 1;
+  stroke-dasharray: 3 4;
   vector-effect: non-scaling-stroke;
 }
 
@@ -1017,6 +1023,11 @@ select.prop-input {
   stroke: var(--draw-keyline-line-stroke);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
+}
+
+.keyline-inner-circle {
+  stroke: var(--draw-keyline-inner-stroke);
+  stroke-dasharray: 3 3;
 }
 
 .draft-preview,
