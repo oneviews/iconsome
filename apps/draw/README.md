@@ -120,3 +120,12 @@ pnpm --filter @iconsome/draw preview  # 预览构建产物
   - 同心圆：外圆 `r=10`、内圆 `r=5`。
 - 子层开关语义更新为「外框与对角辅助线」「Keyline 形状」「8 / 12 / 16 网格线」，仍仅视觉参考、不拦截指针、不参与吸附；非正方形/非零 viewBox 按 `min(w,h)/24` 缩放居中，16/32/48/64 精确缩放。
 - `keylines.ts` 返回 `frame / diagonals / grid / square / circle / innerCircle / verticalRect / horizontalRect`，单测覆盖 24/16/32/48/64、非正方形、非零原点与非法尺寸。
+
+
+## M69 SVG 源码输入框语法高亮、自动换行与自动格式化（摘要）
+
+- 源码编辑器改为透明 textarea + 同步滚动高亮 pre 叠加层（`source-editor-frame` / `source-highlight` / `source-editor`），保持文本、换行与滚动严格对齐（JS 同步 textarea clientWidth/clientHeight 与 scrollTop/scrollLeft）。
+- SVG/XML 语法高亮（`highlightSvgSource`）：标签、属性、属性值、标点、注释分色，深浅主题自动切换配色；所有文本 HTML 转义避免注入。
+- 自动换行：textarea `wrap="soft"` + `white-space: pre-wrap` / `overflow-wrap: anywhere` / `word-break: break-word`，高亮层同样规则；长 path `d` 不再横向滚动。
+- 自动格式化：`serializeSvgSource` 使用 `serializeSvg(..., { indent: 2 })` 输出 2 空格缩进多行 SVG；画布同步、失焦与粘贴后自动格式化，输入期间保持实时光标稳定；错误仍行内提示且不破坏画布。
+- `source-editor.test.ts` 覆盖解析/格式化/高亮转义；浏览器验证 textarea 与高亮层尺寸/滚动一致（285×240、scrollHeight 276）。
