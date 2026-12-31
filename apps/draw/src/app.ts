@@ -4282,10 +4282,23 @@ export class DrawApp {
       element.setAttribute('vector-effect', 'non-scaling-stroke')
       return element
     }
-    const appendRect = (parent: SVGElement, rect: { x: number, y: number, width: number, height: number }, className: string): void => {
+    const appendRect = (parent: SVGElement, rect: { x: number, y: number, width: number, height: number, cornerRadius?: number }, className: string): void => {
       const element = createSvgElement('rect')
       element.setAttribute('class', className)
       setRectGeometry(element, rect.x, rect.y, rect.width, rect.height)
+      if (rect.cornerRadius && rect.cornerRadius > 0) {
+        element.setAttribute('rx', String(rect.cornerRadius))
+        element.setAttribute('ry', String(rect.cornerRadius))
+      }
+      markNonScaling(element)
+      parent.append(element)
+    }
+    const appendCircle = (parent: SVGElement, circle: { cx: number, cy: number, r: number }, className: string): void => {
+      const element = createSvgElement('circle')
+      element.setAttribute('class', className)
+      element.setAttribute('cx', String(circle.cx))
+      element.setAttribute('cy', String(circle.cy))
+      element.setAttribute('r', String(circle.r))
       markNonScaling(element)
       parent.append(element)
     }
@@ -4301,32 +4314,31 @@ export class DrawApp {
     }
 
     if (this.keylineLayers.liveArea) {
-      const liveAreaLayer = createSvgElement('g')
-      liveAreaLayer.setAttribute('class', 'keyline-live-area-layer')
-      appendRect(liveAreaLayer, keylines.liveArea, 'keyline-live-area')
-      layer.append(liveAreaLayer)
+      const frameLayer = createSvgElement('g')
+      frameLayer.setAttribute('class', 'keyline-frame-layer')
+      appendRect(frameLayer, keylines.frame, 'keyline-frame')
+      for (const diagonal of keylines.diagonals)
+        appendLine(frameLayer, diagonal.x1, diagonal.y1, diagonal.x2, diagonal.y2, 'keyline-diagonal')
+      layer.append(frameLayer)
     }
     if (this.keylineLayers.shapes) {
       const shapesLayer = createSvgElement('g')
       shapesLayer.setAttribute('class', 'keyline-shapes-layer')
-      appendRect(shapesLayer, keylines.square, 'keyline-shape keyline-square')
-      const circle = createSvgElement('circle')
-      circle.setAttribute('class', 'keyline-shape keyline-circle')
-      circle.setAttribute('cx', String(keylines.circle.cx))
-      circle.setAttribute('cy', String(keylines.circle.cy))
-      circle.setAttribute('r', String(keylines.circle.r))
-      markNonScaling(circle)
-      shapesLayer.append(circle)
-      appendRect(shapesLayer, keylines.verticalRect, 'keyline-shape keyline-vertical-rect')
       appendRect(shapesLayer, keylines.horizontalRect, 'keyline-shape keyline-horizontal-rect')
+      appendRect(shapesLayer, keylines.verticalRect, 'keyline-shape keyline-vertical-rect')
+      appendRect(shapesLayer, keylines.square, 'keyline-shape keyline-square')
+      appendCircle(shapesLayer, keylines.circle, 'keyline-shape keyline-circle')
+      appendCircle(shapesLayer, keylines.innerCircle, 'keyline-shape keyline-inner-circle')
       layer.append(shapesLayer)
     }
     if (this.keylineLayers.centerLines) {
-      const centerLayer = createSvgElement('g')
-      centerLayer.setAttribute('class', 'keyline-center-layer')
-      appendLine(centerLayer, keylines.centerLines.vertical.x, keylines.centerLines.vertical.y1, keylines.centerLines.vertical.x, keylines.centerLines.vertical.y2, 'keyline-center-line')
-      appendLine(centerLayer, keylines.centerLines.horizontal.x1, keylines.centerLines.horizontal.y, keylines.centerLines.horizontal.x2, keylines.centerLines.horizontal.y, 'keyline-center-line')
-      layer.append(centerLayer)
+      const gridLayer = createSvgElement('g')
+      gridLayer.setAttribute('class', 'keyline-grid-layer')
+      for (const line of keylines.grid.vertical)
+        appendLine(gridLayer, line.x1, line.y1, line.x2, line.y2, 'keyline-grid-line')
+      for (const line of keylines.grid.horizontal)
+        appendLine(gridLayer, line.x1, line.y1, line.x2, line.y2, 'keyline-grid-line')
+      layer.append(gridLayer)
     }
   }
 

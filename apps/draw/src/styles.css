@@ -6,13 +6,9 @@
   --draw-grid-major-line: rgb(37 99 235 / 20%);
   --draw-icon-primary: var(--ui-color-accent);
   --draw-icon-opacity: 0.78;
-  --draw-keyline-live-fill: rgb(37 99 235 / 6%);
-  --draw-keyline-live-stroke: rgb(37 99 235 / 55%);
-  --draw-keyline-square-stroke: rgb(190 24 93 / 45%);
-  --draw-keyline-circle-stroke: rgb(22 163 74 / 45%);
-  --draw-keyline-vertical-stroke: rgb(2 132 199 / 48%);
-  --draw-keyline-horizontal-stroke: rgb(147 51 234 / 45%);
-  --draw-keyline-center-stroke: rgb(71 85 105 / 52%);
+  --draw-keyline-frame-stroke: #5d5d72;
+  --draw-keyline-line-stroke: #9794a5;
+  --draw-keyline-grid-stroke: #bdbaC7;
 }
 
 :root[data-theme='dark'] {
@@ -22,13 +18,9 @@
   --draw-grid-minor-line: rgb(96 165 250 / 7%);
   --draw-grid-major-line: rgb(96 165 250 / 16%);
   --draw-icon-opacity: 0.8;
-  --draw-keyline-live-fill: rgb(96 165 250 / 9%);
-  --draw-keyline-live-stroke: rgb(147 197 253 / 62%);
-  --draw-keyline-square-stroke: rgb(244 114 182 / 58%);
-  --draw-keyline-circle-stroke: rgb(74 222 128 / 58%);
-  --draw-keyline-vertical-stroke: rgb(125 211 252 / 62%);
-  --draw-keyline-horizontal-stroke: rgb(196 181 253 / 62%);
-  --draw-keyline-center-stroke: rgb(148 163 184 / 65%);
+  --draw-keyline-frame-stroke: #cbd5e1;
+  --draw-keyline-line-stroke: #94a3b8;
+  --draw-keyline-grid-stroke: rgb(148 163 184 / 42%);
 }
 
 * {
@@ -919,43 +911,29 @@ select.prop-input {
   pointer-events: none;
 }
 
-.keyline-live-area {
-  fill: var(--draw-keyline-live-fill);
-  stroke: var(--draw-keyline-live-stroke);
+.keyline-frame {
+  fill: none;
+  stroke: var(--draw-keyline-frame-stroke);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+
+.keyline-diagonal {
+  stroke: var(--draw-keyline-line-stroke);
   stroke-width: 1;
-  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.keyline-grid-line {
+  stroke: var(--draw-keyline-grid-stroke);
+  stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
 
 .keyline-shape {
   fill: none;
+  stroke: var(--draw-keyline-line-stroke);
   stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.keyline-square {
-  stroke: var(--draw-keyline-square-stroke);
-}
-
-.keyline-circle {
-  stroke: var(--draw-keyline-circle-stroke);
-  stroke-dasharray: 2 3;
-}
-
-.keyline-vertical-rect {
-  stroke: var(--draw-keyline-vertical-stroke);
-  stroke-dasharray: 6 3 2 3;
-}
-
-.keyline-horizontal-rect {
-  stroke: var(--draw-keyline-horizontal-stroke);
-  stroke-dasharray: 6 3 2 3;
-}
-
-.keyline-center-line {
-  stroke: var(--draw-keyline-center-stroke);
-  stroke-width: 1;
-  stroke-dasharray: 2 4;
   vector-effect: non-scaling-stroke;
 }
 

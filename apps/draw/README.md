@@ -107,3 +107,16 @@ pnpm --filter @iconsome/draw preview  # 预览构建产物
 - 画布图标着色：`.icon-content` 使用 `--ui-color-accent` primary 色与半透明 opacity（浅色 0.78 / 深色 0.80）渲染，选区/节点叠加保持独立配色。
 - 左侧图标库：去掉图标下方名称，改为紧凑图标网格 + 固定定位 tooltip（hover/focus 显示 `prefix:name`）；图标使用 `loading="lazy"`，并通过主题变量 filter 自动在浅色黑色 / 深色白色之间切换，避免暗色下不可见。
 - 右侧检查器导出 tab 下方新增可编辑 SVG 源码区：`serializeSvgSource` 展示当前图标 4 位精度规范源码；输入时通过 `parseSvgSource` 校验并实时应用（复用 `applyDocumentEdit` 进入撤销/重做、合并连续输入），画布拖拽/微移/属性编辑等操作会同步回源码；语法或规范错误在下方行内提示且不破坏当前画布，失焦后规范化回写。
+
+
+## M68 Material Design 3 keylines 参考图复刻（摘要）
+
+按 https://m3.material.io/styles/icons/designing-icons 的 keyline 参考图重做辅助线几何与样式：
+
+- 外框 `24×24` + 两条角到角对角线，线色 `#5d5d72`（深色主题 `#cbd5e1`）。
+- 全幅网格线：垂直与水平各 `8 / 12 / 16` 三条，线色 `#bdbaC7`（深色 `rgb(148 163 184 / 42%)`）。
+- Keyline 形状（线色 `#9794a5`，深色 `#94a3b8`，统一 1px 实线屏幕线宽）：
+  - 圆角矩形 `square 18×18`（3,3）、`vertical 16×20`（4,2）、`horizontal 20×16`（2,4），圆角半径 2 单位；
+  - 同心圆：外圆 `r=10`、内圆 `r=5`。
+- 子层开关语义更新为「外框与对角辅助线」「Keyline 形状」「8 / 12 / 16 网格线」，仍仅视觉参考、不拦截指针、不参与吸附；非正方形/非零 viewBox 按 `min(w,h)/24` 缩放居中，16/32/48/64 精确缩放。
+- `keylines.ts` 返回 `frame / diagonals / grid / square / circle / innerCircle / verticalRect / horizontalRect`，单测覆盖 24/16/32/48/64、非正方形、非零原点与非法尺寸。

@@ -78,8 +78,8 @@ export type { HistoryState } from './history.ts'
 export { filterIconCatalog, namespaceIconPath, namespaceIconReference, parseIconCatalog } from './icon-browser.ts'
 export type { NamespaceCatalogEntry } from './icon-browser.ts'
 
-export { computeMaterialKeylines, MATERIAL_KEYLINE_GRID, MATERIAL_KEYLINE_TRIM } from './keylines.ts'
-export type { KeylineCenterLines, KeylineCircle, KeylineRect, MaterialKeylines } from './keylines.ts'
+export { computeMaterialKeylines, MATERIAL_KEYLINE_CORNER_RADIUS, MATERIAL_KEYLINE_GRID } from './keylines.ts'
+export type { KeylineCircle, KeylineGrid, KeylineLine, KeylineRect, MaterialKeylines } from './keylines.ts'
 
 export { outlineDocumentStrokes, outlineElements } from './outline.ts'
 export type { OutlineDocumentResult, OutlineElementsResult } from './outline.ts'
