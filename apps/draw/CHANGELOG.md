@@ -1,5 +1,11 @@
 # @iconsome/draw
 
+## 0.17.4
+
+### Patch Changes
+
+- 6d042f0: draw 导出 tab SVG 源码输入框增强：支持 SVG 语法高亮、自动换行与 2 空格缩进自动格式化（画布同步/失焦/粘贴自动格式化）。
+
 ## 0.17.3
 
 ### Patch Changes
