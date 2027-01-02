@@ -9,6 +9,7 @@ import type { DerivedRegistry } from './derived-store.ts'
 import type { ExportSizePreset } from './file.ts'
 import type { SnapGuide } from './guides.ts'
 import type { ComposeKeylineLayer, ComposeViewPrefs } from './view-prefs.ts'
+import type { ComposeCanvasTransform } from './view.ts'
 import { ExpressionError } from '@iconsome/expression'
 import { applyMatrix, computeMaterialKeylines } from '@iconsome/svg'
 import {
@@ -87,7 +88,10 @@ import {
 } from './view-prefs.ts'
 import {
   clampComposeView,
+  COMPOSE_CANVAS_GRID_SIZE,
+  COMPOSE_CANVAS_MAJOR_GRID_FACTOR,
   COMPOSE_GRID_SIZE,
+  computeComposeCanvasTransform,
   createComposeView,
   formatZoomPercent,
   MAX_COMPOSE_ZOOM,
@@ -264,8 +268,8 @@ const SHELL_HTML = `
         </div>
         <div class="expression-error" data-role="expression-error" role="alert" hidden></div>
       </section>
-      <div class="canvas-stage" data-role="canvas-stage">
-        <div class="canvas-host" data-role="canvas-host"></div>
+      <div class="canvas-stage" data-role="canvas-stage" tabindex="0" aria-label="组合画布">
+        <svg class="viewport-svg" data-role="viewport" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="组合画布"></svg>
       </div>
     </section>
     <aside class="panel inspector-panel" aria-label="图层与属性">
@@ -359,7 +363,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   const workspace = queryElement<HTMLElement>(root, 'main.workspace')
   const inspectorToggleButton = queryElement<HTMLButtonElement>(root, '[data-action="toggle-inspector"]')
   const canvasStage = queryElement<HTMLElement>(root, '[data-role="canvas-stage"]')
-  const canvasHost = queryElement<HTMLElement>(root, '[data-role="canvas-host"]')
+  const viewportSvg = queryElement<SVGSVGElement>(root, '[data-role="viewport"]')
   const expressionInput = queryElement<HTMLTextAreaElement>(root, '[data-role="expression-input"]')
   const expressionError = queryElement<HTMLElement>(root, '[data-role="expression-error"]')
   const derivedNameInput = queryElement<HTMLInputElement>(root, '[data-role="derived-name"]')
@@ -1110,27 +1114,78 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   function renderCanvas(): void {
     const document = previewDocument()
     const renderDocument = omitUnresolvedLayers(document)
-    let svgMarkup: string
+    let body: string
     try {
-      svgMarkup = synthesizeComposition(renderDocument, catalog.registry, { layerIds: true }).svg
+      body = synthesizeComposition(renderDocument, catalog.registry, { layerIds: true }).body
     }
     catch (error) {
       showBanner(`合成失败：${errorMessage(error)}`)
       return
     }
-    canvasHost.innerHTML = svgMarkup
-    const svg = canvasHost.querySelector('svg')
-    if (!svg)
-      return
-    svg.setAttribute('role', 'img')
-    svg.setAttribute('aria-label', '组合画布')
-    appendCanvasDecorations(svg, document)
-    fitCanvasSize(svg, document)
-    applyCanvasView(svg, document)
-    appendIssueOverlays(svg, document)
-    for (const layerId of state.selectedIds)
-      appendSelectionOverlay(svg, document, layerId, layerId === state.selectedId)
-    appendGuideOverlays(svg, document)
+    const svg = viewportSvg
+    svg.replaceChildren()
+
+    const defs = createSvgElement('defs')
+    defs.append(
+      createGridPattern('compose-grid-minor', COMPOSE_CANVAS_GRID_SIZE, 'grid-minor-line'),
+      createGridPattern('compose-grid-major', COMPOSE_CANVAS_GRID_SIZE * COMPOSE_CANVAS_MAJOR_GRID_FACTOR, 'grid-major-line'),
+    )
+    svg.append(defs)
+
+    const world = createSvgElement('g')
+    world.setAttribute('data-role', 'world')
+
+    const artboard = createSvgElement('rect')
+    artboard.setAttribute('class', 'artboard-bg')
+    setSvgRect(artboard, 0, 0, document.width, document.height)
+    world.append(artboard)
+
+    const gridLayer = createSvgElement('g')
+    gridLayer.setAttribute('class', 'grid-layer')
+    gridLayer.setAttribute('aria-hidden', 'true')
+    gridLayer.setAttribute('pointer-events', 'none')
+    const minorRect = createSvgElement('rect')
+    setSvgRect(minorRect, 0, 0, document.width, document.height)
+    minorRect.setAttribute('fill', 'url(#compose-grid-minor)')
+    const majorRect = createSvgElement('rect')
+    setSvgRect(majorRect, 0, 0, document.width, document.height)
+    majorRect.setAttribute('fill', 'url(#compose-grid-major)')
+    gridLayer.append(minorRect, majorRect)
+    world.append(gridLayer)
+
+    const keylineLayer = createSvgElement('g')
+    keylineLayer.setAttribute('class', 'keyline-layer')
+    keylineLayer.setAttribute('data-role', 'keylines')
+    keylineLayer.setAttribute('aria-hidden', 'true')
+    keylineLayer.setAttribute('pointer-events', 'none')
+    if (canvasPrefs.showKeylines)
+      appendKeylineMarkup(keylineLayer, document)
+    world.append(keylineLayer)
+
+    const content = createSvgElement('g')
+    content.setAttribute('class', 'icon-content')
+    content.setAttribute('data-role', 'content')
+    content.innerHTML = body
+    world.append(content)
+    svg.append(world)
+
+    appendIssueOverlays(world, document)
+
+    const selectionLayer = createSvgElement('g')
+    selectionLayer.setAttribute('class', 'selection-layer')
+    selectionLayer.setAttribute('data-role', 'selection')
+    world.append(selectionLayer)
+    renderSelectionLayer(selectionLayer, renderDocument)
+
+    const snapGuidesLayer = createSvgElement('g')
+    snapGuidesLayer.setAttribute('class', 'snap-guides-layer')
+    svg.append(snapGuidesLayer)
+
+    const transformOverlay = createSvgElement('g')
+    transformOverlay.setAttribute('class', 'transform-overlay')
+    svg.append(transformOverlay)
+
+    applyCanvasView(document)
   }
 
   function omitUnresolvedLayers(composition: CompositionDocument): CompositionDocument {
@@ -1146,36 +1201,6 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       }
     }
     return result
-  }
-
-  function appendCanvasDecorations(svg: SVGSVGElement, composition: CompositionDocument): void {
-    const defs = createSvgElement('defs')
-    defs.append(
-      createGridPattern('compose-grid-minor', 1, 'grid-minor-line'),
-      createGridPattern('compose-grid-major', 8, 'grid-major-line'),
-    )
-    const gridLayer = createSvgElement('g')
-    gridLayer.setAttribute('class', 'grid-layer')
-    gridLayer.setAttribute('aria-hidden', 'true')
-    gridLayer.setAttribute('pointer-events', 'none')
-    const minorRect = createSvgElement('rect')
-    setSvgRect(minorRect, 0, 0, composition.width, composition.height)
-    minorRect.setAttribute('fill', 'url(#compose-grid-minor)')
-    const majorRect = createSvgElement('rect')
-    setSvgRect(majorRect, 0, 0, composition.width, composition.height)
-    majorRect.setAttribute('fill', 'url(#compose-grid-major)')
-    gridLayer.append(minorRect, majorRect)
-
-    const keylineLayer = createSvgElement('g')
-    keylineLayer.setAttribute('class', 'keyline-layer')
-    keylineLayer.setAttribute('data-role', 'keylines')
-    keylineLayer.setAttribute('aria-hidden', 'true')
-    keylineLayer.setAttribute('pointer-events', 'none')
-    if (canvasPrefs.showKeylines)
-      appendKeylineMarkup(keylineLayer, composition)
-
-    svg.prepend(defs, gridLayer, keylineLayer)
-    svg.classList.toggle('is-grid-hidden', !canvasPrefs.showGrid)
   }
 
   function appendKeylineMarkup(parent: SVGGElement, composition: CompositionDocument): void {
@@ -1247,10 +1272,39 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     }
   }
 
-  function applyCanvasView(svg: SVGSVGElement, composition: CompositionDocument): void {
+  function currentCanvasMetrics(composition: CompositionDocument): ComposeCanvasTransform {
+    return computeComposeCanvasTransform(
+      view,
+      composition.width,
+      composition.height,
+      canvasStage.clientWidth,
+      canvasStage.clientHeight,
+    )
+  }
+
+  function worldToViewport(metrics: ComposeCanvasTransform, x: number, y: number): { x: number, y: number } {
+    return {
+      x: metrics.translateX + x * metrics.scale,
+      y: metrics.translateY + y * metrics.scale,
+    }
+  }
+
+  function applyCanvasView(composition: CompositionDocument): void {
     view = clampComposeView(view, composition.width, composition.height)
-    const rect = visibleRect(view, composition.width, composition.height)
-    svg.setAttribute('viewBox', `${rect.x} ${rect.y} ${rect.width} ${rect.height}`)
+    const metrics = currentCanvasMetrics(composition)
+    const world = viewportSvg.querySelector<SVGGElement>('[data-role="world"]')
+    if (world) {
+      world.setAttribute(
+        'transform',
+        `translate(${formatNumber(metrics.translateX)} ${formatNumber(metrics.translateY)}) scale(${formatNumber(metrics.scale)}) translate(0 0)`,
+      )
+    }
+    const gridStrokeWidth = 1 / metrics.scale
+    for (const line of viewportSvg.querySelectorAll('.grid-minor-line, .grid-major-line'))
+      line.setAttribute('stroke-width', String(gridStrokeWidth))
+    viewportSvg.classList.toggle('is-grid-hidden', !canvasPrefs.showGrid)
+    renderTransformOverlay(composition, metrics)
+    renderSnapGuides(composition, metrics)
     updateViewControls()
   }
 
@@ -1276,10 +1330,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   }
 
   function refreshCanvasView(): void {
-    const svg = canvasHost.querySelector<SVGSVGElement>('svg')
-    if (!svg)
-      return
-    applyCanvasView(svg, state.document)
+    applyCanvasView(state.document)
   }
 
   function zoomViewAtAnchor(factor: number, anchor?: { x: number, y: number }): void {
@@ -1296,18 +1347,6 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   function resetCanvasView(): void {
     view = createComposeView()
     refreshCanvasView()
-  }
-
-  function fitCanvasSize(svg: SVGSVGElement, composition: CompositionDocument): void {
-    const availableWidth = canvasHost.clientWidth
-    const availableHeight = canvasHost.clientHeight
-    if (availableWidth <= 0 || availableHeight <= 0)
-      return
-    const scale = Math.min(availableWidth / composition.width, availableHeight / composition.height)
-    const width = Math.max(1, Math.floor(composition.width * scale))
-    const height = Math.max(1, Math.floor(composition.height * scale))
-    svg.style.width = `${width}px`
-    svg.style.height = `${height}px`
   }
 
   function layerCanvasBBox(svg: SVGSVGElement, composition: CompositionDocument, layerId: string): CanvasBox | null {
@@ -1362,19 +1401,19 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     }
   }
 
-  function appendIssueOverlays(svg: SVGSVGElement, composition: CompositionDocument): void {
+  function appendIssueOverlays(parent: SVGElement, composition: CompositionDocument): void {
     const issues = referenceReport.entries.filter(entry => entry.stale)
     if (issues.length === 0)
       return
-    const overlay = document.createElementNS(SVG_NS, 'g')
+    const overlay = createSvgElement('g')
     overlay.setAttribute('class', 'issue-overlay')
     overlay.setAttribute('pointer-events', 'none')
     for (const entry of issues) {
-      const box = layerCanvasBBox(svg, composition, entry.layerId)
+      const box = layerCanvasBBox(viewportSvg, composition, entry.layerId)
         ?? missingLayerCanvasBBox(composition, entry.layerId)
       if (!box)
         continue
-      const outline = document.createElementNS(SVG_NS, 'rect')
+      const outline = createSvgElement('rect')
       outline.setAttribute('class', `issue-outline ${entry.status === 'changed'
         ? 'changed'
         : 'missing'}`)
@@ -1385,7 +1424,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       overlay.append(outline)
     }
     if (overlay.childElementCount > 0)
-      svg.append(overlay)
+      parent.append(overlay)
   }
 
   function missingLayerCanvasBBox(composition: CompositionDocument, layerId: string): CanvasBox | null {
@@ -1410,101 +1449,117 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     }
   }
 
-  function appendGuideOverlays(svg: SVGSVGElement, composition: CompositionDocument): void {
-    if (dragGuides.length === 0)
-      return
-    const rect = visibleRect(view, composition.width, composition.height)
-    const overlay = document.createElementNS(SVG_NS, 'g')
-    overlay.setAttribute('class', 'guide-overlay')
-    overlay.setAttribute('pointer-events', 'none')
-    for (const guide of dragGuides) {
-      const line = document.createElementNS(SVG_NS, 'line')
-      line.setAttribute('class', 'snap-guide')
-      if (guide.axis === 'x') {
-        line.setAttribute('x1', String(guide.position))
-        line.setAttribute('y1', String(rect.y))
-        line.setAttribute('x2', String(guide.position))
-        line.setAttribute('y2', String(rect.y + rect.height))
-      }
-      else {
-        line.setAttribute('x1', String(rect.x))
-        line.setAttribute('y1', String(guide.position))
-        line.setAttribute('x2', String(rect.x + rect.width))
-        line.setAttribute('y2', String(guide.position))
-      }
-      overlay.append(line)
+  function renderSelectionLayer(layer: SVGElement, composition: CompositionDocument): void {
+    layer.replaceChildren()
+    for (const layerId of state.selectedIds) {
+      const box = layerCanvasBBox(viewportSvg, composition, layerId)
+      if (!box)
+        continue
+      const hitArea = createSvgElement('rect')
+      hitArea.setAttribute('class', 'selection-hit')
+      setSvgRect(hitArea, box.x, box.y, box.width, box.height)
+      hitArea.setAttribute('data-drag-layer-id', layerId)
+      layer.append(hitArea)
+
+      const selectionBox = createSvgElement('rect')
+      selectionBox.setAttribute('class', 'selection-box')
+      setSvgRect(selectionBox, box.x, box.y, box.width, box.height)
+      layer.append(selectionBox)
     }
-    if (overlay.childElementCount > 0)
-      svg.append(overlay)
   }
 
-  function appendSelectionOverlay(svg: SVGSVGElement, composition: CompositionDocument, layerId: string, primary: boolean): void {
-    const box = layerCanvasBBox(svg, composition, layerId)
-    if (!box)
+  function renderSnapGuides(composition: CompositionDocument, metrics: ComposeCanvasTransform): void {
+    const layer = viewportSvg.querySelector<SVGGElement>('.snap-guides-layer')
+    if (!layer)
       return
-    const { x: minX, y: minY, width, height } = box
-    const corners = [
-      { x: minX, y: minY },
-      { x: minX + width, y: minY },
-      { x: minX + width, y: minY + height },
-      { x: minX, y: minY + height },
-    ]
-    const overlay = document.createElementNS(SVG_NS, 'g')
-    overlay.setAttribute('class', 'selection-overlay')
-
-    const hitArea = document.createElementNS(SVG_NS, 'rect')
-    hitArea.setAttribute('class', 'selection-hit')
-    hitArea.setAttribute('x', String(minX))
-    hitArea.setAttribute('y', String(minY))
-    hitArea.setAttribute('width', String(width))
-    hitArea.setAttribute('height', String(height))
-    hitArea.setAttribute('data-drag-layer-id', layerId)
-    overlay.append(hitArea)
-
-    const outline = document.createElementNS(SVG_NS, 'rect')
-    outline.setAttribute('class', 'selection-outline')
-    outline.setAttribute('x', String(minX - 0.75))
-    outline.setAttribute('y', String(minY - 0.75))
-    outline.setAttribute('width', String(width + 1.5))
-    outline.setAttribute('height', String(height + 1.5))
-    overlay.append(outline)
-
-    if (primary) {
-      const layer = findLayer(composition, layerId)
-      const interactive = state.selectedIds.length === 1 && Boolean(layer) && layer?.locked !== true && layer?.visible !== false
-      const handleSize = Math.max(Math.min(width, height) * 0.12, 1.5)
-      for (const corner of corners) {
-        const handle = document.createElementNS(SVG_NS, 'rect')
-        handle.setAttribute('class', `selection-handle${interactive ? ' is-interactive' : ''}`)
-        handle.setAttribute('x', String(corner.x - handleSize / 2))
-        handle.setAttribute('y', String(corner.y - handleSize / 2))
-        handle.setAttribute('width', String(handleSize))
-        handle.setAttribute('height', String(handleSize))
-        if (interactive)
-          handle.setAttribute('data-transform-handle', 'scale')
-        overlay.append(handle)
+    layer.replaceChildren()
+    if (dragGuides.length === 0)
+      return
+    const topLeft = worldToViewport(metrics, 0, 0)
+    const bottomRight = worldToViewport(metrics, composition.width, composition.height)
+    for (const guide of dragGuides) {
+      const line = createSvgElement('line')
+      line.setAttribute('class', 'element-snap-guide')
+      if (guide.axis === 'x') {
+        const x = worldToViewport(metrics, guide.position, 0).x
+        line.setAttribute('x1', String(x))
+        line.setAttribute('y1', String(topLeft.y))
+        line.setAttribute('x2', String(x))
+        line.setAttribute('y2', String(bottomRight.y))
       }
-      if (interactive) {
-        const topCenter = { x: minX + width / 2, y: minY }
-        const offset = 14 / view.zoom
-        const rotatePoint = { x: topCenter.x, y: topCenter.y - offset }
-        const arm = document.createElementNS(SVG_NS, 'line')
-        arm.setAttribute('class', 'rotation-arm')
-        arm.setAttribute('x1', String(topCenter.x))
-        arm.setAttribute('y1', String(topCenter.y))
-        arm.setAttribute('x2', String(rotatePoint.x))
-        arm.setAttribute('y2', String(rotatePoint.y))
-        overlay.append(arm)
-        const rotateHandle = document.createElementNS(SVG_NS, 'circle')
-        rotateHandle.setAttribute('class', 'selection-handle selection-rotate is-interactive')
-        rotateHandle.setAttribute('cx', String(rotatePoint.x))
-        rotateHandle.setAttribute('cy', String(rotatePoint.y))
-        rotateHandle.setAttribute('r', String(Math.max(handleSize * 0.55, 3 / view.zoom)))
-        rotateHandle.setAttribute('data-transform-handle', 'rotate')
-        overlay.append(rotateHandle)
+      else {
+        const y = worldToViewport(metrics, 0, guide.position).y
+        line.setAttribute('x1', String(topLeft.x))
+        line.setAttribute('y1', String(y))
+        line.setAttribute('x2', String(bottomRight.x))
+        line.setAttribute('y2', String(y))
       }
+      layer.append(line)
     }
-    svg.append(overlay)
+  }
+
+  function renderTransformOverlay(composition: CompositionDocument, metrics: ComposeCanvasTransform): void {
+    const overlay = viewportSvg.querySelector<SVGGElement>('.transform-overlay')
+    if (!overlay)
+      return
+    overlay.replaceChildren()
+    if (state.selectedIds.length === 0 || state.selectedLayers.some(layer => layer.locked))
+      return
+    const boxes = state.selectedIds
+      .map(layerId => layerCanvasBBox(viewportSvg, composition, layerId))
+      .filter((box): box is CanvasBox => box !== null)
+    if (boxes.length === 0)
+      return
+    const minX = Math.min(...boxes.map(box => box.x))
+    const minY = Math.min(...boxes.map(box => box.y))
+    const maxX = Math.max(...boxes.map(box => box.x + box.width))
+    const maxY = Math.max(...boxes.map(box => box.y + box.height))
+    const width = maxX - minX
+    const height = maxY - minY
+    if (width <= 0 || height <= 0)
+      return
+    const single = state.selectedIds.length === 1
+    const primary = single
+      ? findLayer(composition, state.selectedIds[0]!)
+      : undefined
+    const interactive = Boolean(primary) && primary?.locked !== true && primary?.visible !== false
+    const corners: Array<[string, number, number]> = [
+      ['nw', minX, minY],
+      ['ne', maxX, minY],
+      ['se', maxX, maxY],
+      ['sw', minX, maxY],
+    ]
+    for (const [handle, x, y] of corners) {
+      const point = worldToViewport(metrics, x, y)
+      const rect = createSvgElement('rect')
+      rect.setAttribute('class', `transform-handle${interactive ? ' is-interactive' : ''}`)
+      rect.setAttribute('data-handle', handle)
+      if (interactive)
+        rect.setAttribute('data-transform-handle', 'scale')
+      rect.setAttribute('x', String(point.x - 4))
+      rect.setAttribute('y', String(point.y - 4))
+      rect.setAttribute('width', '8')
+      rect.setAttribute('height', '8')
+      overlay.append(rect)
+    }
+    const topCenter = worldToViewport(metrics, minX + width / 2, minY)
+    const rotatePoint = { x: topCenter.x, y: topCenter.y - 24 }
+    const line = createSvgElement('line')
+    line.setAttribute('class', 'transform-rotate-line')
+    line.setAttribute('x1', String(topCenter.x))
+    line.setAttribute('y1', String(topCenter.y))
+    line.setAttribute('x2', String(rotatePoint.x))
+    line.setAttribute('y2', String(rotatePoint.y))
+    overlay.append(line)
+    const rotateHandle = createSvgElement('circle')
+    rotateHandle.setAttribute('class', `transform-handle transform-rotate-handle${interactive ? ' is-interactive' : ''}`)
+    rotateHandle.setAttribute('data-handle', 'rotate')
+    if (interactive)
+      rotateHandle.setAttribute('data-transform-handle', 'rotate')
+    rotateHandle.setAttribute('cx', String(rotatePoint.x))
+    rotateHandle.setAttribute('cy', String(rotatePoint.y))
+    rotateHandle.setAttribute('r', '5')
+    overlay.append(rotateHandle)
   }
 
   function renderLayerList(): void {
@@ -1667,20 +1722,21 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   }
 
   function clientToCanvas(clientX: number, clientY: number): { x: number, y: number } | null {
-    const svg = canvasHost.querySelector('svg')
-    const ctm = svg?.getScreenCTM()
-    if (!svg || !ctm)
+    const bounds = viewportSvg.getBoundingClientRect()
+    if (bounds.width <= 0 || bounds.height <= 0)
       return null
-    const point = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse())
-    return { x: point.x, y: point.y }
+    const metrics = currentCanvasMetrics(state.document)
+    return {
+      x: (clientX - bounds.left - metrics.translateX) / metrics.scale,
+      y: (clientY - bounds.top - metrics.translateY) / metrics.scale,
+    }
   }
 
   function startTransformHandleDrag(event: PointerEvent, mode: 'scale' | 'rotate'): void {
     const layer = state.selectedLayer
-    const svg = canvasHost.querySelector<SVGSVGElement>('svg')
-    if (!layer || layer.locked || state.selectedIds.length !== 1 || !svg)
+    if (!layer || layer.locked || state.selectedIds.length !== 1)
       return
-    const localCenter = layerLocalCenter(svg, layer.id)
+    const localCenter = layerLocalCenter(viewportSvg, layer.id)
     const startPoint = clientToCanvas(event.clientX, event.clientY)
     if (!localCenter || !startPoint)
       return
@@ -1765,16 +1821,11 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     if (starts.length === 0)
       return
     const primary = starts.find(entry => entry.layerId === layerId) ?? starts[0]!
-    const svg = canvasHost.querySelector<SVGSVGElement>('svg')
-    const startBox = svg
-      ? layerCanvasBBox(svg, state.document, layerId)
-      : null
-    const staticBoxes = svg
-      ? state.document.layers
-          .filter(layer => !state.isSelected(layer.id))
-          .map(layer => layerCanvasBBox(svg, state.document, layer.id))
-          .filter((box): box is CanvasBox => box !== null)
-      : []
+    const startBox = layerCanvasBBox(viewportSvg, state.document, layerId)
+    const staticBoxes = state.document.layers
+      .filter(layer => !state.isSelected(layer.id))
+      .map(layer => layerCanvasBBox(viewportSvg, state.document, layer.id))
+      .filter((box): box is CanvasBox => box !== null)
     let moved = false
 
     const handleMove = (moveEvent: PointerEvent): void => {
@@ -1848,13 +1899,10 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   }
 
   function startCanvasPan(event: PointerEvent): void {
-    const svg = canvasHost.querySelector<SVGSVGElement>('svg')
-    if (!svg)
-      return
-    const bounds = svg.getBoundingClientRect()
-    const startRect = visibleRect(view, state.document.width, state.document.height)
+    const bounds = viewportSvg.getBoundingClientRect()
     if (bounds.width <= 0 || bounds.height <= 0)
       return
+    const metrics = currentCanvasMetrics(state.document)
     const startClientX = event.clientX
     const startClientY = event.clientY
     const startView = view
@@ -1866,10 +1914,10 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       if (!moved && Math.hypot(moveEvent.clientX - startClientX, moveEvent.clientY - startClientY) < 2)
         return
       moved = true
-      const dx = (moveEvent.clientX - startClientX) * (startRect.width / bounds.width)
-      const dy = (moveEvent.clientY - startClientY) * (startRect.height / bounds.height)
+      const dx = (moveEvent.clientX - startClientX) / metrics.scale
+      const dy = (moveEvent.clientY - startClientY) / metrics.scale
       view = panComposeViewBy(startView, state.document.width, state.document.height, dx, dy)
-      applyCanvasView(svg, state.document)
+      applyCanvasView(state.document)
     }
 
     const handleUp = (): void => {
@@ -2063,12 +2111,9 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   }
 
   function selectedLayerBoxes(): ArrangeBox[] {
-    const svg = canvasHost.querySelector<SVGSVGElement>('svg')
-    if (!svg)
-      return []
     const boxes: ArrangeBox[] = []
     for (const layerId of state.selectedIds) {
-      const box = layerCanvasBBox(svg, state.document, layerId)
+      const box = layerCanvasBBox(viewportSvg, state.document, layerId)
       if (box) {
         boxes.push({
           id: layerId,
@@ -2192,13 +2237,13 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     event.dataTransfer.effectAllowed = 'copy'
   })
 
-  canvasHost.addEventListener('dragover', (event) => {
+  canvasStage.addEventListener('dragover', (event) => {
     event.preventDefault()
     if (event.dataTransfer)
       event.dataTransfer.dropEffect = 'copy'
   })
 
-  canvasHost.addEventListener('drop', (event) => {
+  canvasStage.addEventListener('drop', (event) => {
     event.preventDefault()
     const reference = event.dataTransfer?.getData(REFERENCE_MIME) || event.dataTransfer?.getData('text/plain') || ''
     if (!reference)
@@ -2221,7 +2266,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     }
   })
 
-  canvasHost.addEventListener('pointerdown', (event) => {
+  canvasStage.addEventListener('pointerdown', (event) => {
     const target = event.target as Element | null
     if (event.button === 1) {
       startCanvasPan(event)
@@ -2623,11 +2668,9 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   })
 
   const resizeObserver = new ResizeObserver(() => {
-    const svg = canvasHost.querySelector('svg')
-    if (svg)
-      fitCanvasSize(svg, previewDocument())
+    refreshCanvasView()
   })
-  resizeObserver.observe(canvasHost)
+  resizeObserver.observe(canvasStage)
 
   state.subscribe(renderStatePanels)
   const launch = parseComposeLaunch(window.location.search)

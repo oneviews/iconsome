@@ -1,9 +1,11 @@
 :root {
   --compose-artboard-fill: #ffffff;
-  --compose-artboard-shadow: 0 0 0 1px rgb(15 23 42 / 10%), 0 16px 32px rgb(15 23 42 / 14%);
-  --compose-icon-color: #1f2328;
+  --compose-artboard-stroke: rgb(15 23 42 / 10%);
+  --compose-artboard-shadow: 0 16px 32px rgb(15 23 42 / 14%);
   --compose-grid-minor-line: rgb(37 99 235 / 9%);
   --compose-grid-major-line: rgb(37 99 235 / 20%);
+  --compose-icon-primary: var(--ui-color-accent);
+  --compose-icon-opacity: 0.78;
   --compose-keyline-frame-stroke: rgb(239 68 68 / 42%);
   --compose-keyline-line-stroke: rgb(239 68 68 / 36%);
   --compose-keyline-diagonal-stroke: rgb(239 68 68 / 22%);
@@ -13,10 +15,11 @@
 
 :root[data-theme='dark'] {
   --compose-artboard-fill: #111827;
-  --compose-artboard-shadow: 0 0 0 1px rgb(148 163 184 / 22%), 0 16px 32px rgb(0 0 0 / 45%);
-  --compose-icon-color: #e5e7eb;
+  --compose-artboard-stroke: rgb(148 163 184 / 22%);
+  --compose-artboard-shadow: 0 16px 32px rgb(0 0 0 / 45%);
   --compose-grid-minor-line: rgb(96 165 250 / 7%);
   --compose-grid-major-line: rgb(96 165 250 / 16%);
+  --compose-icon-opacity: 0.8;
   --compose-keyline-frame-stroke: rgb(248 113 113 / 52%);
   --compose-keyline-line-stroke: rgb(248 113 113 / 44%);
   --compose-keyline-diagonal-stroke: rgb(248 113 113 / 28%);
@@ -432,51 +435,52 @@ select {
 }
 
 .canvas-stage {
-  display: flex;
+  position: relative;
   flex: 1;
-  align-items: center;
-  justify-content: center;
   min-height: 0;
-  padding: 28px;
-  background-image:
-    linear-gradient(45deg, var(--checker) 25%, transparent 25%),
-    linear-gradient(-45deg, var(--checker) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, var(--checker) 75%),
-    linear-gradient(-45deg, transparent 75%, var(--checker) 75%);
-  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  background-color: var(--canvas-bg);
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
-.canvas-host {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.canvas-stage.is-panning {
+  cursor: grabbing;
+}
+
+.canvas-stage:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.viewport-svg {
+  display: block;
   width: 100%;
   height: 100%;
-  min-width: 0;
-  min-height: 0;
 }
 
-.canvas-host svg {
-  display: block;
-  max-width: 100%;
-  max-height: 100%;
-  flex: none;
-  overflow: hidden;
-  color: var(--compose-icon-color);
-  touch-action: none;
-  user-select: none;
-  background: var(--compose-artboard-fill);
-  border-radius: 10px;
-  box-shadow: var(--compose-artboard-shadow);
+.viewport-svg.is-grid-hidden .grid-layer {
+  display: none;
 }
 
-.canvas-host svg [data-layer-id] {
+.viewport-svg [data-layer-id] {
   cursor: move;
 }
 
-.canvas-host svg.is-grid-hidden .grid-layer {
-  display: none;
+.artboard-bg {
+  fill: var(--compose-artboard-fill);
+  stroke: var(--compose-artboard-stroke);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(var(--compose-artboard-shadow));
+}
+
+.icon-content {
+  color: var(--compose-icon-primary);
+  opacity: var(--compose-icon-opacity);
 }
 
 .grid-minor-line {
@@ -490,7 +494,8 @@ select {
 }
 
 .keyline-layer,
-.grid-layer {
+.grid-layer,
+.artboard-bg {
   pointer-events: none;
 }
 
@@ -620,31 +625,51 @@ select {
   white-space: pre-wrap;
 }
 
-.selection-overlay {
-  pointer-events: none;
-}
-
 .selection-hit {
   cursor: move;
   fill: transparent;
   pointer-events: all;
 }
 
-.selection-outline {
-  fill: none;
+.selection-box {
+  pointer-events: none;
+  fill: rgb(37 99 235 / 5%);
   stroke: #2563eb;
-  stroke-width: 0.25;
-  stroke-dasharray: 1 0.75;
+  stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
+}
+
+.transform-overlay {
   pointer-events: none;
 }
 
-.selection-handle {
+.transform-handle {
   fill: #fff;
   stroke: #2563eb;
-  stroke-width: 0.25;
-  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5;
+  cursor: nwse-resize;
+}
+
+.transform-handle[data-handle='ne'],
+.transform-handle[data-handle='sw'] {
+  cursor: nesw-resize;
+}
+
+.transform-handle.is-interactive {
+  pointer-events: all;
+}
+
+.transform-rotate-handle {
+  fill: #fff;
+  stroke: #2563eb;
+  cursor: grab;
+}
+
+.transform-rotate-line {
   pointer-events: none;
+  stroke: #2563eb;
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
 }
 
 .issue-overlay {
@@ -947,15 +972,15 @@ select {
   color: var(--muted);
 }
 
-.guide-overlay {
+.snap-guides-layer {
   pointer-events: none;
 }
 
-.snap-guide {
+.element-snap-guide {
+  pointer-events: none;
   stroke: #ec4899;
   stroke-width: 1;
   stroke-dasharray: 4 3;
-  vector-effect: non-scaling-stroke;
 }
 
 .layer-properties {
@@ -1038,26 +1063,6 @@ select {
   color: var(--warning-text);
   background: var(--warning-bg);
   border-radius: 999px;
-}
-
-.selection-handle.is-interactive {
-  pointer-events: all;
-  cursor: pointer;
-}
-
-.selection-handle[data-transform-handle='scale'] {
-  cursor: nwse-resize;
-}
-
-.selection-rotate {
-  cursor: grab;
-}
-
-.rotation-arm {
-  stroke: #2563eb;
-  stroke-width: 0.25;
-  vector-effect: non-scaling-stroke;
-  pointer-events: none;
 }
 
 .layer-prop-row input:disabled {
@@ -1165,10 +1170,6 @@ select {
   border: 1px dashed var(--ui-color-border);
   border-radius: var(--ui-radius-md);
   background: var(--ui-color-surface-muted);
-}
-
-.compose-app .canvas-stage {
-  padding: var(--ui-space-5);
 }
 
 .compose-app .canvas-panel .panel-header {
@@ -1283,9 +1284,6 @@ select {
     min-height: var(--ui-touch-target);
   }
 
-  .compose-app .canvas-stage {
-    padding: var(--ui-space-3);
-  }
 }
 
 /* M51 compose interactions */
