@@ -263,7 +263,10 @@ site     ──▶ iconify, lexicon, expression, ui
   - 左侧命名空间图标列表改为三列紧凑图标网格，去掉图标下引用名与原生 title，hover/focus 使用统一固定 tooltip（引用/尺寸/别名目标）；别名保留角标。
   - 画布画板/边框/投影与图标颜色跟随明暗主题；叠加 1 单位细网格 + 8 单位主网格与 Material Design 3 keylines（几何下沉 `@iconsome/svg` 由 draw/compose 复用，仅编辑期显示不写入导出），标题栏新增网格/辅助线开关与子层设置，偏好持久化到 `iconsome-compose-prefs-v1`。
   - 表达式面板移动到画布区上方（紧邻画布标题栏），双向同步/应用/分享/派生字功能保持不变。
-- **当前 Todo 队列**：暂无待推进项（M72 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 波次（已完成）**：compose 画布渲染复刻 draw（Milestone M73，Task [#374](https://github.com/oneviews/iconsome/issues/374)，Area compose）
+  - compose 画布改为与 draw 同构的渲染管线：点阵舞台背景、满区域 `.viewport-svg`、24px 留白居中的 world 变换（`translate/scale`）；`artboard-bg` 明暗主题画板底色/描边/drop-shadow、`.icon-content` primary 强调色与 0.78/0.8 透明度、1/8 单位网格（线宽保持 1px 屏幕像素）与 Material Design 3 keylines。
+  - 选区与手柄改为 draw 样式：`selection-box` 蓝色 5% 填充 + 1.5px 描边、8×8 缩放手柄、24px 旋转连线（`3 2` 虚线）与 r=5 旋转手柄；吸附参考线改为屏幕空间粉色 `4 3` 虚线并覆盖画板；坐标换算、缩放/平移/手柄拖拽均适配 world 变换。
+- **当前 Todo 队列**：暂无待推进项（M73 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **已完成方向**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52）已全部完成，计划与验收见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 

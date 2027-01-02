@@ -9,7 +9,7 @@
 
 - 命名空间浏览器：列出 `sets/` 下的命名空间，可切换命名空间并按名称或语义搜索图标（匹配图标名、别名、规范名以及可选 `lexicon.json` 提供的多语言标签/角色/锚点/语义 tags）；图标列表为三列紧凑图标网格（不显示引用名），hover/focus 通过统一固定 tooltip 显示 `prefix:name`、尺寸与别名目标，别名保留角标。
 - 添加图标：点击图标加入画布中心（多次添加自动错开），或从列表拖拽到画布指定位置；支持同时使用多个命名空间的图标。
-- 画布：由 `@iconsome/weave` 的 `synthesizeComposition` 实时合成为 SVG 渲染；画板底色、边框/投影与图标颜色随浅色/深色主题切换；绘制仅在编辑期显示的 1 单位细网格 + 8 单位主网格与 Material Design 3 keylines（外框/对角线、Keyline 形状、8/12/16 网格线）；点击选中图层并显示选中框，拖动图层移动位置（拖动过程中预览、松手后一次提交为一步撤销）。
+- 画布：由 `@iconsome/weave` 的 `synthesizeComposition` 实时合成为 SVG 渲染，全面复刻 draw 画布渲染——满区域 `.viewport-svg` + 点阵舞台背景（`--canvas-bg` / `--grid-dot`）、24px 留白居中的 world 变换（`translate/scale`）与画板 `.artboard-bg`（明暗主题画板底色/描边/drop-shadow）、编辑期 1 单位细网格 + 8 单位主网格（线宽按缩放保持 1px 屏幕像素）与 Material Design 3 keylines（外框/对角线、Keyline 形状、8/12/16 网格线）、`.icon-content` 使用 primary 强调色与 0.78/0.8 透明度、蓝色选区框 + 8px 缩放手柄与 24px 旋转手柄、洋红虚线吸附参考线；点击选中图层并可拖动移动（拖动过程实时预览，松手后一次提交为一步撤销）。
 - 画布视图：画布标题栏提供缩小 / 放大 / 适应 / 缩放百分比、网格开关、辅助线开关（带子层下拉设置）与网格吸附开关；`Cmd/Ctrl + 滚轮` 以指针位置为锚点缩放（50%–800%），放大后在空白处或按住中键拖动可平移画布（视图平移不改变组合文档，不进入撤销栈）；网格与辅助线偏好保存在 `iconsome-compose-prefs-v1`。
 - 网格吸附：开启「吸附 4」时，拖动图层与 X/Y 输入会吸附到 4 单位网格；可随时关闭以自由定位。
 - 多选与对齐分布：画布或图层列表中按 `Shift` / `Cmd` / `Ctrl` 点击可增量选择图层；多选后拖拽、方向键、删除、复制、旋转/缩放/翻转会作用于全部选中图层，并合并为一步撤销。选中 2+ 图层时可左/水平居中/右/顶/垂直居中/底对齐；选中 3+ 图层时可水平/垂直等距分布。
@@ -88,6 +88,12 @@ pnpm --filter @iconsome/compose preview  # 预览构建产物
 - 左侧命名空间图标列表改为三列紧凑图标网格，去掉图标下引用名与原生 title，使用与 draw 一致的固定 tooltip（hover/focus 显示引用、尺寸与别名目标），别名保留右上角标。
 - 画布画板/边框/投影与图标颜色跟随 `data-theme` 明暗主题；画布内叠加 1 单位细网格 + 8 单位主网格与 Material Design 3 keylines（几何复用 `@iconsome/svg` 的 `computeMaterialKeylines`），仅编辑期显示、不写入导出；标题栏新增「网格」「辅助线」开关与子层设置菜单，偏好持久化到 `iconsome-compose-prefs-v1`。
 - 表达式面板移动到画布区上方（紧邻画布标题栏），双向同步、应用、分享与派生字资产操作保持不变。
+
+## M73 画布渲染复刻 draw（摘要）
+
+- 画布改为与 draw 同构的渲染管线：`.canvas-stage` 使用点阵舞台背景；常驻满区域 `.viewport-svg` 内按顺序渲染 `defs`（1 / 8 单位网格 pattern）、`g[data-role=world]`（`artboard-bg` → `grid-layer` → `keyline-layer` → `.icon-content` → 问题图层 → `.selection-layer`）、屏幕空间的 `.snap-guides-layer` 与 `.transform-overlay`。
+- world 变换由 `computeComposeCanvasTransform` 统一计算（`COMPOSE_VIEW_PADDING = 24` 居中适配 + compose 相对缩放/平移），网格线宽按 `1 / (fitScale * zoom)` 保持 1px 屏幕像素；画板、网格、图标、keylines 的明暗主题令牌与 draw 完全一致（图标使用 `--compose-icon-primary` 与 0.78/0.8 透明度）。
+- 选区与手柄改为 draw 样式：`selection-box` 蓝色 5% 填充 + 1.5px 描边、`selection-hit` 透明拖拽层、屏幕空间 8×8 缩放手柄、24px 旋转连线（`3 2` 虚线）与 r=5 旋转手柄；吸附参考线改为屏幕空间粉色 `4 3` 虚线并覆盖画板范围；坐标换算与平移/缩放/手柄拖拽均适配 world 变换。
 
 ## M54 按需加载与打包拆分（摘要）
 

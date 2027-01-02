@@ -20,6 +20,59 @@ export interface PointLike {
 export const MIN_COMPOSE_ZOOM = 0.5
 export const MAX_COMPOSE_ZOOM = 8
 export const COMPOSE_GRID_SIZE = 4
+export const COMPOSE_VIEW_PADDING = 24
+export const COMPOSE_CANVAS_GRID_SIZE = 1
+export const COMPOSE_CANVAS_MAJOR_GRID_FACTOR = 8
+const MIN_FIT_SCALE = 0.1
+const MAX_FIT_SCALE = 128
+
+export interface ComposeCanvasTransform {
+  /** Pixels per document unit at 100% zoom (fit to stage with padding). */
+  fitScale: number
+  /** Effective pixels per document unit for the current zoom. */
+  scale: number
+  translateX: number
+  translateY: number
+}
+
+/**
+ * Maps the compose view to a draw-style world transform rendered in a full-stage SVG.
+ * Mirrors draw's `fitView` (24px padding, centered) combined with compose's relative zoom/pan state.
+ */
+export function computeComposeCanvasTransform(
+  view: ComposeView,
+  documentWidth: number,
+  documentHeight: number,
+  stageWidth: number,
+  stageHeight: number,
+): ComposeCanvasTransform {
+  const safeWidth = Number.isFinite(documentWidth) && documentWidth > 0
+    ? documentWidth
+    : 1
+  const safeHeight = Number.isFinite(documentHeight) && documentHeight > 0
+    ? documentHeight
+    : 1
+  const width = Math.max(1, Number.isFinite(stageWidth)
+    ? stageWidth
+    : 1)
+  const height = Math.max(1, Number.isFinite(stageHeight)
+    ? stageHeight
+    : 1)
+  const availableWidth = Math.max(1, width - COMPOSE_VIEW_PADDING * 2)
+  const availableHeight = Math.max(1, height - COMPOSE_VIEW_PADDING * 2)
+  const fitScale = clamp(Math.min(availableWidth / safeWidth, availableHeight / safeHeight), MIN_FIT_SCALE, MAX_FIT_SCALE)
+  const clamped = clampComposeView(view, safeWidth, safeHeight)
+  const rect = visibleRect(clamped, safeWidth, safeHeight)
+  const scale = fitScale * clamped.zoom
+  const fittedLeft = (width - safeWidth * fitScale) / 2
+  const fittedTop = (height - safeHeight * fitScale) / 2
+  return {
+    fitScale,
+    scale,
+    translateX: normalizeZero(fittedLeft - rect.x * scale),
+    translateY: normalizeZero(fittedTop - rect.y * scale),
+  }
+}
 
 export function createComposeView(): ComposeView {
   return {

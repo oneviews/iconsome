@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import {
   clampComposeView,
   COMPOSE_GRID_SIZE,
+  COMPOSE_VIEW_PADDING,
+  computeComposeCanvasTransform,
   createComposeView,
   formatZoomPercent,
   MAX_COMPOSE_ZOOM,
@@ -69,6 +71,40 @@ test('pans content within the visible canvas bounds when zoomed in', () => {
     offsetX: -24,
     offsetY: -24,
   })
+})
+
+test('computes a draw-style fit transform with 24px padding and relative zoom', () => {
+  const fit = computeComposeCanvasTransform(createComposeView(), 24, 24, 844, 820)
+  assert.equal(COMPOSE_VIEW_PADDING, 24)
+  assert.ok(Math.abs(fit.fitScale - 772 / 24) < 1e-9)
+  assert.equal(fit.scale, fit.fitScale)
+  assert.equal(fit.translateX, 36)
+  assert.equal(fit.translateY, 24)
+  // Document center maps to the stage center, matching draw's fitView.
+  assert.ok(Math.abs(fit.translateX + 12 * fit.scale - 422) < 1e-6)
+  assert.ok(Math.abs(fit.translateY + 12 * fit.scale - 410) < 1e-6)
+
+  const zoomed = computeComposeCanvasTransform(
+    zoomComposeViewAt(createComposeView(), 24, 24, { x: 12, y: 12 }, 2),
+    24,
+    24,
+    844,
+    820,
+  )
+  assert.equal(zoomed.scale, fit.scale * 2)
+  assert.ok(Math.abs(zoomed.translateX + 12 * zoomed.scale - 422) < 1e-6)
+  assert.ok(Math.abs(zoomed.translateY + 12 * zoomed.scale - 410) < 1e-6)
+
+  const zoomedOut = computeComposeCanvasTransform(
+    clampComposeView({ zoom: 0.5, offsetX: 0, offsetY: 0 }, 24, 24),
+    24,
+    24,
+    844,
+    820,
+  )
+  assert.equal(zoomedOut.scale, fit.scale * 0.5)
+  assert.ok(Math.abs(zoomedOut.translateX + 12 * zoomedOut.scale - 422) < 1e-6)
+  assert.ok(Math.abs(zoomedOut.translateY + 12 * zoomedOut.scale - 410) < 1e-6)
 })
 
 test('snaps coordinates and points to the grid symmetrically', () => {
