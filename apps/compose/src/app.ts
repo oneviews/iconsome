@@ -8,8 +8,9 @@ import type { IconEntry } from './catalog.ts'
 import type { DerivedRegistry } from './derived-store.ts'
 import type { ExportSizePreset } from './file.ts'
 import type { SnapGuide } from './guides.ts'
+import type { ComposeKeylineLayer, ComposeViewPrefs } from './view-prefs.ts'
 import { ExpressionError } from '@iconsome/expression'
-import { applyMatrix } from '@iconsome/svg'
+import { applyMatrix, computeMaterialKeylines } from '@iconsome/svg'
 import {
   applySiteThemeToDocument,
   loadSiteThemePreference,
@@ -80,6 +81,10 @@ import { parseComposeLaunch } from './launch.ts'
 import { exportCompositionPng } from './png-export.ts'
 import { renderComposeShortcutsHtml } from './shortcuts.ts'
 import { ComposeState } from './state.ts'
+import {
+  loadComposeViewPrefs,
+  saveComposeViewPrefs,
+} from './view-prefs.ts'
 import {
   clampComposeView,
   COMPOSE_GRID_SIZE,
@@ -212,12 +217,20 @@ const SHELL_HTML = `
           <span class="zoom-level" data-role="zoom-level" aria-live="polite">100%</span>
           <button type="button" class="mini-button" data-view-action="zoom-in" title="放大（Ctrl/Cmd++）" aria-label="放大">+</button>
           <button type="button" class="mini-button" data-view-action="fit" title="适应画布（Ctrl/Cmd+0）">适应</button>
+          <button type="button" class="mini-button is-active" data-view-action="toggle-grid" title="显示/隐藏网格" aria-pressed="true">网格</button>
+          <span class="keyline-menu-wrap">
+            <button type="button" class="mini-button is-active" data-view-action="toggle-keylines" title="显示/隐藏 Material Design 3 keylines 辅助线" aria-pressed="true">辅助线</button>
+            <button type="button" class="mini-button keyline-menu-trigger" data-action="toggle-keyline-menu" title="辅助线子层设置" aria-label="辅助线子层设置" aria-haspopup="true" aria-expanded="false" aria-controls="compose-keyline-menu">▾</button>
+            <div class="menu keyline-menu" id="compose-keyline-menu" data-role="keyline-menu" role="group" aria-label="辅助线子层" hidden>
+              <label class="menu-check"><input type="checkbox" data-keyline-layer="liveArea" checked /><span>外框与对角辅助线</span></label>
+              <label class="menu-check"><input type="checkbox" data-keyline-layer="shapes" checked /><span>Keyline 形状</span></label>
+              <label class="menu-check"><input type="checkbox" data-keyline-layer="centerLines" checked /><span>8 / 12 / 16 网格线</span></label>
+              <span class="menu-hint">Material Design 3 keylines · 仅视觉参考</span>
+            </div>
+          </span>
           <button type="button" class="mini-button snap-toggle" data-view-action="toggle-snap" title="网格吸附（4 单位）" aria-pressed="true">吸附 4</button>
           <button type="button" class="mini-button inspector-toggle" data-action="toggle-inspector" aria-pressed="true" title="显示/隐藏图层面板">图层</button>
         </div>
-      </div>
-      <div class="canvas-stage" data-role="canvas-stage">
-        <div class="canvas-host" data-role="canvas-host"></div>
       </div>
       <section class="expression-panel" data-role="expression-panel" aria-label="造字表达式">
         <div class="expression-header">
@@ -251,6 +264,9 @@ const SHELL_HTML = `
         </div>
         <div class="expression-error" data-role="expression-error" role="alert" hidden></div>
       </section>
+      <div class="canvas-stage" data-role="canvas-stage">
+        <div class="canvas-host" data-role="canvas-host"></div>
+      </div>
     </section>
     <aside class="panel inspector-panel" aria-label="图层与属性">
       <div class="panel-header">
@@ -327,6 +343,7 @@ const SHELL_HTML = `
     </div>
   </dialog>
   ${renderComposeShortcutsHtml()}
+  <div class="compose-tooltip" data-role="compose-tooltip" role="tooltip" aria-hidden="true" hidden></div>
 </div>
 `
 
@@ -353,6 +370,11 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   const zoomInButton = queryElement<HTMLButtonElement>(root, '[data-view-action="zoom-in"]')
   const zoomOutButton = queryElement<HTMLButtonElement>(root, '[data-view-action="zoom-out"]')
   const snapToggle = queryElement<HTMLButtonElement>(root, '[data-view-action="toggle-snap"]')
+  const gridToggleButton = queryElement<HTMLButtonElement>(root, '[data-view-action="toggle-grid"]')
+  const keylinesToggleButton = queryElement<HTMLButtonElement>(root, '[data-view-action="toggle-keylines"]')
+  const keylineMenu = queryElement<HTMLElement>(root, '[data-role="keyline-menu"]')
+  const keylineMenuTrigger = queryElement<HTMLButtonElement>(root, '[data-action="toggle-keyline-menu"]')
+  const composeTooltip = queryElement<HTMLElement>(root, '[data-role="compose-tooltip"]')
   const layerList = queryElement<HTMLElement>(root, '[data-role="layer-list"]')
   const layerCount = queryElement<HTMLElement>(root, '[data-role="layer-count"]')
   const canvasWidthInput = queryElement<HTMLInputElement>(root, '[data-role="canvas-width"]')
@@ -393,6 +415,8 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   let themePreference: SiteThemePreference = loadSiteThemePreference(readThemeStorage())
   mountWorkbenchNav(queryElement<HTMLElement>(root, '[data-role="app-switcher"]'), 'compose', document)
   let confirmCallback: (() => void) | null = null
+  let tooltipTarget: HTMLElement | null = null
+  let canvasPrefs: ComposeViewPrefs = loadComposeViewPrefs(readThemeStorage())
 
   function openConfirm(options: { title: string, message: string, confirmLabel: string, onConfirm: () => void }): void {
     confirmTitle.textContent = options.title
@@ -454,6 +478,84 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     }
   }
 
+  function setKeylineMenuOpen(open: boolean): void {
+    keylineMenu.hidden = !open
+    keylineMenuTrigger.setAttribute('aria-expanded', String(open))
+    if (open)
+      keylineMenu.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus()
+  }
+
+  function tooltipAnchorFromEvent(event: Event): HTMLElement | null {
+    const target = event.target instanceof Element
+      ? event.target
+      : null
+    return target?.closest<HTMLElement>('[data-tooltip]') ?? null
+  }
+
+  function showComposeTooltip(anchor: HTMLElement): void {
+    const text = anchor.dataset.tooltip?.trim() ?? ''
+    if (!text) {
+      hideComposeTooltip()
+      return
+    }
+    tooltipTarget = anchor
+    composeTooltip.textContent = text
+    composeTooltip.hidden = false
+    composeTooltip.setAttribute('aria-hidden', 'false')
+    const rect = anchor.getBoundingClientRect()
+    const tipRect = composeTooltip.getBoundingClientRect()
+    const margin = 8
+    const left = Math.min(
+      Math.max(margin, rect.left + rect.width / 2 - tipRect.width / 2),
+      Math.max(margin, window.innerWidth - tipRect.width - margin),
+    )
+    let top = rect.top - tipRect.height - 8
+    if (top < margin)
+      top = Math.min(rect.bottom + 8, window.innerHeight - tipRect.height - margin)
+    composeTooltip.style.left = `${Math.round(left)}px`
+    composeTooltip.style.top = `${Math.max(margin, Math.round(top))}px`
+  }
+
+  function hideComposeTooltip(): void {
+    if (tooltipTarget === null && composeTooltip.hidden)
+      return
+    tooltipTarget = null
+    composeTooltip.hidden = true
+    composeTooltip.setAttribute('aria-hidden', 'true')
+    composeTooltip.textContent = ''
+  }
+
+  function handleTooltipPointerOver(event: PointerEvent): void {
+    if (event.pointerType === 'touch')
+      return
+    const anchor = tooltipAnchorFromEvent(event)
+    if (!anchor || tooltipTarget === anchor)
+      return
+    showComposeTooltip(anchor)
+  }
+
+  function handleTooltipPointerOut(event: PointerEvent): void {
+    const anchor = tooltipAnchorFromEvent(event)
+    if (!anchor || tooltipTarget !== anchor)
+      return
+    const related = event.relatedTarget
+    if (related instanceof Node && anchor.contains(related))
+      return
+    hideComposeTooltip()
+  }
+
+  function handleTooltipFocusIn(event: FocusEvent): void {
+    const anchor = tooltipAnchorFromEvent(event)
+    if (anchor)
+      showComposeTooltip(anchor)
+  }
+
+  function handleTooltipFocusOut(event: FocusEvent): void {
+    const anchor = tooltipAnchorFromEvent(event)
+    if (anchor && tooltipTarget === anchor)
+      hideComposeTooltip()
+  }
+
   function applyTheme(): void {
     const resolved = resolveSiteTheme(themePreference, prefersDarkQuery?.matches ?? false)
     applySiteThemeToDocument(document.documentElement, resolved)
@@ -500,6 +602,45 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     closeShortcuts()
   })
   root.querySelector<HTMLElement>('[data-action="open-shortcuts"]')?.addEventListener('click', () => openShortcuts())
+  keylineMenuTrigger.addEventListener('click', (event) => {
+    event.stopPropagation()
+    setKeylineMenuOpen(keylineMenu.hidden === true)
+  })
+  keylineMenu.addEventListener('click', (event) => {
+    event.stopPropagation()
+  })
+  keylineMenu.addEventListener('change', (event) => {
+    const input = event.target
+    if (!(input instanceof HTMLInputElement))
+      return
+    const layer = input.getAttribute('data-keyline-layer')
+    if (layer !== 'liveArea' && layer !== 'shapes' && layer !== 'centerLines')
+      return
+    const keylineLayer: ComposeKeylineLayer = layer
+    canvasPrefs = {
+      ...canvasPrefs,
+      keylineLayers: {
+        ...canvasPrefs.keylineLayers,
+        [keylineLayer]: input.checked,
+      },
+    }
+    renderCanvas()
+    persistCanvasPrefs()
+  })
+  document.addEventListener('click', (event) => {
+    if (keylineMenu.hidden)
+      return
+    const target = event.target instanceof Element
+      ? event.target
+      : null
+    if (!target?.closest('.keyline-menu-wrap'))
+      setKeylineMenuOpen(false)
+  })
+  root.addEventListener('pointerover', handleTooltipPointerOver)
+  root.addEventListener('pointerout', handleTooltipPointerOut)
+  root.addEventListener('focusin', handleTooltipFocusIn)
+  root.addEventListener('focusout', handleTooltipFocusOut)
+  window.addEventListener('resize', hideComposeTooltip)
   expressionExamples.addEventListener('click', (event) => {
     const button = (event.target instanceof Element
       ? event.target
@@ -900,6 +1041,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   }
 
   function renderIconGrid(): void {
+    hideComposeTooltip()
     const prefix = currentPrefix()
     const query = searchInput.value
     if (!prefix) {
@@ -923,12 +1065,14 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   }
 
   function renderIconItem(entry: IconEntry): string {
+    const tooltip = entry.isAlias
+      ? `${entry.reference}（${formatNumber(entry.width)}×${formatNumber(entry.height)}）· 别名 → ${entry.canonicalName}`
+      : `${entry.reference}（${formatNumber(entry.width)}×${formatNumber(entry.height)}）`
     const badge = entry.isAlias
-      ? `<span class="icon-badge" title="别名 → ${escapeHtml(entry.canonicalName)}">别名</span>`
+      ? '<span class="icon-badge" aria-hidden="true">别名</span>'
       : ''
-    return `<button type="button" class="icon-item" draggable="true" data-reference="${escapeHtml(entry.reference)}" title="${escapeHtml(`${entry.reference}（${formatNumber(entry.width)}×${formatNumber(entry.height)}）`)}">
+    return `<button type="button" class="icon-item" draggable="true" data-reference="${escapeHtml(entry.reference)}" data-tooltip="${escapeHtml(tooltip)}" aria-label="${escapeHtml(tooltip)}">
       <span class="icon-preview" aria-hidden="true">${entry.svg}</span>
-      <span class="icon-name">${escapeHtml(entry.name)}</span>
       ${badge}
     </button>`
   }
@@ -980,6 +1124,7 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       return
     svg.setAttribute('role', 'img')
     svg.setAttribute('aria-label', '组合画布')
+    appendCanvasDecorations(svg, document)
     fitCanvasSize(svg, document)
     applyCanvasView(svg, document)
     appendIssueOverlays(svg, document)
@@ -1003,6 +1148,105 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     return result
   }
 
+  function appendCanvasDecorations(svg: SVGSVGElement, composition: CompositionDocument): void {
+    const defs = createSvgElement('defs')
+    defs.append(
+      createGridPattern('compose-grid-minor', 1, 'grid-minor-line'),
+      createGridPattern('compose-grid-major', 8, 'grid-major-line'),
+    )
+    const gridLayer = createSvgElement('g')
+    gridLayer.setAttribute('class', 'grid-layer')
+    gridLayer.setAttribute('aria-hidden', 'true')
+    gridLayer.setAttribute('pointer-events', 'none')
+    const minorRect = createSvgElement('rect')
+    setSvgRect(minorRect, 0, 0, composition.width, composition.height)
+    minorRect.setAttribute('fill', 'url(#compose-grid-minor)')
+    const majorRect = createSvgElement('rect')
+    setSvgRect(majorRect, 0, 0, composition.width, composition.height)
+    majorRect.setAttribute('fill', 'url(#compose-grid-major)')
+    gridLayer.append(minorRect, majorRect)
+
+    const keylineLayer = createSvgElement('g')
+    keylineLayer.setAttribute('class', 'keyline-layer')
+    keylineLayer.setAttribute('data-role', 'keylines')
+    keylineLayer.setAttribute('aria-hidden', 'true')
+    keylineLayer.setAttribute('pointer-events', 'none')
+    if (canvasPrefs.showKeylines)
+      appendKeylineMarkup(keylineLayer, composition)
+
+    svg.prepend(defs, gridLayer, keylineLayer)
+    svg.classList.toggle('is-grid-hidden', !canvasPrefs.showGrid)
+  }
+
+  function appendKeylineMarkup(parent: SVGGElement, composition: CompositionDocument): void {
+    const keylines = computeMaterialKeylines({
+      minX: 0,
+      minY: 0,
+      width: composition.width,
+      height: composition.height,
+    })
+    if (!keylines)
+      return
+    const appendRect = (target: SVGElement, rect: { x: number, y: number, width: number, height: number, cornerRadius?: number }, className: string): void => {
+      const element = createSvgElement('rect')
+      element.setAttribute('class', className)
+      setSvgRect(element, rect.x, rect.y, rect.width, rect.height)
+      if (rect.cornerRadius && rect.cornerRadius > 0) {
+        element.setAttribute('rx', String(rect.cornerRadius))
+        element.setAttribute('ry', String(rect.cornerRadius))
+      }
+      element.setAttribute('vector-effect', 'non-scaling-stroke')
+      target.append(element)
+    }
+    const appendCircle = (target: SVGElement, circle: { cx: number, cy: number, r: number }, className: string): void => {
+      const element = createSvgElement('circle')
+      element.setAttribute('class', className)
+      element.setAttribute('cx', String(circle.cx))
+      element.setAttribute('cy', String(circle.cy))
+      element.setAttribute('r', String(circle.r))
+      element.setAttribute('vector-effect', 'non-scaling-stroke')
+      target.append(element)
+    }
+    const appendLine = (target: SVGElement, x1: number, y1: number, x2: number, y2: number, className: string): void => {
+      const element = createSvgElement('line')
+      element.setAttribute('class', className)
+      element.setAttribute('x1', String(x1))
+      element.setAttribute('y1', String(y1))
+      element.setAttribute('x2', String(x2))
+      element.setAttribute('y2', String(y2))
+      element.setAttribute('vector-effect', 'non-scaling-stroke')
+      target.append(element)
+    }
+
+    if (canvasPrefs.keylineLayers.liveArea) {
+      const frameLayer = createSvgElement('g')
+      frameLayer.setAttribute('class', 'keyline-frame-layer')
+      appendRect(frameLayer, keylines.frame, 'keyline-frame')
+      for (const diagonal of keylines.diagonals)
+        appendLine(frameLayer, diagonal.x1, diagonal.y1, diagonal.x2, diagonal.y2, 'keyline-diagonal')
+      parent.append(frameLayer)
+    }
+    if (canvasPrefs.keylineLayers.shapes) {
+      const shapesLayer = createSvgElement('g')
+      shapesLayer.setAttribute('class', 'keyline-shapes-layer')
+      appendRect(shapesLayer, keylines.horizontalRect, 'keyline-shape keyline-horizontal-rect')
+      appendRect(shapesLayer, keylines.verticalRect, 'keyline-shape keyline-vertical-rect')
+      appendRect(shapesLayer, keylines.square, 'keyline-shape keyline-square')
+      appendCircle(shapesLayer, keylines.circle, 'keyline-shape keyline-circle')
+      appendCircle(shapesLayer, keylines.innerCircle, 'keyline-shape keyline-inner-circle')
+      parent.append(shapesLayer)
+    }
+    if (canvasPrefs.keylineLayers.centerLines) {
+      const gridLayer = createSvgElement('g')
+      gridLayer.setAttribute('class', 'keyline-grid-layer')
+      for (const line of keylines.grid.vertical)
+        appendLine(gridLayer, line.x1, line.y1, line.x2, line.y2, 'keyline-grid-line')
+      for (const line of keylines.grid.horizontal)
+        appendLine(gridLayer, line.x1, line.y1, line.x2, line.y2, 'keyline-grid-line')
+      parent.append(gridLayer)
+    }
+  }
+
   function applyCanvasView(svg: SVGSVGElement, composition: CompositionDocument): void {
     view = clampComposeView(view, composition.width, composition.height)
     const rect = visibleRect(view, composition.width, composition.height)
@@ -1016,6 +1260,19 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     zoomOutButton.disabled = view.zoom <= MIN_COMPOSE_ZOOM
     snapToggle.setAttribute('aria-pressed', String(snapEnabled))
     snapToggle.classList.toggle('active', snapEnabled)
+    gridToggleButton.setAttribute('aria-pressed', String(canvasPrefs.showGrid))
+    gridToggleButton.classList.toggle('is-active', canvasPrefs.showGrid)
+    keylinesToggleButton.setAttribute('aria-pressed', String(canvasPrefs.showKeylines))
+    keylinesToggleButton.classList.toggle('is-active', canvasPrefs.showKeylines)
+    for (const input of root.querySelectorAll<HTMLInputElement>('[data-keyline-layer]')) {
+      const layer = input.getAttribute('data-keyline-layer')
+      if (layer === 'liveArea' || layer === 'shapes' || layer === 'centerLines')
+        input.checked = canvasPrefs.keylineLayers[layer]
+    }
+  }
+
+  function persistCanvasPrefs(): void {
+    saveComposeViewPrefs(canvasPrefs, readThemeStorage())
   }
 
   function refreshCanvasView(): void {
@@ -1918,9 +2175,12 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
   iconGrid.addEventListener('click', (event) => {
     const item = (event.target as Element | null)?.closest('.icon-item')
     const reference = item?.getAttribute('data-reference')
-    if (reference)
-      addIconAtCenter(reference)
+    if (!reference)
+      return
+    hideComposeTooltip()
+    addIconAtCenter(reference)
   })
+  iconGrid.addEventListener('scroll', hideComposeTooltip, { passive: true })
 
   iconGrid.addEventListener('dragstart', (event) => {
     const item = (event.target as Element | null)?.closest('.icon-item')
@@ -2025,6 +2285,24 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
       case 'toggle-snap':
         snapEnabled = !snapEnabled
         updateViewControls()
+        break
+      case 'toggle-grid':
+        canvasPrefs = {
+          ...canvasPrefs,
+          showGrid: !canvasPrefs.showGrid,
+        }
+        updateViewControls()
+        renderCanvas()
+        persistCanvasPrefs()
+        break
+      case 'toggle-keylines':
+        canvasPrefs = {
+          ...canvasPrefs,
+          showKeylines: !canvasPrefs.showKeylines,
+        }
+        updateViewControls()
+        renderCanvas()
+        persistCanvasPrefs()
         break
     }
   })
@@ -2238,6 +2516,12 @@ export function mountComposeApp(root: HTMLElement, options: ComposeAppOptions): 
     }
     if (confirmDialog.open)
       return
+    if (!keylineMenu.hidden && event.key === 'Escape') {
+      event.preventDefault()
+      setKeylineMenuOpen(false)
+      keylineMenuTrigger.focus()
+      return
+    }
     const target = event.target as HTMLElement | null
     const isEditing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
     if (!isEditing && event.key === '?' && !event.metaKey && !event.ctrlKey && !event.altKey) {
@@ -2381,6 +2665,30 @@ function queryElement<T extends Element>(root: ParentNode, selector: string): T 
   if (!element)
     throw new Error(`Missing element ${selector}`)
   return element
+}
+
+function createSvgElement<K extends keyof SVGElementTagNameMap>(name: K): SVGElementTagNameMap[K] {
+  return document.createElementNS(SVG_NS, name)
+}
+
+function setSvgRect(rect: SVGRectElement, x: number, y: number, width: number, height: number): void {
+  rect.setAttribute('x', String(x))
+  rect.setAttribute('y', String(y))
+  rect.setAttribute('width', String(width))
+  rect.setAttribute('height', String(height))
+}
+
+function createGridPattern(id: string, size: number, lineClass: string): SVGPatternElement {
+  const pattern = createSvgElement('pattern')
+  pattern.setAttribute('id', id)
+  pattern.setAttribute('width', String(size))
+  pattern.setAttribute('height', String(size))
+  pattern.setAttribute('patternUnits', 'userSpaceOnUse')
+  const path = createSvgElement('path')
+  path.setAttribute('class', lineClass)
+  path.setAttribute('d', `M ${size} 0 H 0 V ${size}`)
+  pattern.append(path)
+  return pattern
 }
 
 function escapeHtml(value: string): string {

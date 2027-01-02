@@ -259,7 +259,11 @@ site     ──▶ iconify, lexicon, expression, ui
   - keylines 三级颜色改为带透明度的高饱和红色：浅色 `rgb(220 38 38 / 85%)`（外框）/ `rgb(239 68 68 / 72%)`（对角线与形状）/ `rgb(239 68 68 / 38%)`（网格）；深色 `rgb(248 113 113 / 92% / 72% / 42%)`。
 - **当前 Todo 波次（已完成）**：draw 辅助线减淡与次要虚线层级（Milestone M71，Task [#368](https://github.com/oneviews/iconsome/issues/368)，Area draw）
   - 红色 keylines 整体减淡（浅色外框 `rgb(239 68 68 / 42%)`、形状 `36%`；深色外框 `rgb(248 113 113 / 52%)`、形状 `44%`）；主要线保持实线，次要线改虚线：对角线 `5 5`、网格 `3 4`、内构造圆 `3 3`。
-- **当前 Todo 队列**：暂无待推进项（M71 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
+- **当前 Todo 波次（已完成）**：compose 图标库 tooltip、画布主题网格辅助线与表达式布局（Milestone M72，Task [#371](https://github.com/oneviews/iconsome/issues/371)，Area compose）
+  - 左侧命名空间图标列表改为三列紧凑图标网格，去掉图标下引用名与原生 title，hover/focus 使用统一固定 tooltip（引用/尺寸/别名目标）；别名保留角标。
+  - 画布画板/边框/投影与图标颜色跟随明暗主题；叠加 1 单位细网格 + 8 单位主网格与 Material Design 3 keylines（几何下沉 `@iconsome/svg` 由 draw/compose 复用，仅编辑期显示不写入导出），标题栏新增网格/辅助线开关与子层设置，偏好持久化到 `iconsome-compose-prefs-v1`。
+  - 表达式面板移动到画布区上方（紧邻画布标题栏），双向同步/应用/分享/派生字功能保持不变。
+- **当前 Todo 队列**：暂无待推进项（M72 已完成；新方向须按上述原则先建 issue 入 Project #2 Todo 并经用户确认）。
 - **已完成方向**：跨应用 UI/UX 设计系统与体验升级（Epic [#287](https://github.com/oneviews/iconsome/issues/287)，M48–M52）已全部完成，计划与验收见 [docs/UI_UX_DESIGN_PLAN.md](docs/UI_UX_DESIGN_PLAN.md)。
 - **暂缓方向（非 Todo）**：[split-set](../../../issues/106) 拆分 iconsome-set 独立仓库暂缓（issue 已关闭，保留 monorepo 内 `sets/`）；仅当出现外部贡献者独立权限、独立发布节奏、许可证/治理分离或仓库规模等明确触发条件时再评估并重新入队。
 
