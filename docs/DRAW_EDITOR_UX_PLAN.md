@@ -288,7 +288,7 @@ const originY = viewBox.minY + (viewBox.height - base * 24) / 2
 - 16 / 24 / 32 / 48 / 64 正方形画布精确缩放（例如 32 → base=4/3，live area = (2.6667, 2.6667) 26.6667×26.6667）；
 - 非正方形画布（如 `50×24` 的派生字）：以短边为基准得到 24×24 的居中 keyline 方框，水平/垂直居中于 viewBox，方便看出主体是否落在基准网格内；
 - `width` / `height` / `base` 非正或非有限时返回 `null`，不渲染辅助线；
-- 纯函数 `computeMaterialKeylines(viewBox: ViewBox)` 放在 `apps/draw/src/keylines.ts`（keylines 是图标设计业务概念，不下沉 `@iconsome/svg`），并配单测覆盖 24/16/32/48/64、非正方形、非零原点与非法尺寸。
+- 纯函数 `computeMaterialKeylines(viewBox: ViewBox)` 最初放在 `apps/draw/src/keylines.ts`；M72 compose 也需要同一套辅助线后，已下沉到 `@iconsome/svg`（`packages/svg/src/keylines.ts`）并由 `apps/draw/src/keylines.ts` 重导出以保持兼容；单测覆盖 24/16/32/48/64、非正方形、非零原点与非法尺寸。
 
 #### 渲染与视觉
 

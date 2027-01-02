@@ -40,6 +40,8 @@ export type {
 export { SvgParseError } from './errors.ts'
 export { computeGuideSnap, computeGuideSnapInBox } from './guides.ts'
 export type { GuideBox, GuideSnapResult, SnapGuide } from './guides.ts'
+export { computeMaterialKeylines, MATERIAL_KEYLINE_CORNER_RADIUS, MATERIAL_KEYLINE_GRID } from './keylines.ts'
+export type { KeylineCircle, KeylineGrid, KeylineLine, KeylineRect, MaterialKeylines, MaterialKeylineViewBox } from './keylines.ts'
 export {
   applyMatrix,
   identityMatrix,
